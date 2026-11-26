@@ -1,26 +1,13 @@
 "use client";
-/* Images are pre-optimized WebP assets served locally; no runtime image service is needed. */
-/* eslint-disable @next/next/no-img-element */
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import {
-  BrainCircuit,
-  CheckCheck,
-  Mic,
-  Plus,
-  ShieldCheck,
-  Smartphone,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { withBrand } from "./brand";
+import { CircleCheck, ListChecks, Mic, Plus, Search, Smartphone, Trash2 } from "lucide-react";
 import { WaitlistForm } from "./waitlist-form";
-import { FlowFilm } from "./flow-film";
-import { HeroEquation } from "./hero-equation";
-import { tagline } from "@/lib/site-copy";
+import { AskPreview } from "./story-weave";
+import { faqs, tagline } from "@/lib/site-copy";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 import { useReveal } from "@/lib/use-reveal";
 import {
   displayTitle,
-  eyebrow,
   lede,
   reveal,
   sectionTitle,
@@ -28,320 +15,151 @@ import {
 } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
-const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
-function subscribeToMotionPreference(onChange: () => void) {
-  const media = window.matchMedia(reducedMotionQuery);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-const getReducedMotion = () => window.matchMedia(reducedMotionQuery).matches;
-const getServerReducedMotion = () => true;
-
-const steps: { icon: LucideIcon; title: string; body: string }[] = [
+const steps = [
   {
-    icon: Mic,
     title: "Capture",
-    body: "Import a Google Meet transcript, or record in person from your phone. No bot joins.",
+    icon: Mic,
+    body: "Record in person on your phone or computer, or import a Google Meet transcript. No bot joins unless you choose one.",
   },
   {
-    icon: BrainCircuit,
-    title: "Understand",
-    body: "AI picks out promises, decisions and details. You approve what’s saved.",
+    title: "Review",
+    icon: ListChecks,
+    body: "AI picks out the promises, decisions and details in each conversation. You approve what’s kept.",
   },
   {
-    icon: CheckCheck,
-    title: "Recall",
-    body: "Ask in plain words, or open a brief before you meet again.",
+    title: "Revisit",
+    icon: Search,
+    body: "Ask in plain words and get answers drawn from across your conversations, or open a brief before you meet someone again.",
   },
 ];
 
-const insights = [
-  {
-    title: "Every promise, with the moment it was made.",
-    image: "/images/screen-commitments-clean.webp",
-    height: 1117,
-    alt: "Commitments screen listing what is owed, each with the exact quote. Sample data.",
-  },
-  {
-    title: "Ask what was agreed. Get the answer from your own conversations.",
-    image: "/images/screen-ask.webp",
-    height: 1117,
-    alt: "Ask Memory screen answering what was promised to a client last week. Sample data.",
-  },
-  {
-    title: "A short brief before you meet someone again.",
-    image: "/images/screen-person-prep.webp",
-    height: 1218,
-    alt: "Prep brief before meeting Aarav Mehta: last conversation, open promises, preferences. Sample data.",
-  },
+const privacy = [
+  { icon: Smartphone, title: "Stored on your device", body: "Cloud sync is off until you turn it on." },
+  { icon: Trash2, title: "Temporary audio processing", body: "We delete audio from our servers after transcription." },
+  { icon: CircleCheck, title: "You choose what to keep", body: "Review the promises and facts Reweave finds before approving them." },
 ];
 
-const privacy: { icon: LucideIcon; text: string }[] = [
-  { icon: Smartphone, text: "Memories stay on your phone" },
-  { icon: Trash2, text: "Audio deleted after processing" },
-  { icon: ShieldCheck, text: "You approve what’s saved" },
-];
-
-const faqs = [
-  {
-    q: "Does a bot join my meeting?",
-    a: "No. In person, Memory AI records from your phone. For Google Meet, connect your calendar and import the meeting’s transcript afterwards. Nothing joins the call.",
-  },
-  {
-    q: "Which online meetings does it work with?",
-    a: "Google Meet, for now. Meet saves transcripts on Google Workspace plans with transcription turned on, and a transcript can be imported for 30 days after the meeting.",
-  },
-  {
-    q: "Where do my memories live?",
-    a: "On your phone. Audio and imported transcripts go to cloud services for transcription and AI, and are deleted from our servers as soon as processing finishes.",
-  },
-  {
-    q: "How much does it cost?",
-    a: "You pay for what you use. Your account starts with 5,000 free tokens, and you can top up with a prepaid pack. No subscription.",
-  },
-];
 
 function SectionHead({
   label,
   title,
   body,
-  className,
 }: {
   label: string;
   title: React.ReactNode;
   body?: string;
-  className?: string;
 }) {
   return (
-    <div data-reveal className={cn(reveal, "mx-auto max-w-2xl text-center", className)}>
-      <p className={eyebrow}>{label}</p>
-      <h2 className={cn(sectionTitle, "mt-4")}>{title}</h2>
-      {body && <p className={cn(lede, "mt-4")}>{body}</p>}
+    <div data-reveal className={cn(reveal, "mx-auto max-w-3xl text-center")}>
+      <p className="text-sm font-medium text-accent-ink">{label}</p>
+      <h2 className={cn(sectionTitle, "mt-3 text-balance")}>{title}</h2>
+      {body && <p className={cn(lede, "mx-auto mt-4 max-w-xl")}>{withBrand(body)}</p>}
     </div>
   );
 }
 
 export function Landing({
-  deckUrl,
   signupAvailable,
 }: {
-  deckUrl: string;
   signupAvailable: boolean;
 }) {
-  const reducedMotion = useSyncExternalStore(
-    subscribeToMotionPreference,
-    getReducedMotion,
-    getServerReducedMotion,
-  );
-  const demoVideo = useRef<HTMLVideoElement>(null);
   useReveal();
-
-  /* The demo starts itself, muted, the first time it scrolls into view —
-     never under reduced motion, and never again once it has started, so a
-     reader who pauses it stays in charge. */
-  useEffect(() => {
-    const video = demoVideo.current;
-    if (reducedMotion || !video || !("IntersectionObserver" in window)) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        observer.disconnect();
-        video.play().catch(() => {});
-      },
-      { threshold: 0.5 },
-    );
-    observer.observe(video);
-    return () => observer.disconnect();
-  }, [reducedMotion]);
 
   return (
     <>
       <SiteHeader onHome />
       <main id="main" className="relative overflow-x-clip">
-        {/* Ambient glow behind the hero */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[720px] w-[1100px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_center,var(--accent-soft),transparent_65%)] opacity-90"
-        />
-
-        {/* ── Hero: one picture, one line, one field ── */}
+        {/* ── Hero: headline and signup centred, the product answering below ── */}
         <section
           aria-labelledby="hero-title"
-          className={cn(shell, "pt-14 text-center sm:pt-20")}
+          className={cn(shell, "pb-8 pt-12 text-center sm:pb-20 sm:pt-16 lg:pt-20")}
         >
-          <HeroEquation />
           <h1
             id="hero-title"
             className={cn(
               displayTitle,
-              "mx-auto mt-10 text-[clamp(2.75rem,7vw,5.5rem)] leading-[1.02]",
+              "mx-auto max-w-[20ch] text-balance text-[clamp(2.25rem,5.2vw,4.25rem)] leading-[1.02] tracking-[-0.04em]",
             )}
           >
-            <span className="block text-faint">{tagline.lead}</span>
-            <span className="block">
-              {tagline.promise}{" "}
-              <em className="text-accent-ink">{tagline.promiseAccent}</em>
-            </span>
+            The stories <em className="text-accent-ink">woven</em> through your conversations
           </h1>
-          <div className="mt-10">
+          <p className={cn(lede, "mx-auto mt-6 max-w-2xl")}>{withBrand(tagline.lede)}</p>
+          <div className="mt-8">
             <WaitlistForm available={signupAvailable} />
           </div>
+          <AskPreview className="mt-12 sm:mt-14" />
         </section>
 
-        {/* ── Flow film ── */}
-        <section
-          id="film"
-          aria-label="How online and offline conversations become insights"
-          className="mx-auto mt-14 w-[min(1120px,calc(100%-32px))] scroll-mt-24 sm:mt-20"
-        >
-          <FlowFilm />
-        </section>
-
-        {/* ── How it works ── */}
-        <section id="how" className={cn(shell, "scroll-mt-24 pt-28 sm:pt-36")}>
+        {/* ── How it works: three steps as cards, stitched together by a thread ── */}
+        <section id="how" className={cn(shell, "relative scroll-mt-24 py-16 sm:py-24")}>
+          {/* Older media links land on the product explanation during the redesign. */}
+          <span id="film" aria-hidden="true" className="absolute top-0 scroll-mt-24" />
+          <span id="insights" aria-hidden="true" className="absolute top-0 scroll-mt-24" />
+          <span id="demo" aria-hidden="true" className="absolute top-0 scroll-mt-24" />
           <SectionHead
             label="How it works"
             title={
               <>
-                Three steps. <em className="text-accent-ink">Zero</em> note-taking.
+                <span className="sm:whitespace-nowrap">Capture the conversation.</span>{" "}
+                <br className="hidden sm:block" />
+                Follow the thread.
               </>
             }
+            body="No note-taking and no tagging. Reweave captures the conversation, picks out what matters, and lets you follow it later."
           />
-          <ol
-            data-reveal
-            data-reveal-stagger
-            className="group relative mt-14 grid gap-10 md:grid-cols-3 md:gap-8"
-          >
-            {/* Connector that draws across the three steps */}
+          <ol data-reveal className={cn(reveal, "relative mt-12 grid gap-4 md:grid-cols-3 md:gap-6")}>
+            {/* The thread runs behind the cards and shows in the gaps between them. */}
             <span
               aria-hidden="true"
-              className="absolute left-[16.6%] right-[16.6%] top-7 hidden h-px origin-left bg-gradient-to-r from-accent via-line-strong to-accent transition-transform duration-[1400ms] ease-out group-data-[reveal=pending]:scale-x-0 md:block"
+              className="absolute left-8 right-8 top-[3.25rem] hidden border-t-2 border-dashed border-accent/50 md:block"
             />
             {steps.map((step, index) => (
               <li
                 key={step.title}
-                className={cn(reveal, "relative text-center", "group-data-[reveal=pending]:translate-y-5 group-data-[reveal=pending]:opacity-0")}
+                className="relative rounded-2xl border border-line bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-accent/50 hover:shadow-float"
               >
-                <span className="relative mx-auto grid size-14 place-items-center rounded-2xl border border-line bg-surface text-accent-ink shadow-card">
-                  <step.icon size={22} />
-                  <span className="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full bg-ink text-[0.6875rem] font-bold text-on-ink">
-                    {index + 1}
+                <div className="flex items-center justify-between">
+                  <span className="grid size-11 place-items-center rounded-full border border-line bg-bg text-accent-ink">
+                    <step.icon size={20} aria-hidden="true" />
                   </span>
-                </span>
-                <h3 className="mt-5 font-display text-3xl text-ink">{step.title}</h3>
-                <p className="mx-auto mt-2 max-w-xs leading-relaxed text-muted">
-                  {step.body}
-                </p>
+                  <span className="text-sm font-medium text-faint">0{index + 1}</span>
+                </div>
+                <h3 className="mt-6 text-xl font-semibold text-ink">{step.title}</h3>
+                <p className="mt-2 leading-relaxed text-muted">{step.body}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        {/* ── Insights ── */}
-        <section id="insights" className={cn(shell, "scroll-mt-24 pt-28 sm:pt-36")}>
-          <SectionHead
-            label="What you get"
-            title={
-              <>
-                Insights, <em className="text-accent-ink">not</em> transcripts.
-              </>
-            }
-          />
-          <div
+        {/* ── Privacy: one panel, three promises ── */}
+        <section id="privacy" className={cn(shell, "scroll-mt-24 py-16 sm:py-20")}>
+          <SectionHead label="Privacy" title="Your conversations stay yours" />
+          <ul
             data-reveal
-            data-reveal-stagger
-            className="group mt-14 grid gap-6 md:grid-cols-3"
+            className={cn(
+              reveal,
+              "mt-12 grid divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0",
+            )}
           >
-            {insights.map((item) => (
-              <article
-                key={item.image}
-                className={cn(
-                  reveal,
-                  "group-data-[reveal=pending]:translate-y-5 group-data-[reveal=pending]:opacity-0",
-                  "flex flex-col overflow-hidden rounded-[28px] border border-line bg-surface shadow-card transition hover:-translate-y-1 hover:shadow-lift",
-                )}
-              >
-                <h3 className="px-7 pt-7 text-lg font-semibold leading-snug text-ink">
-                  {item.title}
-                </h3>
-                <div className="mx-7 mt-6 h-[360px] overflow-hidden rounded-t-[22px] border border-b-0 border-line bg-tint">
-                  <img
-                    src={item.image}
-                    width={560}
-                    height={item.height}
-                    alt={item.alt}
-                    loading="lazy"
-                    className="w-full"
-                  />
-                </div>
-              </article>
+            {privacy.map((item) => (
+              <li key={item.title} className="p-6 sm:p-8">
+                <item.icon size={22} aria-hidden="true" className="text-accent-ink" />
+                <h3 className="mt-5 font-semibold text-ink">{item.title}</h3>
+                <p className="mt-2 leading-relaxed text-muted">{withBrand(item.body)}</p>
+              </li>
             ))}
-          </div>
-          <p className="mt-4 text-center text-xs text-faint">
-            Real app screens, sample data.
-          </p>
+          </ul>
         </section>
 
-        {/* ── Demo video ── */}
-        <section id="demo" className={cn(shell, "scroll-mt-24 pt-28 sm:pt-36")}>
-          <SectionHead label="See it in the app" title="From a conversation to a kept promise." />
-          <figure
-            data-reveal
-            className={cn(
-              reveal,
-              "mx-auto mt-12 max-w-4xl overflow-hidden rounded-[28px] border border-line bg-surface p-2 shadow-float",
-            )}
-          >
-            <video
-              ref={demoVideo}
-              src="/video/demo.mp4"
-              poster="/video/demo-poster.webp"
-              width={1280}
-              height={720}
-              controls
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              aria-label="Product demo: recording a conversation, reviewing what AI picked up, asking a question and opening a prep brief."
-              className="block w-full rounded-[22px]"
-            />
-          </figure>
-        </section>
-
-        {/* ── Privacy ── */}
-        <section id="privacy" className={cn(shell, "scroll-mt-24 pt-28 sm:pt-36")}>
+        {/* ── FAQ: centred single column ── */}
+        <section id="faq" className={cn(shell, "scroll-mt-24 py-16 sm:py-20")}>
+          <SectionHead label="FAQ" title="Fair questions" />
           <div
             data-reveal
-            className={cn(
-              reveal,
-              "rounded-[32px] border border-line bg-surface px-6 py-14 text-center shadow-card sm:px-12",
-            )}
+            className={cn(reveal, "mx-auto mt-10 max-w-3xl divide-y divide-line rounded-3xl border border-line bg-surface px-6 sm:px-8")}
           >
-            <p className={eyebrow}>Privacy</p>
-            <h2 className={cn(sectionTitle, "mx-auto mt-4 max-w-2xl")}>
-              Your memories stay <em className="text-accent-ink">yours.</em>
-            </h2>
-            <ul className="mt-9 flex flex-wrap justify-center gap-3">
-              {privacy.map((item) => (
-                <li
-                  key={item.text}
-                  className="inline-flex items-center gap-2 rounded-full border border-line bg-bg px-4 py-2.5 text-sm font-medium text-ink"
-                >
-                  <item.icon size={16} className="text-accent-ink" aria-hidden="true" />
-                  {item.text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* ── FAQ ── */}
-        <section id="faq" className={cn(shell, "scroll-mt-24 pt-28 sm:pt-36")}>
-          <SectionHead label="FAQ" title="Fair questions." />
-          <div data-reveal className={cn(reveal, "mx-auto mt-12 max-w-2xl divide-y divide-line border-y border-line")}>
             {faqs.map((item) => (
-              <details key={item.q} className="group py-1">
+              <details key={item.q} className="group">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-left text-lg font-medium text-ink [&::-webkit-details-marker]:hidden">
                   {item.q}
                   <Plus
@@ -350,28 +168,23 @@ export function Landing({
                     className="shrink-0 text-faint transition-transform duration-300 group-open:rotate-45"
                   />
                 </summary>
-                <p className="pb-6 pr-10 leading-relaxed text-muted">{item.a}</p>
+                <p className="pb-6 pr-10 leading-relaxed text-muted">{withBrand(item.a)}</p>
               </details>
             ))}
           </div>
         </section>
 
         {/* ── Closing ── */}
-        <section className={cn(shell, "py-28 text-center sm:py-36")}>
-          <div data-reveal className={reveal}>
-            <h2 className={cn(displayTitle, "mx-auto max-w-[16ch] text-[clamp(2.5rem,6vw,4.75rem)] leading-[1.02]")}>
-              Stop relying on memory. <em className="text-accent-ink">Use one.</em>
+        <section className={cn(shell, "pb-12 sm:pb-16")}>
+          <div data-reveal className={cn(reveal, "grid grid-cols-[minmax(0,1fr)] items-center gap-6 rounded-2xl border border-line bg-tint px-5 py-8 sm:px-8 sm:py-10 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:gap-14 lg:px-12")}>
+            <h2 className={cn(sectionTitle, "text-balance")}>
+              Pick up the <em className="text-accent-ink">thread</em>
             </h2>
-            <p className={cn(lede, "mx-auto mt-5 max-w-md")}>
-              Join early access and be first to try Memory AI.
-            </p>
-            <div className="mt-9">
-              <WaitlistForm available={signupAvailable} instance="closing" />
-            </div>
+            <WaitlistForm available={signupAvailable} instance="closing" className="mx-0" />
           </div>
         </section>
       </main>
-      <SiteFooter deckUrl={deckUrl} />
+      <SiteFooter />
     </>
   );
 }

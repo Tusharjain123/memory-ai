@@ -1,21 +1,29 @@
 /* eslint-disable @next/next/no-img-element */
+import { BrandName } from "@/components/brand";
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { formatPostDate, listPosts, readingMinutes } from "@/lib/blog";
 import { displayTitle, eyebrow, lede, shell } from "@/lib/ui";
 import { cn } from "@/lib/utils";
+import { JsonLd, blogIndexJsonLd, ogImage } from "@/lib/seo";
+
+const description =
+  "Essays on memory, conversations and context, from the team building Reweave.";
 
 export const metadata: Metadata = {
-  title: "Blog — Memory AI",
-  description:
-    "Essays on memory, conversations and context, from the team building Memory AI.",
+  title: "Blog",
+  description,
+  alternates: { canonical: "/blog" },
+  openGraph: { type: "website", url: "/blog", title: "Reweave Blog", description, images: [ogImage] },
+  twitter: { card: "summary_large_image", title: "Reweave Blog", description, images: [ogImage.url] },
 };
 
 export default function BlogIndex() {
   const posts = listPosts();
   return (
     <>
+      <JsonLd data={blogIndexJsonLd(posts)} />
       <SiteHeader current="blog" />
       <main id="main" className={cn(shell, "pb-24 pt-16 sm:pb-32 sm:pt-20")}>
         <header className="max-w-3xl">
@@ -27,7 +35,7 @@ export default function BlogIndex() {
             conversations
           </h1>
           <p className={cn(lede, "mt-5")}>
-            Why we’re building Memory AI, and what we’re learning along the way.
+            Why we’re building <BrandName />, and what we’re learning along the way.
           </p>
         </header>
         <ul className="mt-14 grid gap-7">

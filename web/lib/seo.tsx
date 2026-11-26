@@ -1,0 +1,133 @@
+/* One place for the facts search engines and link previews read about the
+   site, so titles, descriptions and structured data never drift apart. */
+import { faqs } from "./site-copy";
+import type { BlogPost } from "./blog";
+
+export const siteUrl = "https://tryreweave.app";
+export const siteName = "Reweave";
+
+/** Shown as the blue link in search results (keep under ~60 characters). */
+export const siteTitle = "Reweave: AI memory for your meetings and conversations";
+
+/** Shown under the link in search results (keep under ~160 characters). */
+export const siteDescription =
+  "Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from.";
+
+export const ogImage = {
+  url: "/og-image.png",
+  width: 1200,
+  height: 630,
+  alt: "Reweave: the stories woven through your conversations",
+};
+
+const logoUrl = `${siteUrl}/icon-512.png`;
+
+const organization = {
+  "@type": "Organization",
+  "@id": `${siteUrl}/#organization`,
+  name: siteName,
+  url: siteUrl,
+  logo: { "@type": "ImageObject", url: logoUrl, width: 512, height: 512 },
+};
+
+/** Home page: who we are, the site, the app itself, and the FAQ. */
+export function homeJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      organization,
+      {
+        "@type": "WebSite",
+        "@id": `${siteUrl}/#website`,
+        url: siteUrl,
+        name: siteName,
+        description: siteDescription,
+        publisher: { "@id": `${siteUrl}/#organization` },
+        inLanguage: "en",
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${siteUrl}/#app`,
+        name: siteName,
+        url: siteUrl,
+        description: siteDescription,
+        applicationCategory: "ProductivityApplication",
+        operatingSystem: "iOS, Android",
+        publisher: { "@id": `${siteUrl}/#organization` },
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+          description: "Starts with 5,000 free tokens; pay as you go after that.",
+        },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${siteUrl}/#faq`,
+        mainEntity: faqs.map((item) => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: { "@type": "Answer", text: item.a },
+        })),
+      },
+    ],
+  };
+}
+
+export function blogIndexJsonLd(posts: BlogPost[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    "@id": `${siteUrl}/blog#blog`,
+    url: `${siteUrl}/blog`,
+    name: `${siteName} Blog`,
+    publisher: organization,
+    blogPost: posts.map((post) => ({
+      "@type": "BlogPosting",
+      headline: post.title,
+      url: `${siteUrl}/blog/${post.slug}`,
+      datePublished: post.date,
+    })),
+  };
+}
+
+export function blogPostJsonLd(post: BlogPost) {
+  const url = `${siteUrl}/blog/${post.slug}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        "@id": `${url}#post`,
+        headline: post.title,
+        description: post.description,
+        url,
+        mainEntityOfPage: url,
+        image: `${siteUrl}${post.cover.src}`,
+        datePublished: post.date,
+        dateModified: post.date,
+        author: { "@type": "Person", name: post.author },
+        publisher: organization,
+        inLanguage: "en",
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Blog", item: `${siteUrl}/blog` },
+          { "@type": "ListItem", position: 3, name: post.title, item: url },
+        ],
+      },
+    ],
+  };
+}
+
+/** Renders structured data. "<" is escaped so copy can never close the tag. */
+export function JsonLd({ data }: { data: object }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
+    />
+  );
+}

@@ -7,64 +7,102 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @font-face {
-  font-family: Inter;
-  src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-latin-400-normal.woff2") format("woff2");
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Instrument Serif";
-  src: url("/fonts/instrument-serif-latin-400-italic.woff2") format("woff2");
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-400-italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
   font-display: swap;
 }
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-600-italic.woff2") format("woff2");
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+}
+/* Sora is only for the word "Reweave" (the wordmark and inline mentions):
+   a clean geometric sans that reads as a product name beside the mono text. */
+@font-face {
+  font-family: Sora;
+  src: url("/fonts/sora-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
-/* ── Raw tokens. Light theme mirrors mobile-app/src/theme.ts. ── */
+/* ── Raw tokens. Reweave palette: warm paper, dark ink, rust thread. ──
+   Olive is the second thread in the story artwork only. */
 :root {
-  --ink: #12346b;
-  --ink-hover: #1b4680;
-  --muted: #567080; /* body copy, 4.9:1 on --bg */
-  --faint: #6f7f9c; /* meta and labels */
-  --accent: #16af99; /* fills and graphics only, never text */
-  --accent-ink: #067d70; /* the only teal allowed on text */
-  --accent-soft: #ddf7f2;
-  --bg: #f1faf7;
-  --surface: #ffffff;
-  --tint: #e7f4ee;
-  --line: #e2ece6;
-  --line-strong: #cfe2d9;
-  --on-ink: #ffffff; /* text on an --ink fill */
-  --elev-card: 0 5px 18px rgb(78 138 159 / 8%);
-  --elev-lift: 0 14px 34px rgb(18 52 107 / 10%);
-  --elev-float: 0 30px 80px rgb(18 52 107 / 14%), 0 0 0 1px rgb(18 52 107 / 5%);
+  --ink: #272822;
+  --ink-hover: #3b3c34;
+  --muted: #5c584e; /* body copy, 6.3:1 on --bg */
+  --faint: #6d685d; /* meta and labels, 5:1 on --bg */
+  --accent: #9c3d2b; /* rust: fills and graphics */
+  --accent-ink: #9c3d2b; /* rust on text, 6:1 on --bg */
+  --accent-soft: #efdfd3;
+  --olive: #5f6b2e;
+  --bg: #f6f2e8;
+  --dot: rgb(39 40 34 / 13%);
+  --dot-lit: rgb(95 115 55 / 60%);
+  --spot: rgb(138 160 90 / 20%);
+  --glow: rgb(138 160 90 / 26%);
+  --glow-2: rgb(120 145 75 / 22%);
+  --glow-3: rgb(160 175 110 / 14%);
+  --surface: #fbf8f1;
+  --tint: #eee8da;
+  --line: #e3dbc9;
+  --line-strong: #d2c7b0;
+  --on-ink: #f6f2e8; /* text on an --ink fill */
+  --elev-card: 0 5px 18px rgb(39 40 34 / 6%);
+  --elev-lift: 0 14px 34px rgb(39 40 34 / 10%);
+  --elev-float: 0 30px 80px rgb(39 40 34 / 12%), 0 0 0 1px rgb(39 40 34 / 5%);
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --ink: #e8f1ef;
+  --ink: #efe9dc;
   --ink-hover: #ffffff;
-  --muted: #a7b9c8; /* 9.6:1 on --bg */
-  --faint: #8597ae; /* 6.2:1 on --bg */
-  --accent: #16af99;
-  --accent-ink: #7fe0ca; /* 11:1 on --bg */
-  --accent-soft: rgb(22 175 153 / 16%);
-  --bg: #0a1220;
-  --surface: #111b2d;
-  --tint: #16233a;
-  --line: #1e2b42;
-  --line-strong: #2b3b57;
-  --on-ink: #0a1220;
+  --muted: #bab2a3; /* 8.3:1 on --bg */
+  --faint: #9d9586; /* 5.9:1 on --bg */
+  --accent: #c2573f;
+  --accent-ink: #e5987c; /* 7.5:1 on --bg */
+  --accent-soft: rgb(194 87 63 / 18%);
+  --olive: #a3ad6a;
+  --bg: #1c1a17;
+  --dot: rgb(246 242 232 / 9%);
+  --dot-lit: rgb(170 190 120 / 60%);
+  --spot: rgb(138 160 90 / 13%);
+  --glow: rgb(138 160 90 / 14%);
+  --glow-2: rgb(120 145 75 / 12%);
+  --glow-3: rgb(150 170 100 / 7%);
+  --surface: #25221e;
+  --tint: #2d2a25;
+  --line: #34302a;
+  --line-strong: #47413a;
+  --on-ink: #1c1a17;
   --elev-card: 0 6px 22px rgb(0 0 0 / 30%);
   --elev-lift: 0 16px 40px rgb(0 0 0 / 40%);
-  --elev-float: 0 30px 90px rgb(0 0 0 / 50%), 0 0 0 1px rgb(255 255 255 / 6%);
+  --elev-float: 0 30px 90px rgb(0 0 0 / 50%), 0 0 0 1px rgb(255 255 255 / 5%);
   color-scheme: dark;
 }
 
@@ -76,6 +114,7 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-olive: var(--olive);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-tint: var(--tint);
@@ -85,8 +124,9 @@
   --shadow-card: var(--elev-card);
   --shadow-lift: var(--elev-lift);
   --shadow-float: var(--elev-float);
-  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-brand: Sora, ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -96,14 +136,24 @@
   }
   body {
     @apply bg-bg font-sans text-ink antialiased;
+    /* Dot grid washed with soft colour patches placed around the screen
+       (all in the logo's sage green, so the page matches the mark). */
+    background-image:
+      radial-gradient(circle at center, var(--dot) 1px, transparent 1.6px),
+      radial-gradient(38% 45% at 12% 18%, var(--glow), transparent 70%),
+      radial-gradient(32% 40% at 88% 38%, var(--glow), transparent 70%),
+      radial-gradient(34% 40% at 18% 88%, var(--glow-2), transparent 70%),
+      radial-gradient(45% 35% at 60% 70%, var(--glow-3), transparent 70%);
+    background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+    background-attachment: fixed;
     transition: background-color 0.3s ease, color 0.3s ease;
   }
-  /* Instrument Serif ships weight 400 only; block synthetic bolding. */
+  /* Only the weights shipped above exist; block synthetic bolding. */
   h1,
   h2,
   h3 {
     font-synthesis-weight: none;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   :focus-visible {
     outline: 3px solid var(--accent-ink);
@@ -199,6 +249,25 @@
   100% { transform: translate(calc(var(--travel, 56px)), -50%); opacity: 0; }
 }
 
+/* ── Hero ask preview. Resting values are the finished card, so reduced
+   motion (which removes animations) always shows everything. ── */
+@keyframes ask-type {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes ask-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ask-draw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes ask-draw-down {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -209,4 +278,24 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Cursor spotlight (components/cursor-glow.tsx): warm light plus brighter
+   dots in a circle around the pointer, behind all page content. */
+.cursor-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  background-image:
+    radial-gradient(circle at center, var(--dot-lit) 1.1px, transparent 1.8px),
+    radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--spot), transparent 70%);
+  background-size: 22px 22px, 100% 100%;
+  -webkit-mask-image: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), #000, transparent 75%);
+  mask-image: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), #000, transparent 75%);
+}
+.cursor-glow[data-active="true"] {
+  opacity: 1;
 }

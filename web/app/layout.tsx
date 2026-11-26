@@ -1,30 +1,63 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { tagline } from "@/lib/site-copy";
+import { ogImage, siteDescription, siteName, siteTitle, siteUrl } from "@/lib/seo";
+import { CursorGlow } from "@/components/cursor-glow";
 
 export const metadata: Metadata = {
-  title: `Memory AI — ${tagline.summary}`,
-  description:
-    "Memory AI connects your online meetings and in-person conversations into one memory, then turns them into promises, decisions and a brief before you meet. No meeting bot. Join early access.",
-  icons: { icon: "/favicon.png", shortcut: "/favicon.png" },
+  metadataBase: new URL(siteUrl),
+  title: { default: siteTitle, template: `%s | ${siteName}` },
+  description: siteDescription,
+  applicationName: siteName,
+  category: "productivity",
+  keywords: [
+    "AI meeting notes",
+    "conversation memory",
+    "meeting recorder",
+    "in-person conversation notes",
+    "Google Meet transcript",
+    "meeting decisions and action items",
+  ],
+  robots: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  openGraph: {
+    type: "website",
+    siteName,
+    locale: "en_US",
+    url: "/",
+    title: siteTitle,
+    description: siteDescription,
+    images: [ogImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: siteDescription,
+    images: [ogImage.url],
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.png",
+    apple: "/apple-touch-icon.png",
+  },
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f1faf7" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1220" },
-  ],
+  themeColor: "#1c1a17",
 };
 
 /* Runs before first paint so the page never flashes the wrong theme:
-   the saved choice wins, otherwise the OS preference. */
-const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}})()`;
+   the site is dark by default and only a saved "light" choice changes it. */
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.dataset.theme="light"}catch(e){}})()`;
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Self-hosted, same-origin. crossOrigin is required even here — without
@@ -33,18 +66,21 @@ export default function RootLayout({
           rel="preload"
           as="font"
           type="font/woff2"
-          href="/fonts/inter-latin-wght-normal.woff2"
+          href="/fonts/ibm-plex-mono-latin-400-normal.woff2"
           crossOrigin="anonymous"
         />
         <link
           rel="preload"
           as="font"
           type="font/woff2"
-          href="/fonts/instrument-serif-latin-400-normal.woff2"
+          href="/fonts/ibm-plex-mono-latin-600-normal.woff2"
           crossOrigin="anonymous"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <CursorGlow />
+        {children}
+      </body>
     </html>
   );
 }

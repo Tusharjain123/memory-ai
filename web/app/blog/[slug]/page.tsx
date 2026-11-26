@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { BrandName, withBrand } from "@/components/brand";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/blog";
 import { buttonPrimary, displayTitle, shell } from "@/lib/ui";
 import { cn } from "@/lib/utils";
+import { JsonLd, blogPostJsonLd } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -21,19 +23,29 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = getPost((await params).slug);
-  if (!post) return { title: "Post not found — Memory AI" };
+  if (!post) return { title: "Post not found", robots: { index: false } };
+  const url = `/blog/${post.slug}`;
+  const image = { url: post.cover.src, width: post.cover.width, height: post.cover.height, alt: post.cover.alt };
   return {
-    title: `${post.title} — Memory AI`,
+    title: post.title,
     description: post.description,
+    authors: [{ name: post.author }],
+    alternates: { canonical: url },
     openGraph: {
       type: "article",
+      url,
       title: post.title,
       description: post.description,
-      images: [{ url: post.cover.src, width: post.cover.width, height: post.cover.height }],
+      images: [image],
       publishedTime: post.date,
       authors: [post.author],
     },
-    twitter: { card: "summary_large_image", title: post.title, description: post.description },
+    twitter: {
+      card: "summary_large_image",
+      title: post.title,
+      description: post.description,
+      images: [post.cover.src],
+    },
   };
 }
 
@@ -42,7 +54,7 @@ function Block({ block }: { block: BlogBlock }) {
     case "h2":
       return (
         <h2 className={cn(displayTitle, "mt-16 text-[clamp(1.9rem,3.5vw,2.5rem)] leading-[1.1] first:mt-0")}>
-          {block.text}
+          {withBrand(block.text)}
         </h2>
       );
     case "quote":
@@ -64,13 +76,13 @@ function Block({ block }: { block: BlogBlock }) {
           />
           {block.caption && (
             <figcaption className="mt-3 text-center text-sm leading-normal text-muted">
-              {block.caption}
+              {withBrand(block.caption)}
             </figcaption>
           )}
         </figure>
       );
     default:
-      return <p className="mt-5 [h2+&]:mt-3">{block.text}</p>;
+      return <p className="mt-5 [h2+&]:mt-3">{withBrand(block.text)}</p>;
   }
 }
 
@@ -80,6 +92,7 @@ export default async function BlogPostPage({ params }: Props) {
 
   return (
     <>
+      <JsonLd data={blogPostJsonLd(post)} />
       <SiteHeader current="blog" />
       <main id="main">
         <article className="pb-24 pt-12 sm:pb-32 sm:pt-16">
@@ -124,7 +137,7 @@ export default async function BlogPostPage({ params }: Props) {
             className="mx-auto mt-20 w-[min(760px,calc(100%-48px))] rounded-[28px] border border-line bg-surface px-6 py-10 text-center shadow-card sm:px-10 sm:py-12"
           >
             <h2 id="post-cta-title" className={cn(displayTitle, "text-[clamp(2rem,4vw,2.75rem)] leading-[1.05]")}>
-              Memory AI is opening its <em className="text-accent-ink">waitlist</em>
+              <BrandName /> is opening its <em className="text-accent-ink">waitlist</em>
             </h2>
             <p className="mt-3.5 leading-relaxed text-muted">
               If this is a problem you’ve experienced too, I’d love for you to be

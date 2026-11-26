@@ -1,8 +1,8 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
+import { BrandName, Wordmark } from "./brand";
 import { buttonPrimary, shell } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
@@ -14,24 +14,8 @@ const navItems = [
 
 function Brand({ small = false }: { small?: boolean }) {
   return (
-    <a
-      href="/"
-      aria-label="Memory AI home"
-      className={cn(
-        "inline-flex shrink-0 items-center gap-2 font-bold tracking-[-0.04em] text-ink",
-        small ? "text-xl" : "text-2xl",
-      )}
-    >
-      <img
-        src="/images/logo.png"
-        width={small ? 32 : 38}
-        height={small ? 32 : 38}
-        alt=""
-        className="rounded-[10px]"
-      />
-      <span>
-        Memory<span className="ml-0.5 text-accent-ink">ai</span>
-      </span>
+    <a href="/" aria-label="Reweave home" className="inline-flex shrink-0 rounded-lg">
+      <Wordmark small={small} />
     </a>
   );
 }
@@ -46,6 +30,15 @@ export function SiteHeader({
   current?: "blog";
 }) {
   const [open, setOpen] = useState(false);
+  /* The bar is see-through at the top so the dots and glow run under it, and
+     only frosts once content scrolls beneath it. */
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   const base = onHome ? "" : "/";
   const focusSignup = () => {
     setOpen(false);
@@ -70,12 +63,19 @@ export function SiteHeader({
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
+      <header
+        className={cn(
+          "sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter] duration-300",
+          scrolled || open
+            ? "border-line/70 bg-bg/70 backdrop-blur-xl"
+            : "border-transparent bg-transparent",
+        )}
+      >
         <div className={cn(shell, "flex min-h-[76px] items-center justify-between gap-6")}>
           <Brand />
           <nav
             aria-label="Main navigation"
-            className="hidden items-center gap-8 text-[0.9375rem] md:flex"
+            className="hidden items-center gap-6 whitespace-nowrap text-[0.9375rem] md:flex lg:gap-8"
           >
             {links.map(([label, href]) => (
               <a
@@ -148,7 +148,7 @@ export function SiteFooter({ deckUrl }: { deckUrl?: string }) {
         )}
       >
         <Brand small />
-        <p>© {new Date().getFullYear()} Memory AI · Remember every conversation.</p>
+        <p>© {new Date().getFullYear()} <BrandName /> · The stories woven through your conversations.</p>
         <div className="flex items-center gap-6">
           <a href="/blog" className="transition hover:text-ink">
             Blog

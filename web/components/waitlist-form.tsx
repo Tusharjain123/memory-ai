@@ -25,9 +25,11 @@ type ModelContext = {
 export function WaitlistForm({
   available,
   instance = "hero",
+  className,
 }: {
   available: boolean;
   instance?: "hero" | "closing";
+  className?: string;
 }) {
   const id = (name: string) =>
     instance === "hero" ? name : `${instance}-${name}`;
@@ -107,7 +109,7 @@ export function WaitlistForm({
           {
             name: "join_early_access",
             description:
-              "Save an email address to the Memory AI early-access list so the owner can send access updates. This submits contact information; it does not create an account or send an email now.",
+              "Save an email address to the Reweave early-access list so the owner can send access updates. This submits contact information; it does not create an account or send an email now.",
             inputSchema: {
               type: "object",
               properties: {
@@ -143,7 +145,7 @@ export function WaitlistForm({
     return () => controller.abort();
   }, [submit, available, instance]);
   return (
-    <div id={id("early-access")} className="mx-auto w-full max-w-[520px] scroll-mt-28">
+    <div id={id("early-access")} className={cn("mx-auto w-full max-w-[520px] scroll-mt-28", className)}>
       {state === "success" ? (
         <div
           role="status"

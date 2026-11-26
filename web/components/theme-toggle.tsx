@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 type Theme = "light" | "dark";
 
 /* The theme lives on <html data-theme>. An inline script in app/layout.tsx
-   sets it before first paint (saved choice, else the OS preference), so this
+   sets it before first paint (dark unless "light" was saved), so this
    component only reads it and flips it. */
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
@@ -18,7 +18,7 @@ function subscribe(onChange: () => void) {
 }
 const getTheme = (): Theme =>
   document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-const getServerTheme = (): Theme => "light";
+const getServerTheme = (): Theme => "dark";
 
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme);

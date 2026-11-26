@@ -16,9 +16,9 @@ export const eyebrow =
 /* No line-height here: cn()/tailwind-merge drops a leading-* that comes
    before a text-* size, so callers add leading after their size. */
 export const displayTitle =
-  "font-display font-normal tracking-[-0.02em] text-ink";
+  "font-display font-semibold tracking-[-0.035em] text-ink";
 
-export const sectionTitle = `${displayTitle} text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.05]`;
+export const sectionTitle = `${displayTitle} text-[clamp(2rem,4vw,3rem)] leading-[1.05]`;
 
 export const lede = "text-lg leading-relaxed text-muted";
 
