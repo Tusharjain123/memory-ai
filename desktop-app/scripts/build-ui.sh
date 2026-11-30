@@ -5,7 +5,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="$here/dist"
 rm -rf "$out"
-(cd "$here/../mobile-app" && CI=1 npx expo export --platform web --output-dir "$out")
+# --clear: values like EXPO_PUBLIC_* are inlined at build time; a warm cache can keep stale ones.
+(cd "$here/../mobile-app" && CI=1 npx expo export --platform web --clear --output-dir "$out")
 mkdir -p "$out/recorder/fonts"
 cp "$here"/ui/* "$out/recorder/"
 # Same type as the desktop app: IBM Plex Mono (bundled, no CDN).

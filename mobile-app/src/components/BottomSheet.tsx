@@ -4,8 +4,10 @@ import {
   Animated,
   Dimensions,
   Easing,
+  Keyboard,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -92,6 +94,20 @@ export function BottomSheet({
     }),
   ).current;
 
+  /* Phone: lift the sheet above the keyboard. A translucent Modal on Android
+     doesn't resize for the keyboard (and edge-to-edge apps never do), so a
+     focused field at the bottom of the sheet would sit under it. */
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    if (!visible || isDesktop()) return;
+    const ios = Platform.OS === "ios";
+    // Android (edge-to-edge) reports the keyboard without the navigation bar under it; add it back.
+    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (event) =>
+      setKeyboard(event.endCoordinates.height + (ios ? 0 : insets.bottom)));
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => setKeyboard(0));
+    return () => { show.remove(); hide.remove(); setKeyboard(0); };
+  }, [visible, insets.bottom]);
+
   // Desktop: Esc closes the dialog.
   useEffect(() => {
     if (!visible || !isDesktop()) return;
@@ -159,8 +175,10 @@ export function BottomSheet({
           styles.sheet,
           {
             backgroundColor: colors.surface,
-            maxHeight: SCREEN_HEIGHT * maxHeightRatio,
-            paddingBottom: Math.max(insets.bottom, spacing.md),
+            // With the keyboard up, sit on top of it and never run past the status bar.
+            bottom: keyboard,
+            maxHeight: Math.min(SCREEN_HEIGHT * maxHeightRatio, SCREEN_HEIGHT - keyboard - insets.top - spacing.lg),
+            paddingBottom: keyboard ? spacing.md : Math.max(insets.bottom, spacing.md),
             transform: [{ translateY }],
           },
           !isDark && shadows.floating,

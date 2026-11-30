@@ -236,7 +236,7 @@ export function WaitlistForm({
       <p id={id("signup-note")} className="mt-1 text-[0.8125rem] text-faint">
         {!available
           ? "Early-access signup opens soon."
-          : "For iOS and Android · 5,000 free tokens to start"}
+          : "For Android, Mac and Linux · 5,000 free tokens to start"}
       </p>
     </div>
   );

@@ -91,7 +91,13 @@ function recentQuestionsFromTurns(turns: AskTurn[]): string[] {
     .slice(0, 4);
 }
 
-export default function AskMemoryScreen() {
+/**
+ * `bottomInset`: space reserved under the composer by whoever hosts this screen
+ * (the Ask tab keeps room for the tab bar). When the keyboard opens the
+ * composer rises by the keyboard's height, so without this it would overshoot
+ * by that space and leave a gap showing the page underneath.
+ */
+export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: number } = {}) {
   const router = useRouter();
   const { question: routedQuestion, autoSubmit, focus, personId, meetingId, chat: routedChat } = useLocalSearchParams<{
     /** The open chat; none = a new chat that's created with its first question. */
@@ -457,6 +463,7 @@ export default function AskMemoryScreen() {
       </ScrollView>
 
       <KeyboardStickyView
+        offset={{ opened: bottomInset }}
         style={[styles.composerWrap, { backgroundColor: colors.background, borderTopColor: colors.line }]}
       >
         {indexing ? (

@@ -1,9 +1,10 @@
 "use client";
 import { withBrand } from "./brand";
-import { CircleCheck, ListChecks, Mic, Plus, Search, Smartphone, Trash2 } from "lucide-react";
+import { CircleCheck, Plus, Smartphone, Trash2 } from "lucide-react";
 import { WaitlistForm } from "./waitlist-form";
-import { AskPreview } from "./story-weave";
-import { faqs, tagline } from "@/lib/site-copy";
+import { HeroGather } from "./hero-gather";
+import { HowItWorks } from "./how-it-works";
+import { faqs, heroProof, tagline } from "@/lib/site-copy";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 import { useReveal } from "@/lib/use-reveal";
 import {
@@ -15,24 +16,6 @@ import {
 } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
-const steps = [
-  {
-    title: "Capture",
-    icon: Mic,
-    body: "Record in person on your phone or computer, or import a Google Meet transcript. No bot joins unless you choose one.",
-  },
-  {
-    title: "Review",
-    icon: ListChecks,
-    body: "AI picks out the promises, decisions and details in each conversation. You approve what’s kept.",
-  },
-  {
-    title: "Revisit",
-    icon: Search,
-    body: "Ask in plain words and get answers drawn from across your conversations, or open a brief before you meet someone again.",
-  },
-];
-
 const privacy = [
   { icon: Smartphone, title: "Stored on your device", body: "Cloud sync is off until you turn it on." },
   { icon: Trash2, title: "Temporary audio processing", body: "We delete audio from our servers after transcription." },
@@ -40,20 +23,53 @@ const privacy = [
 ];
 
 
+const HEADLINE = "The stories woven through your conversations".split(" ");
+
+/* One loose thread under "woven", drawn in once, tied off with a small knot. */
+const THREAD = "M3 11 C 28 4, 52 4, 76 9 S 120 15, 140 8";
+
+function WovenWord() {
+  return (
+    <em className="relative text-accent-ink">
+      woven
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 148 18"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute -bottom-[0.22em] left-0 h-[0.26em] w-full overflow-visible"
+      >
+        <path
+          d={THREAD}
+          pathLength={1}
+          fill="none"
+          strokeDasharray="1"
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+          className="stroke-accent [animation:loom-draw_0.9s_cubic-bezier(0.65,0,0.35,1)_0.9s_both]"
+        />
+        <circle cx={140} cy={8} r={3} className="fill-accent [animation:ask-in_0.3s_ease-out_1.75s_both]" />
+      </svg>
+    </em>
+  );
+}
+
 function SectionHead({
   label,
   title,
   body,
+  align = "center",
 }: {
   label: string;
   title: React.ReactNode;
   body?: string;
+  align?: "center" | "start";
 }) {
   return (
-    <div data-reveal className={cn(reveal, "mx-auto max-w-3xl text-center")}>
+    <div data-reveal className={cn(reveal, "max-w-3xl", align === "center" ? "mx-auto text-center" : "text-left")}>
       <p className="text-sm font-medium text-accent-ink">{label}</p>
       <h2 className={cn(sectionTitle, "mt-3 text-balance")}>{title}</h2>
-      {body && <p className={cn(lede, "mx-auto mt-4 max-w-xl")}>{withBrand(body)}</p>}
+      {body && <p className={cn(lede, "mt-4 max-w-xl", align === "center" && "mx-auto")}>{withBrand(body)}</p>}
     </div>
   );
 }
@@ -69,66 +85,68 @@ export function Landing({
     <>
       <SiteHeader onHome />
       <main id="main" className="relative overflow-x-clip">
-        {/* ── Hero: headline and signup centred, the product answering below ── */}
+        {/* ── Hero: the pitch on the left; scattered conversations become one answer on the right ── */}
         <section
           aria-labelledby="hero-title"
-          className={cn(shell, "pb-8 pt-12 text-center sm:pb-20 sm:pt-16 lg:pt-20")}
+          className={cn(
+            shell,
+            "grid grid-cols-[minmax(0,1fr)] items-center gap-12 pb-12 pt-10 sm:pt-14 lg:min-h-[calc(100svh-5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-10 lg:py-10",
+          )}
         >
-          <h1
-            id="hero-title"
-            className={cn(
-              displayTitle,
-              "mx-auto max-w-[20ch] text-balance text-[clamp(2.25rem,5.2vw,4.25rem)] leading-[1.02] tracking-[-0.04em]",
-            )}
-          >
-            The stories <em className="text-accent-ink">woven</em> through your conversations
-          </h1>
-          <p className={cn(lede, "mx-auto mt-6 max-w-2xl")}>{withBrand(tagline.lede)}</p>
-          <div className="mt-8">
-            <WaitlistForm available={signupAvailable} />
+          <div className="text-center lg:text-left">
+            <h1
+              id="hero-title"
+              className={cn(
+                displayTitle,
+                "mx-auto max-w-[18ch] text-balance text-[clamp(2.25rem,4.6vw,3.6rem)] leading-[1.04] tracking-[-0.04em] lg:mx-0",
+              )}
+            >
+              {/* Words rise in one by one; "woven" gets its thread drawn underneath. */}
+              {HEADLINE.map((word, i) => (
+                <span key={i}>
+                  <span
+                    className="inline-block [animation:hero-word_0.8s_cubic-bezier(0.2,0.7,0.2,1)_both]"
+                    style={{ animationDelay: `${0.08 + i * 0.09}s` }}
+                  >
+                    {word === "woven" ? <WovenWord /> : word}
+                  </span>{" "}
+                </span>
+              ))}
+            </h1>
+            <p className={cn(lede, "mx-auto mt-6 max-w-xl [animation:ask-in_0.7s_ease-out_0.7s_both] lg:mx-0")}>
+              {withBrand(tagline.lede)}
+            </p>
+            <div className="mt-8 [animation:ask-in_0.7s_ease-out_0.85s_both]">
+              <WaitlistForm available={signupAvailable} className="lg:mx-0" />
+            </div>
+            <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted [animation:ask-in_0.7s_ease-out_1s_both] lg:justify-start">
+              {heroProof.map((item) => (
+                <li key={item.label} className="inline-flex items-center gap-2">
+                  <item.icon size={15} aria-hidden="true" className="text-accent-ink" />
+                  {item.label}
+                </li>
+              ))}
+            </ul>
           </div>
-          <AskPreview className="mt-12 sm:mt-14" />
+          <HeroGather />
         </section>
 
-        {/* ── How it works: three steps as cards, stitched together by a thread ── */}
+        {/* ── How it works: steps scroll on the left, a sticky picture follows on the right ── */}
         <section id="how" className={cn(shell, "relative scroll-mt-24 py-16 sm:py-24")}>
           {/* Older media links land on the product explanation during the redesign. */}
           <span id="film" aria-hidden="true" className="absolute top-0 scroll-mt-24" />
           <span id="insights" aria-hidden="true" className="absolute top-0 scroll-mt-24" />
           <span id="demo" aria-hidden="true" className="absolute top-0 scroll-mt-24" />
-          <SectionHead
-            label="How it works"
-            title={
-              <>
-                <span className="sm:whitespace-nowrap">Capture the conversation.</span>{" "}
-                <br className="hidden sm:block" />
-                Follow the thread.
-              </>
+          <HowItWorks
+            head={
+              <SectionHead
+                align="start"
+                label="How it works"
+                title="Capture the conversation. Follow the thread."
+                body="No note-taking and no tagging. Reweave captures the conversation, picks out what matters, and lets you follow it later."
+              />
             }
-            body="No note-taking and no tagging. Reweave captures the conversation, picks out what matters, and lets you follow it later."
           />
-          <ol data-reveal className={cn(reveal, "relative mt-12 grid gap-4 md:grid-cols-3 md:gap-6")}>
-            {/* The thread runs behind the cards and shows in the gaps between them. */}
-            <span
-              aria-hidden="true"
-              className="absolute left-8 right-8 top-[3.25rem] hidden border-t-2 border-dashed border-accent/50 md:block"
-            />
-            {steps.map((step, index) => (
-              <li
-                key={step.title}
-                className="relative rounded-2xl border border-line bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-accent/50 hover:shadow-float"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="grid size-11 place-items-center rounded-full border border-line bg-bg text-accent-ink">
-                    <step.icon size={20} aria-hidden="true" />
-                  </span>
-                  <span className="text-sm font-medium text-faint">0{index + 1}</span>
-                </div>
-                <h3 className="mt-6 text-xl font-semibold text-ink">{step.title}</h3>
-                <p className="mt-2 leading-relaxed text-muted">{step.body}</p>
-              </li>
-            ))}
-          </ol>
         </section>
 
         {/* ── Privacy: one panel, three promises ── */}

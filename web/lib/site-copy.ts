@@ -2,7 +2,7 @@
    conversation Reweave captures. Keep the wording generic (not tied to one
    setting like a coffee chat) and change it here only; the hero, the flow
    film, section titles and metadata all read from these values. */
-import { Users, Video, type LucideIcon } from "lucide-react";
+import { BotOff, Smartphone, Users, Video, type LucideIcon } from "lucide-react";
 
 export type Channel = {
   /** One or two words, used on icons and tags. */
@@ -35,6 +35,13 @@ export const tagline = {
   /** Used in the page title and description. */
   summary: "The stories woven through your conversations",
 };
+
+/* Quick proof points under the hero signup. */
+export const heroProof: { label: string; icon: LucideIcon }[] = [
+  { label: "No bot joins", icon: BotOff },
+  { label: "Stored on your device", icon: Smartphone },
+  { label: "Google Meet + in person", icon: Users },
+];
 
 /* The example the hero artwork and the story section both tell: five
    conversations from a team working on customer onboarding, and two threads
@@ -106,4 +113,40 @@ export const faqs = [
     q: "How much does it cost?",
     a: "You pay for what you use. Your account starts with 5,000 free tokens, and you can top up with a prepaid pack. No subscription.",
   },
+];
+
+/* "The weave": the scroll story under the hero. Five everyday conversations
+   that only make sense together; the thread links them, ties off what matters,
+   and answers one question from all of them. */
+export type WeaveConversation = {
+  id: string;
+  who: string;
+  where: string;
+  when: string;
+  /** Exact substring of quote that lights up when the thread reaches it. */
+  quote: string;
+  highlight: string;
+  /** What Reweave ties off from this conversation. */
+  knot: "Promise" | "Date" | "Decision" | "Follow-up" | "Deadline";
+};
+
+export const weaveConversations: WeaveConversation[] = [
+  { id: "priya", who: "Priya", where: "Call", when: "Tue", quote: "Can you send me the revised deck before the board meets?", highlight: "send me the revised deck", knot: "Promise" },
+  { id: "arjun", who: "Arjun", where: "Coffee", when: "Wed", quote: "Heads up: the board moved to Thursday, 10 am.", highlight: "Thursday, 10 am", knot: "Date" },
+  { id: "sync", who: "Team sync", where: "Meet", when: "Wed", quote: "Decision: we open the deck with the new pricing.", highlight: "open the deck with the new pricing", knot: "Decision" },
+  { id: "note", who: "You", where: "Voice note", when: "Wed", quote: "Ask Arjun for the final pricing numbers tonight.", highlight: "Ask Arjun for the final pricing numbers", knot: "Follow-up" },
+  { id: "client", who: "Client", where: "In person", when: "Thu", quote: "The budget works if you can launch by March.", highlight: "launch by March", knot: "Deadline" },
+];
+
+export const weaveAnswer = {
+  question: "What do I owe Priya before Thursday?",
+  answer: "The revised deck, opening with the new pricing, by Thursday 10 am. Get the final numbers from Arjun first, and note the client's March launch.",
+};
+
+export const weaveBeats = [
+  { title: "Every conversation leaves a thread.", body: "A call on Tuesday, coffee on Wednesday, a voice note on the way home." },
+  { title: "Reweave follows it from one to the next.", body: "Over and under, through every meeting and chat, online or in person." },
+  { title: "It ties off what matters.", body: "Promises, decisions, dates and follow-ups, caught where they were said." },
+  { title: "The knots weave into one memory.", body: "Scattered moments become a knowledge base you never had to write." },
+  { title: "Ask, and the thread leads back.", body: "One question, answered from every conversation it touched." },
 ];
