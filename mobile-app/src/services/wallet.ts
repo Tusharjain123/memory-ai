@@ -1,3 +1,5 @@
+import { desktopInvoke, isDesktop } from "../platform/desktop";
+import { appLink } from "../utils/appScheme";
 import * as WebBrowser from "expo-web-browser";
 import type { WalletTransaction } from "../utils/walletActivity";
 import { checkoutReturn, type CheckoutOutcome } from "../utils/checkoutReturn";
@@ -7,7 +9,43 @@ export { summarizeTransactions, type WalletActivity, type WalletTransaction } fr
 
 export type WalletPack = { id: string; priceCents: number; creditMicros: number };
 
+/** A Pro plan the server sells (rows in the pricing table). */
+export type PlanOption = {
+  id: string;
+  name: string;
+  interval: "month" | "year";
+  priceMinor: number;
+  currency: string;
+  /** e.g. "₹599/month". */
+  priceLabel: string;
+  /** e.g. "Save 17%". */
+  badge: string | null;
+};
+
+/** null = unlimited. */
+export type PlanLimits = { free: { folders: number | null }; pro: { folders: number | null } };
+
+export type PlanSummary = {
+  tier: "free" | "pro";
+  status: "active" | "on_hold" | "cancelled" | "expired" | null;
+  renewsAt: string | null;
+  endsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  /** The default plan's price; null when nothing is on sale. */
+  priceLabel: string | null;
+  /** Pro can be bought right now (payments and the Pro product are configured). */
+  available: boolean;
+  /** Missing from older servers. First = default. */
+  plans?: PlanOption[];
+  /** Missing from older servers; then the app's defaults apply. */
+  limits?: PlanLimits;
+  /** Which plan the user is on (e.g. pro_yearly), when known. */
+  planId?: string | null;
+};
+
 export type WalletSummary = {
+  /** Missing from older servers; treat as unknown. */
+  plan?: PlanSummary;
   balanceMicros: number;
   updatedAt: string | null;
   minutesLeft: number;
@@ -52,14 +90,19 @@ export async function verifyPayment(paymentId: string): Promise<{ status: string
 
 /**
  * Runs Dodo's checkout in a Custom Tab over the app (real Chrome, so bank OTP
- * / 3-D Secure and UPI work). Dodo returns to memoryai://wallet?payment_id&status,
+ * / 3-D Secure and UPI work). Dodo returns to reweave://wallet?payment_id&status,
  * which closes the tab and hands the result back here.
  */
 export async function runCheckout(
   checkoutUrl: string,
   colors: { toolbar: string; controls: string },
 ): Promise<{ status: CheckoutOutcome; paymentId: string | null }> {
-  const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, "memoryai://wallet", {
+  // Desktop: no in-app browser; pay in the system browser and let the wallet watch for the credit.
+  if (isDesktop()) {
+    await desktopInvoke("open_checkout", { url: checkoutUrl });
+    return { status: "processing", paymentId: null };
+  }
+  const result = await WebBrowser.openAuthSessionAsync(checkoutUrl, appLink("wallet"), {
     toolbarColor: colors.toolbar,
     controlsColor: colors.controls,
     secondaryToolbarColor: colors.toolbar,

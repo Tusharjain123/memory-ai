@@ -1,3 +1,4 @@
+import { NotificationsModule } from "../notifications/notifications.module.js";
 import { Module } from "@nestjs/common";
 import { WalletModule } from "../wallet/wallet.module.js";
 import { DeepgramService } from "./deepgram.service.js";
@@ -10,7 +11,7 @@ import { TempAudioService } from "./temp-audio.service.js";
 import { UploadSessionService } from "./upload-session.service.js";
 
 @Module({
-  imports: [WalletModule],
+  imports: [WalletModule, NotificationsModule],
   controllers: [ProcessingController],
   providers: [
     ProcessingService,
@@ -21,6 +22,6 @@ import { UploadSessionService } from "./upload-session.service.js";
     DeepgramService,
     OllamaService,
   ],
-  exports: [ProcessingQueueService],
+  exports: [ProcessingQueueService, ProcessingResultStore, UploadSessionService],
 })
 export class ProcessingModule {}

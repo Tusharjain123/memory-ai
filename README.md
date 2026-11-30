@@ -42,4 +42,6 @@ See [backend setup](backend/README.md) and [mobile setup](mobile-app/README.md).
 
 ## Runtime boundary
 
-The mobile app owns permanent data. The backend temporarily processes audio, transcribes it, uses configured Ollama models, returns the result, and removes temporary audio. The backend has no permanent conversation database.
+Each device owns its memories (local SQLite). The backend temporarily processes audio, transcribes it, uses configured Ollama models, returns the result, and removes temporary audio. Bot recordings are deleted from the bot service once the result is saved on the user's device.
+
+Cloud sync is opt-in (`users.cloud_sync_enabled`, off by default). When it is on, memories (transcripts, summaries, people, commitments; never audio) are stored in the Supabase `memories` table and sync to the user's other devices. Recordings made on the phone keep their audio on the phone. No bot joins a meeting unless the user chooses one.

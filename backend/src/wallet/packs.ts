@@ -20,7 +20,8 @@ export function creditForPriceCents(priceCents: number): number {
 }
 
 /**
- * Packs from WALLET_PACKS, e.g.
+ * Deprecated: packs from the old WALLET_PACKS setting, used only until
+ * supabase/pricing.sql has run (see pricing/pricing.ts catalogFromEnv). E.g.
  * [{"id":"small","productId":"pdt_x","priceCents":600}, ...].
  * Credit is always derived from the price, so the margin can't drift.
  */
@@ -47,16 +48,4 @@ export function parseWalletPacks(raw: string | undefined): WalletPack[] {
     seen.add(id);
     return { id, productId, priceCents, creditMicros: creditForPriceCents(priceCents) };
   });
-}
-
-let cached: { raw: string | undefined; packs: WalletPack[] } | null = null;
-
-export function walletPacks(): WalletPack[] {
-  const raw = process.env.WALLET_PACKS;
-  if (!cached || cached.raw !== raw) cached = { raw, packs: parseWalletPacks(raw) };
-  return cached.packs;
-}
-
-export function findPack(id: string): WalletPack | undefined {
-  return walletPacks().find((pack) => pack.id === id);
 }

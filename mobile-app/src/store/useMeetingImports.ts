@@ -1,3 +1,4 @@
+import { appAlert } from "../components/ConfirmDialog";
 import { Alert } from "react-native";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -45,7 +46,7 @@ export const useMeetingImports = create<MeetingImportsState>((set, get) => ({
         return { progress: rest };
       });
       if (cause instanceof InsufficientBalanceError || cause instanceof SignInRequiredError) {
-        Alert.alert(
+        appAlert(
           cause instanceof InsufficientBalanceError ? "Not enough credit" : "Sign in to import",
           cause.message,
           [
@@ -54,7 +55,7 @@ export const useMeetingImports = create<MeetingImportsState>((set, get) => ({
           ],
         );
       } else {
-        Alert.alert("Import failed", cause instanceof Error ? cause.message : "Please try again.");
+        appAlert("Import failed", cause instanceof Error ? cause.message : "Please try again.");
       }
       return null;
     }

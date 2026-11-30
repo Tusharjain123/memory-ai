@@ -9,5 +9,6 @@ import { GoogleOAuthService } from "./google-oauth.service.js";
   imports: [ProcessingModule],
   controllers: [GoogleController, GoogleOAuthCallbackController],
   providers: [GoogleOAuthService, GoogleCalendarService, GoogleMeetService],
+  exports: [GoogleCalendarService],
 })
 export class GoogleModule {}

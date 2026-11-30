@@ -9,7 +9,10 @@ import * as FileSystem from "expo-file-system/legacy";
 import { randomUUID } from "expo-crypto";
 import { getDatabase } from "./database";
 import { removeConversationFromFolders } from "./folders";
+import { deleteKnowledgeForConversation, refreshKnowledge, refreshKnowledgeForRow } from "./knowledge";
+import { resolvePersonByName } from "./people";
 import { storedEntityId } from "./storageIds";
+import { displayNameSql } from "./personName";
 
 /** Calendar event a conversation belongs to (Google Meet import or a linked recording). */
 export type ConversationCalendarEvent = {
@@ -91,6 +94,7 @@ export type ConversationCommitment = {
   quote: string | null;
   startMs: number | null;
   speakerLabel: string | null;
+  remindAt: string | null;
 };
 
 export type ConversationDetail = ConversationListItem & {
@@ -139,18 +143,15 @@ async function resolvePersonIdByName(
 ): Promise<string | null> {
   const trimmed = name?.trim();
   if (!trimmed || /^speaker\s+\d+$/i.test(trimmed)) return null;
-  const stored = await database.getFirstAsync<{ id: string }>(
-    "SELECT id FROM people WHERE name = ? COLLATE NOCASE",
-    trimmed,
-  );
-  if (stored) {
+  const storedId = await resolvePersonByName(database, trimmed);
+  if (storedId) {
     await database.runAsync(
       "UPDATE people SET last_interaction_at=?,updated_at=? WHERE id=?",
       now,
       now,
-      stored.id,
+      storedId,
     );
-    return stored.id;
+    return storedId;
   }
   const personId = randomUUID();
   await database.runAsync(
@@ -250,12 +251,11 @@ export async function saveConversation(
         Boolean(candidateName) && !/^speaker\s+\d+$/i.test(candidateName);
       let personId: string;
       if (hasKnownName) {
-        const stored = await database.getFirstAsync<{ id: string }>(
-          "SELECT id FROM people WHERE name = ? COLLATE NOCASE",
-          candidateName,
-        );
-        personId = stored?.id ?? randomUUID();
-        if (stored) {
+        // Known name or previous name (alias) -> same person, so this meeting
+        // extends their existing knowledge instead of creating a duplicate.
+        const storedId = await resolvePersonByName(database, candidateName);
+        personId = storedId ?? randomUUID();
+        if (storedId) {
           await database.runAsync(
             "UPDATE people SET last_interaction_at=?,updated_at=? WHERE id=?",
             now, now, personId,
@@ -437,7 +437,19 @@ export async function saveConversation(
       );
     }
   });
+  // Build this meeting's searchable knowledge now so it is askable right away.
+  // A failure leaves it queued; processKnowledgeQueue retries on next launch.
+  await refreshKnowledge([id]);
+  for (const listener of savedListeners) listener(id);
   return id;
+}
+
+const savedListeners = new Set<(conversationId: string) => void>();
+
+/** Notified after any conversation is saved (recording, Meet import, desktop or bot). */
+export function onConversationSaved(listener: (conversationId: string) => void): () => void {
+  savedListeners.add(listener);
+  return () => savedListeners.delete(listener);
 }
 
 export async function listConversations(): Promise<ConversationListItem[]> {
@@ -483,6 +495,7 @@ export async function deleteConversation(id: string): Promise<void> {
     "SELECT recording_uri FROM conversations WHERE id=?", id,
   );
   await database.runAsync("DELETE FROM conversations WHERE id=?", id);
+  await deleteKnowledgeForConversation(database, id);
   await removeConversationFromFolders(id);
   if (row?.recording_uri) {
     await FileSystem.deleteAsync(row.recording_uri, { idempotent: true });
@@ -562,6 +575,7 @@ export async function setDecisionApproval(
     patch?.text ?? null,
     id,
   );
+  await refreshKnowledgeForRow("decisions", id);
 }
 
 export async function getConversation(id: string): Promise<ConversationDetail | null> {
@@ -632,10 +646,11 @@ export async function getConversation(id: string): Promise<ConversationDetail | 
       quote: string | null;
       start_ms: number | null;
       speaker_label: string | null;
+      remind_at: string | null;
     }>(
-      `SELECT cm.id,cm.text,cm.direction,op.name owner_name,cp.name counterparty_name,
+      `SELECT cm.id,cm.text,cm.direction,${displayNameSql("op")} owner_name,${displayNameSql("cp")} counterparty_name,
               cm.due_at,cm.confidence,cm.status,cm.approval_status,cm.memory_class,
-              cm.segment_id,cm.quote,cm.start_ms,cm.speaker_label
+              cm.segment_id,cm.quote,cm.start_ms,cm.speaker_label,cm.remind_at
        FROM commitments cm
        LEFT JOIN people op ON op.id = cm.owner_person_id
        LEFT JOIN people cp ON cp.id = cm.counterparty_person_id
@@ -665,6 +680,7 @@ export async function getConversation(id: string): Promise<ConversationDetail | 
     quote: item.quote,
     startMs: item.start_ms,
     speakerLabel: item.speaker_label,
+    remindAt: item.remind_at,
   }));
   return {
     id: row.id, title: row.title, mainGoal: row.main_goal, summary: row.summary,

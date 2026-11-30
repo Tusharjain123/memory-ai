@@ -25,3 +25,23 @@ describe("display formatting", () => {
     expect(greeting(new Date("2026-08-02T20:00:00"))).toBe("Good evening");
   });
 });
+
+describe("dueLabel", () => {
+  const now = new Date(2026, 10, 27, 12, 0, 0); // Fri 27 Nov 2026
+  it("writes due dates in words, never as a timestamp", async () => {
+    const { dueLabel } = await import("./format");
+    expect(dueLabel(new Date(2026, 10, 27, 18).toISOString(), now)).toBe("Due today");
+    expect(dueLabel(new Date(2026, 10, 28, 9).toISOString(), now)).toBe("Due tomorrow");
+    expect(dueLabel(new Date(2026, 10, 29, 18).toISOString(), now)).toMatch(/^Due .*29/);
+    expect(dueLabel(new Date(2026, 10, 25, 9).toISOString(), now)).toMatch(/^Was due .*25/);
+    expect(dueLabel("2026-11-29T12:30:00.000Z", now)).not.toContain("T12");
+    expect(dueLabel(null, now)).toBeNull();
+    expect(dueLabel("not a date", now)).toBeNull();
+  });
+
+  it("names the owner only on other people's promises", async () => {
+    const { promiseOwner } = await import("./format");
+    expect(promiseOwner({ direction: "i_owe", ownerName: "Speaker 2" })).toBeNull();
+    expect(promiseOwner({ direction: "they_owe", ownerName: "Priya Sharma" })).toBe("Priya Sharma");
+  });
+});

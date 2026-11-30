@@ -1,19 +1,26 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import type { ConversationListItem } from "../db/conversations";
 import { formatDuration, relativeDate } from "../utils/format";
-import { radii, spacing, typeScale, useAppTheme } from "../theme";
+import { spacing, useAppTheme } from "../theme";
 
 /** Compact memory row: icon tile, title, "Today · 12 min · 3 people", review tag or chevron. */
 export function ConversationRow({
   item,
   onPress,
   showDate = true,
+  compact = false,
+  selected = false,
 }: {
   item: ConversationListItem;
   onPress: () => void;
   /** Hide the day when the row already sits under a day heading. */
   showDate?: boolean;
+  /** Desktop list pane: tighter row, no chevron. */
+  compact?: boolean;
+  /** Desktop list pane: the memory open in the detail pane. */
+  selected?: boolean;
 }) {
   const { colors } = useAppTheme();
   const meet = item.source === "google_meet";
@@ -31,25 +38,26 @@ export function ConversationRow({
       accessibilityRole="button"
       accessibilityLabel={`${item.title}. ${meta}`}
       onPress={onPress}
-      style={({ pressed }) => [
+      accessibilityState={{ selected }}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.row,
-        { backgroundColor: colors.surface, borderColor: colors.line },
-        pressed && styles.pressed,
+        { borderBottomColor: colors.line },
+        compact && styles.compactRow,
+        (pressed || (compact && hovered)) && { backgroundColor: colors.surfaceMuted },
+        selected && { backgroundColor: colors.surfaceMuted, borderBottomColor: "transparent" },
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}>
-        <Ionicons name={meet ? "videocam-outline" : "mic-outline"} size={19} color={colors.accent} />
-      </View>
+      {selected ? <View style={[styles.thread, { backgroundColor: colors.accent }]} /> : null}
+      {/* Source: a Meet import is online; a recording is shown with the mic. */}
+      <Ionicons name={meet ? "videocam-outline" : "mic-outline"} size={compact ? 17 : 20} color={selected ? colors.accent : colors.muted} style={styles.icon} />
       <View style={styles.copy}>
-        <Text numberOfLines={1} style={[styles.title, { color: colors.ink }]}>{item.title}</Text>
-        <Text numberOfLines={1} style={[styles.meta, { color: colors.muted }]}>{meta}</Text>
+        <Text numberOfLines={compact ? 1 : 2} style={[styles.title, compact && styles.compactTitle, { color: colors.ink }]}>{item.title}</Text>
+        <Text numberOfLines={1} style={[styles.meta, compact && styles.compactMeta, { color: colors.muted }]}>{meta}</Text>
       </View>
       {item.pendingReviewCount > 0 ? (
-        <View style={[styles.tag, { backgroundColor: colors.sageSoft }]}>
-          <Text style={[styles.tagText, { color: colors.sage }]}>Review</Text>
-        </View>
-      ) : (
-        <Ionicons name="chevron-forward" size={17} color={colors.faint} />
+        <Text style={[styles.tagText, compact && styles.compactMeta, { color: colors.accent }]}>Review</Text>
+      ) : compact ? null : (
+        <Ionicons name="chevron-forward-outline" size={17} color={colors.faint} />
       )}
     </Pressable>
   );
@@ -57,20 +65,20 @@ export function ConversationRow({
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 68,
-    borderWidth: 1,
-    borderRadius: radii.md,
+    minHeight: 72,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
   },
-  pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
-  icon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  icon: { width: 24, textAlign: "center" },
   copy: { flex: 1 },
-  title: { fontSize: 15, fontWeight: "800" },
-  meta: { fontSize: typeScale.caption, marginTop: 3 },
-  tag: { borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  tagText: { fontSize: 11, fontWeight: "800" },
+  title: { fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  meta: { fontSize: 14, lineHeight: 20, marginTop: 2 },
+  tagText: { fontSize: 14, fontWeight: "500" },
+  compactRow: { minHeight: 58, borderRadius: 8, paddingHorizontal: spacing.sm, borderBottomWidth: 0, overflow: "hidden" },
+  compactTitle: { fontSize: 13, lineHeight: 19, fontWeight: "500" },
+  compactMeta: { fontSize: 11, lineHeight: 16, marginTop: 1 },
+  thread: { position: "absolute", left: 0, top: 12, bottom: 12, width: 2, borderRadius: 1 },
 });

@@ -1,0 +1,27 @@
+# Reweave meeting-bot worker (x86, official Google Chrome).
+# Runs only the Attendee Celery worker; Postgres, Redis, SeaweedFS (S3), the Attendee
+# app and the backend stay on the Oracle ARM server and are reached over the private
+# network (10.0.0.157), where they accept only this server (10.0.0.108).
+# Secrets: ./attendee.env is the same file as on the ARM server; never commit it.
+services:
+  attendee-worker:
+    image: reweave-attendee:amd64
+    env_file: ./attendee.env
+    command: ["celery", "-A", "attendee", "worker", "-l", "INFO", "--concurrency", "2"]
+    environment:
+      DJANGO_SETTINGS_MODULE: attendee.settings.production
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/5
+      ENABLE_CHROME_SANDBOX: "false"
+      # Meet sometimes serves a variant without <audio> elements; rapid retries get
+      # the bot blocked. We record the mixed call audio, so join anyway.
+      VERIFY_EXPECTED_AUDIO_CONFIGURATION_FOR_GOOGLE_MEET_BOT: "false"
+    # Same hostnames the services have on the ARM server, mapped to its private IP,
+    # so presigned recording URLs (http://seaweedfs:8333/...) stay valid.
+    extra_hosts:
+      - "postgres:10.0.0.157"
+      - "redis:10.0.0.157"
+      - "seaweedfs:10.0.0.157"
+      - "backend:10.0.0.157"
+    shm_size: "2gb"
+    restart: always

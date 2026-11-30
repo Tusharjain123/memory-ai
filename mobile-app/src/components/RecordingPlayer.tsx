@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import type { ClipPlayerState } from "../hooks/useClipPlayer";
 import { useClipPlayer } from "../hooks/useClipPlayer";
 import { formatTimestamp } from "../utils/format";
@@ -50,7 +51,7 @@ export function RecordingPlayer({
           pressed && { opacity: 0.72 },
         ]}
       >
-        <Ionicons name={isPlaying ? "pause" : "play"} size={18} color={colors.accent} />
+        <Ionicons name={isPlaying ? "pause-outline" : "play-outline"} size={18} color={colors.accent} />
       </Pressable>
       <View style={styles.body}>
         <Pressable
@@ -102,13 +103,13 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 6 },
   track: {
     height: 8,
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
     overflow: "hidden",
     justifyContent: "center",
   },
   fill: {
     height: 8,
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
   },
   times: {
     flexDirection: "row",

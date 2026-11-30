@@ -1,7 +1,9 @@
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Animated, Easing, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, PermissionsAndroid, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import {
   AudioQuality,
   IOSOutputFormat,
@@ -36,6 +38,8 @@ import {
 } from "../src/utils/muffledDetector";
 import { SPEECH_CAPTURE } from "../src/utils/speechRecordingOptions";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
+import { DesktopRecordScreen } from "../src/components/desktop/DesktopRecord";
+import { isDesktop } from "../src/platform/desktop";
 
 function time(ms: number): string {
   const seconds = Math.floor(ms / 1000);
@@ -101,6 +105,11 @@ function Waveform({ levels, active, color, faint }: { levels: number[]; active: 
 }
 
 export default function RecordScreen() {
+  // Desktop records meetings through this computer (or a bot): a different screen.
+  return isDesktop() ? <DesktopRecordScreen /> : <PhoneRecordScreen />;
+}
+
+function PhoneRecordScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { colors, isDark } = useAppTheme();
@@ -167,7 +176,7 @@ export default function RecordScreen() {
       status === "recording"
       && recorderState.durationMillis >= MAX_RECORDING_MS
     ) {
-      Alert.alert(
+      appAlert(
         "Maximum length reached",
         "Recordings are limited to 3 hours. Saving what you captured.",
       );
@@ -246,7 +255,7 @@ export default function RecordScreen() {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     } catch (cause) {
-      Alert.alert("Couldn't sign in", cause instanceof Error ? cause.message : "Please try again.");
+      appAlert("Couldn't sign in", cause instanceof Error ? cause.message : "Please try again.");
     } finally {
       setGateBusy(false);
     }
@@ -272,7 +281,7 @@ export default function RecordScreen() {
         "Microphone permission",
       );
       if (!permission.granted) {
-        Alert.alert("Microphone access needed", "Allow microphone access to capture a private memory.");
+        appAlert("Microphone access needed", "Allow microphone access to capture a private memory.");
         return;
       }
 
@@ -320,7 +329,7 @@ export default function RecordScreen() {
           // Best-effort reset so the next attempt can prepare again.
         }
       }
-      Alert.alert("Recording failed", message);
+      appAlert("Recording failed", message);
       setError(message);
     } finally {
       startingRef.current = false;
@@ -388,7 +397,7 @@ export default function RecordScreen() {
   useEffect(() => navigation.addListener("beforeRemove", (event) => {
     if (allowExitRef.current || !active) return;
     event.preventDefault();
-    Alert.alert(
+    appAlert(
       "Discard this recording?",
       "This recording has not been finished or saved yet.",
       [
@@ -415,7 +424,7 @@ export default function RecordScreen() {
     <View style={[styles.page, { backgroundColor: colors.background }]}> 
       <View style={styles.topCopy}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}> 
-          {processing ? "Creating your memory" : active ? (status === "paused" ? "Recording paused" : "Listening") : "Ready when you are"}
+          {processing ? "Processing" : active ? (status === "paused" ? "Paused" : "Recording") : "Record"}
         </Text>
         <Text style={[styles.subtitle, { color: colors.muted }]}>
           {processing
@@ -429,7 +438,7 @@ export default function RecordScreen() {
             <Ionicons name="calendar-outline" size={14} color={colors.accent} />
             <Text numberOfLines={1} style={[styles.eventChipText, { color: colors.accent }]}>Linked to: {calendarEvent.title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Unlink calendar event" hitSlop={10} onPress={() => setCalendarEvent(null)}>
-              <Ionicons name="close" size={15} color={colors.accent} />
+              <Ionicons name="close-outline" size={15} color={colors.accent} />
             </Pressable>
           </View>
         ) : null}
@@ -477,14 +486,14 @@ export default function RecordScreen() {
             <Ionicons
               name={
                 processing
-                  ? "sparkles"
+                  ? "document-text-outline"
                   : starting
-                    ? "hourglass"
+                    ? "hourglass-outline"
                     : status === "paused"
-                      ? "play"
+                      ? "play-outline"
                       : status === "recording"
-                        ? "pause"
-                        : "mic"
+                        ? "pause-outline"
+                        : "mic-outline"
               }
               size={38}
               color={processing ? colors.sage : colors.accent}
@@ -502,8 +511,8 @@ export default function RecordScreen() {
               : status === "paused"
                 ? "Paused"
                 : status === "recording"
-                  ? "Recording"
-                  : "No audio leaves your phone until you finish"}
+                  ? "Recording · On this device"
+                  : "Nothing is sent until you stop"}
         </Text>
         <Waveform levels={levels} active={status === "recording"} color={colors.accent} faint={colors.faint} />
         {muffledHint && status === "recording" ? (
@@ -521,9 +530,9 @@ export default function RecordScreen() {
       {processing ? (
         <View style={[styles.processingCard, { backgroundColor: colors.surface }, !isDark && shadows.card]}>
           {([
-            { icon: "checkmark-circle", label: "Recording saved", done: true },
+            { icon: "checkmark-circle-outline", label: "Recording saved", done: true },
             {
-              icon: processingProgress >= 55 ? "checkmark-circle" : "radio-button-on",
+              icon: processingProgress >= 55 ? "checkmark-circle-outline" : "radio-button-on-outline",
               label: processingProgress >= 55
                 ? "Transcript ready"
                 : processingProgress >= 10
@@ -532,7 +541,7 @@ export default function RecordScreen() {
               done: processingProgress >= 55,
             },
             {
-              icon: processingProgress >= 100 ? "checkmark-circle" : "ellipse-outline",
+              icon: processingProgress >= 100 ? "checkmark-circle-outline" : "ellipse-outline",
               label: processingProgress >= 100 ? "Saved on this device" : "Saving privately on this device",
               done: processingProgress >= 100,
             },
@@ -553,7 +562,7 @@ export default function RecordScreen() {
             <Text style={[styles.errorBody, { color: colors.muted }]}>{error}</Text>
             <Pressable accessibilityRole="button" onPress={() => router.replace("/pending")} style={styles.savedLink}>
               <Text style={[styles.savedLinkText, { color: colors.sage }]}>View saved recording</Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.sage} />
+              <Ionicons name="arrow-forward-outline" size={16} color={colors.sage} />
             </Pressable>
           </View>
         </View>
@@ -572,8 +581,8 @@ export default function RecordScreen() {
               (pressed || starting) && { opacity: 0.8, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <View style={[styles.startDot, { backgroundColor: "#FFFFFF" }]} />
-            <Text style={styles.startText}>
+            <View style={[styles.startDot, { backgroundColor: colors.onAccent }]} />
+            <Text style={[styles.startText, { color: colors.onAccent }, { color: colors.onAccent }]}>
               {starting ? "Starting…" : status === "error" ? "Record another" : "Start recording"}
             </Text>
           </Pressable>
@@ -585,24 +594,26 @@ export default function RecordScreen() {
               onPress={() => void togglePause()}
               style={({ pressed }) => [styles.controlButton, { backgroundColor: colors.surface }, pressed && { opacity: 0.65 }]}
             >
-              <Ionicons name={status === "paused" ? "play" : "pause"} size={23} color={colors.ink} />
+              <Ionicons name={status === "paused" ? "play-outline" : "pause-outline"} size={23} color={colors.ink} />
               <Text style={[styles.controlText, { color: colors.ink }]}>{status === "paused" ? "Resume" : "Pause"}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Stop and process recording"
+              accessibilityLabel="Stop recording"
               onPress={() => void stop()}
-              style={({ pressed }) => [styles.stopButton, { backgroundColor: colors.accent }, pressed && { opacity: 0.78, transform: [{ scale: 0.98 }] }]}
+              style={({ pressed }) => [styles.stopButton, { backgroundColor: colors.danger }, pressed && { opacity: 0.85 }]}
             >
-              <View style={styles.stopIcon} />
-              <Text style={styles.stopText}>Finish</Text>
+              <View style={[styles.stopIcon, { backgroundColor: colors.onAccent }]} />
+              <Text style={[styles.stopText, { color: colors.onAccent }]}>Stop</Text>
             </Pressable>
           </View>
         ) : null}
         {!processing ? (
           <View style={styles.reassurance}>
-            <Ionicons name="shield-checkmark-outline" size={15} color={colors.sage} />
-            <Text style={[styles.reassuranceText, { color: colors.muted }]}>Private by default · Delete anytime</Text>
+            <Ionicons name={active ? "people-outline" : "lock-closed-outline"} size={15} color={colors.muted} />
+            <Text style={[styles.reassuranceText, { color: colors.muted }]}>
+              {active ? "Tell the others you're recording." : "Recordings made on your phone stay on your phone."}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -619,7 +630,7 @@ export default function RecordScreen() {
 }
 
 const styles = StyleSheet.create({
-  eventChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "center", maxWidth: "100%", borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 6, marginTop: spacing.sm },
+  eventChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "center", maxWidth: "100%", borderRadius: radii.sm, paddingHorizontal: 12, paddingVertical: 6, marginTop: spacing.sm },
   eventChipText: { flexShrink: 1, fontSize: 12, fontWeight: "800" },
   page: { flex: 1, paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
   topCopy: { alignItems: "center", paddingTop: spacing.xxl },
@@ -653,13 +664,13 @@ const styles = StyleSheet.create({
   controls: { marginTop: "auto" },
   start: { height: 60, borderRadius: radii.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   startDot: { width: 14, height: 14, borderRadius: 7 },
-  startText: { color: "#FFFFFF", fontSize: typeScale.bodyLarge, fontWeight: "800" },
+  startText: { fontSize: typeScale.bodyLarge, fontWeight: "800" },
   activeControls: { flexDirection: "row", gap: spacing.sm },
   controlButton: { flex: 0.75, height: 60, borderRadius: radii.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   controlText: { fontSize: typeScale.body, fontWeight: "700" },
   stopButton: { flex: 1.25, height: 60, borderRadius: radii.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9 },
-  stopIcon: { width: 13, height: 13, borderRadius: 3, backgroundColor: "#FFFFFF" },
-  stopText: { color: "#FFFFFF", fontSize: typeScale.bodyLarge, fontWeight: "800" },
+  stopIcon: { width: 13, height: 13, borderRadius: 3, },
+  stopText: { fontSize: typeScale.bodyLarge, fontWeight: "800" },
   reassurance: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   reassuranceText: { fontSize: typeScale.caption },
 });

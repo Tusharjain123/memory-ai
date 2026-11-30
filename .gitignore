@@ -17,3 +17,9 @@ tmp
 docs/
 deliverables/
 MARKET_RESEARCH.md
+/desktop-app/target
+/desktop-app/dist
+
+# Server-only secrets for deployments
+backend/deploy/**/backend.env
+.screenshots/

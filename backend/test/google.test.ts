@@ -336,6 +336,18 @@ describe("Google consent (web) flow", () => {
     expect(verifyOAuthState("garbage", key, now)).toBeNull();
   });
 
+  it("carries where consent should return (app link or result page) inside the signed state", async () => {
+    const { signOAuthState, readOAuthState } = await import("../src/google/google-oauth-flow.js");
+    const key = Buffer.alloc(32, 7);
+    const now = 1_000_000;
+    expect(readOAuthState(signOAuthState("user-1", key, now), key, now)).toEqual({ userId: "user-1", returnTo: "app" });
+    expect(readOAuthState(signOAuthState("user-1", key, now, "page"), key, now)).toEqual({ userId: "user-1", returnTo: "page" });
+    // Rewriting the mode breaks the signature.
+    const [payload, signature] = signOAuthState("user-1", key, now).split(".");
+    const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload!, "base64url").toString()), r: "page" })).toString("base64url");
+    expect(readOAuthState(`${forged}.${signature}`, key, now)).toBeNull();
+  });
+
   it("asks Google for offline access with a consent prompt and returns into the app", async () => {
     const { googleConsentUrl, appReturnUrl } = await import("../src/google/google-oauth-flow.js");
     const url = new URL(googleConsentUrl({ clientId: "cid", redirectUri: "https://api.example.com/v1/google/oauth/callback", state: "s", loginHint: "a@b.co" }));
@@ -345,7 +357,7 @@ describe("Google consent (web) flow", () => {
     expect(url.searchParams.get("scope")).toContain("calendar.events.readonly");
     expect(url.searchParams.get("scope")).toContain("meetings.space.readonly");
     expect(url.searchParams.get("login_hint")).toBe("a@b.co");
-    expect(appReturnUrl({ connected: true })).toBe("memoryai://calendar?google=connected");
-    expect(appReturnUrl({ error: "access denied" })).toBe("memoryai://calendar?google=error&reason=access%20denied");
+    expect(appReturnUrl({ connected: true })).toBe("reweave://calendar?google=connected");
+    expect(appReturnUrl({ error: "access denied" })).toBe("reweave://calendar?google=error&reason=access%20denied");
   });
 });

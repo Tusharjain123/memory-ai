@@ -1,8 +1,11 @@
+import { allowNewFolder } from "../src/services/plan";
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { FolderNameInput } from "../src/components/FolderNameInput";
 import { KeyboardScreen } from "../src/components/KeyboardScreen";
 import {
@@ -48,7 +51,7 @@ export default function AddToFolderScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch (cause) {
-      Alert.alert("Folders weren’t updated", cause instanceof Error ? cause.message : "Try again");
+      appAlert("Folders weren’t updated", cause instanceof Error ? cause.message : "Try again");
     } finally {
       setSaving(false);
     }
@@ -57,6 +60,7 @@ export default function AddToFolderScreen() {
   return (
     <KeyboardScreen backgroundColor={colors.background} contentContainerStyle={styles.content}>
       <FolderNameInput onSubmit={async (name) => {
+        if (!(await allowNewFolder())) return;
         const folder = await createFolder(name);
         setFolders((current) => [...current, folder].sort((a, b) => a.name.localeCompare(b.name)));
         setSelected((current) => new Set(current).add(folder.id));
@@ -74,7 +78,7 @@ export default function AddToFolderScreen() {
               onPress={() => toggle(folder.id)}
               style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}
             >
-              <Ionicons name={checked ? "checkbox" : "square-outline"} size={22} color={checked ? colors.accent : colors.faint} />
+              <Ionicons name={checked ? "checkbox-outline" : "square-outline"} size={22} color={checked ? colors.accent : colors.faint} />
               <Text numberOfLines={1} style={[styles.name, { color: colors.ink }]}>{folder.name}</Text>
             </Pressable>
           );
@@ -86,7 +90,7 @@ export default function AddToFolderScreen() {
         onPress={() => void save()}
         style={({ pressed }) => [styles.save, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}
       >
-        <Text style={styles.saveText}>{saving ? "Saving…" : "Done"}</Text>
+        <Text style={[styles.saveText, { color: colors.onAccent }, { color: colors.onAccent }]}>{saving ? "Saving…" : "Done"}</Text>
       </Pressable>
     </KeyboardScreen>
   );
@@ -99,5 +103,5 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontSize: typeScale.body, fontWeight: "700" },
   empty: { fontSize: typeScale.body, paddingVertical: spacing.lg, textAlign: "center" },
   save: { minHeight: 52, borderRadius: radii.md, alignItems: "center", justifyContent: "center" },
-  saveText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  saveText: { fontSize: 15, fontWeight: "800" },
 });

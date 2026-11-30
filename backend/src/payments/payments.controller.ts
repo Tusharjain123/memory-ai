@@ -1,3 +1,4 @@
+import { brandedPage } from "../common/branded-page";
 import {
   BadRequestException,
   Body,
@@ -20,7 +21,8 @@ import type { AuthUser } from "../auth/supabase-jwt.js";
 import { PaymentsService, type DodoWebhookEvent } from "./payments.service.js";
 import { verifyWebhook } from "./webhook-verify.js";
 
-const APP_RETURN_URL = "memoryai://wallet?checkout=done";
+
+const APP_RETURN_URL = "reweave://wallet?checkout=done";
 
 @Controller()
 export class PaymentsController {
@@ -52,7 +54,7 @@ export class PaymentsController {
       .status(302)
       .header("Location", APP_RETURN_URL)
       .type("text/html")
-      .send(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${APP_RETURN_URL}"><title>Memory AI</title><p style="font-family:sans-serif;text-align:center;margin-top:40vh">Payment received. <a href="${APP_RETURN_URL}">Return to Memory AI</a></p>`);
+      .send(brandedPage({ tone: "ok", title: "Payment received", body: "Your tokens are on their way to Reweave.", action: { label: "Return to Reweave", href: APP_RETURN_URL } }));
   }
 
   /** Dodo Payments webhook (Standard Webhooks signature over the raw body). */

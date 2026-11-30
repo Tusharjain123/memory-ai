@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../Text";
 import { greeting } from "../../utils/format";
 import { fonts, radii, spacing, typeScale, useAppTheme } from "../../theme";
 
-/** Big name field with a live preview of how Memory will greet you. */
+/** Big name field with a live preview of how Reweave will greet you. */
 export function NameField({ value, onChange, onSubmit }: { value: string; onChange: (value: string) => void; onSubmit: () => void }) {
   const { colors, isDark } = useAppTheme();
   const first = value.trim().split(/\s+/)[0];
@@ -31,10 +32,10 @@ export function NameField({ value, onChange, onSubmit }: { value: string; onChan
           <Text style={[styles.previewInitial, { color: colors.accent }]}>{(first?.[0] ?? "M").toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.previewEyebrow, { color: colors.muted }]}>PREVIEW</Text>
+          <Text style={[styles.previewEyebrow, { color: colors.muted }]}>Preview</Text>
           <Text numberOfLines={1} style={[styles.previewText, { color: colors.ink }]}>
             {greeting()}{first ? ", " : ""}
-            {first ? <Text style={{ fontFamily: fonts.displayItalic, color: colors.accent }}>{first}</Text> : null}
+            {first}
           </Text>
         </View>
       </View>
@@ -69,13 +70,13 @@ export function OptionCard({
       ]}
     >
       <View style={[styles.optionIcon, { backgroundColor: selected ? colors.accent : colors.surfaceMuted }]}>
-        <Ionicons name={icon} size={19} color={selected ? "#FFFFFF" : colors.ink} />
+        <Ionicons name={icon} size={19} color={selected ? colors.onAccent : colors.ink} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={[styles.optionTitle, { color: colors.ink }]}>{title}</Text>
         <Text style={[styles.optionBody, { color: colors.muted }]}>{description}</Text>
       </View>
-      <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? colors.accent : colors.faint} />
+      <Ionicons name={selected ? "checkmark-circle-outline" : "ellipse-outline"} size={22} color={selected ? colors.accent : colors.faint} />
     </Pressable>
   );
 }
@@ -100,7 +101,7 @@ export function LiveCaption({ text }: { text: string }) {
   const { colors } = useAppTheme();
   return (
     <View accessibilityLiveRegion="polite" style={[styles.caption, { backgroundColor: colors.warmSoft }]}>
-      <Ionicons name="sparkles" size={15} color={colors.warm} />
+      <Ionicons name="search-outline" size={15} color={colors.warm} />
       <Text style={[styles.captionText, { color: colors.ink }]}>{text}</Text>
     </View>
   );
@@ -126,7 +127,7 @@ export function PromiseRow({ icon, title, body }: { icon: keyof typeof Ionicons.
 export function StatusLine({ tone, text }: { tone: "success" | "error" | "info"; text: string }) {
   const { colors } = useAppTheme();
   const color = tone === "success" ? colors.accent : tone === "error" ? colors.danger : colors.muted;
-  const icon = tone === "success" ? "checkmark-circle" : tone === "error" ? "alert-circle" : "information-circle";
+  const icon = tone === "success" ? "checkmark-circle-outline" : tone === "error" ? "alert-circle-outline" : "information-circle-outline";
   return (
     <View accessibilityLiveRegion="polite" style={styles.status}>
       <Ionicons name={icon} size={18} color={color} />
@@ -163,13 +164,13 @@ const styles = StyleSheet.create({
   preview: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth },
   previewAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   previewInitial: { fontSize: 17, fontWeight: "800" },
-  previewEyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 1 },
+  previewEyebrow: { fontSize: 10, fontWeight: "800" },
   previewText: { fontFamily: fonts.display, fontSize: 24, marginTop: 1 },
   option: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm + 2, borderRadius: radii.md, borderWidth: 1.5 },
   optionIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   optionTitle: { fontSize: typeScale.body, fontWeight: "800" },
   optionBody: { fontSize: 13, lineHeight: 18, marginTop: 1 },
-  pill: { borderRadius: radii.pill, borderWidth: 1, paddingHorizontal: 14, minHeight: 38, justifyContent: "center" },
+  pill: { borderRadius: radii.sm, borderWidth: 1, paddingHorizontal: 14, minHeight: 38, justifyContent: "center" },
   pillText: { fontSize: 13.5, fontWeight: "700" },
   caption: { flexDirection: "row", alignItems: "center", gap: spacing.xs, borderRadius: radii.md, paddingHorizontal: spacing.sm, paddingVertical: 10 },
   captionText: { flex: 1, fontSize: 13.5, fontWeight: "700", lineHeight: 19 },

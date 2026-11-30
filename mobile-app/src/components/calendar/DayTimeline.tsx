@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Text } from "../Text";
 import type { GoogleMeeting } from "../../contracts";
 import { layoutTimeline } from "../../utils/timelineLayout";
 import { AvatarStack } from "../AvatarStack";
 import { MeetingStatusBadge, timeRange } from "../MeetingRow";
-import { pastelFor, radii, spacing, useAppTheme } from "../../theme";
+import { meetingTint, radii, spacing, useAppTheme } from "../../theme";
 
 export const HOUR_HEIGHT = 68;
 const RAIL_WIDTH = 46;
@@ -82,9 +83,10 @@ export function DayTimeline({
         const columnWidth = laneWidth / block.columns;
         const live = Date.parse(meeting.start) <= now.getTime() && now.getTime() < Date.parse(meeting.end);
         const past = Date.parse(meeting.end) <= now.getTime();
-        const tint = pastelFor(meeting.eventId, isDark);
-        const background = live ? colors.ink : tint.soft;
-        const ink = live ? colors.background : tint.ink;
+        const tint = meetingTint(isDark);
+        // Live block: rust tint, matching the logo.
+        const background = live ? colors.accentSoft : tint.soft;
+        const ink = live ? colors.ink : tint.ink;
         const roomy = height >= 62;
         const compact = height < 46;
         const guests = guestNames(meeting);
@@ -125,7 +127,7 @@ export function DayTimeline({
             {roomy && block.columns === 1 ? (
               <View style={styles.blockFoot}>
                 <AvatarStack names={guests} size={22} />
-                {meeting.meetCode ? <Ionicons name="videocam" size={14} color={ink} style={{ opacity: 0.7 }} /> : null}
+                {meeting.meetCode ? <Ionicons name="videocam-outline" size={14} color={ink} style={{ opacity: 0.7 }} /> : null}
                 <View style={{ flex: 1 }} />
                 <MeetingStatusBadge meeting={meeting} />
               </View>

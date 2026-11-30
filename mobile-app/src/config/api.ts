@@ -15,7 +15,9 @@ export function resolveApiUrl(
   } catch {
     throw new Error("EXPO_PUBLIC_API_URL must be a valid absolute URL");
   }
-  if (!development && url.protocol !== "https:") {
+  // Loopback never leaves the machine (a local backend for the desktop app), so TLS adds nothing there.
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  if (!development && url.protocol !== "https:" && !loopback) {
     throw new Error("EXPO_PUBLIC_API_URL must use HTTPS in production");
   }
   if (!["http:", "https:"].includes(url.protocol)) {

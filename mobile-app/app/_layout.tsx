@@ -1,24 +1,68 @@
-import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic, useFonts } from "@expo-google-fonts/instrument-serif";
-import { Stack } from "expo-router";
+import { UpgradeSheet } from "../src/components/UpgradeSheet";
+import { OnboardingGate } from "../src/components/onboarding/OnboardingGate";
+import { AlertHost } from "../src/components/ConfirmDialog";
+import {
+  IBMPlexMono_400Regular,
+  IBMPlexMono_400Regular_Italic,
+  IBMPlexMono_500Medium,
+  IBMPlexMono_600SemiBold,
+  IBMPlexMono_600SemiBold_Italic,
+} from "@expo-google-fonts/ibm-plex-mono";
+import { Sora_600SemiBold } from "@expo-google-fonts/sora";
+import { useFonts } from "expo-font";
+import { Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { AppState, View } from "react-native";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAppTheme } from "../src/theme";
 import { AppLock } from "../src/components/AppLock";
 import { useThemeStore } from "../src/store/useThemeStore";
 import { bindProcessingAppState } from "../src/services/processingOrchestrator";
-import { hydrateCloudAccount } from "../src/services/cloudAuth";
+import { hydrateCloudAccount, refreshDesktopAccount } from "../src/services/cloudAuth";
+import { isDesktop } from "../src/platform/desktop";
+import { Sidebar } from "../src/components/desktop/Sidebar";
+import { MemoriesPane } from "../src/components/desktop/MemoriesPane";
+import { PeoplePane } from "../src/components/desktop/PeoplePane";
+import { AskChatsPane } from "../src/components/desktop/AskChatsPane";
+import { CommandPalette } from "../src/components/desktop/CommandPalette";
+import { ShortcutsSheet } from "../src/components/desktop/ShortcutsSheet";
+import { SendBotDialog } from "../src/components/SendBotDialog";
+import { useDesktopShortcuts } from "../src/components/desktop/useDesktopShortcuts";
+import { installDesktopFonts } from "../src/platform/desktopFonts";
 import { bindFolderSync } from "../src/services/folderSync";
+import { bindMemorySync } from "../src/services/memorySync";
+import { bindPersonProfiles } from "../src/services/personProfileSync";
+import { bindNotifications } from "../src/services/notificationBindings";
+import { processKnowledgeQueue } from "../src/db/knowledge";
+import { APP_NAME } from "../src/config/brand";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
+/** Desktop: screens opened from a list pane don't need a back arrow; the list is beside them. */
+const paneDetail = isDesktop() ? { headerBackVisible: false, headerLeft: () => null } : {};
+
 export default function RootLayout() {
   const { colors, isDark } = useAppTheme();
-  // Headline font; if it fails to load we fall back to the system font.
-  const [fontsLoaded, fontError] = useFonts({ InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic });
-  const fontsReady = fontsLoaded || fontError !== null;
+  // Reweave type (IBM Plex Mono, Sora for the wordmark); if it fails we fall back to the system font.
+  // The desktop registers the same names from woff2 instead (platform/desktopFonts).
+  const [fontsLoaded, fontError] = useFonts(isDesktop() ? {} : {
+    // Keep in sync with LOADED_FONTS in src/utils/typography.ts.
+    IBMPlexMono_400Regular,
+    IBMPlexMono_400Regular_Italic,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_600SemiBold,
+    IBMPlexMono_600SemiBold_Italic,
+    Sora_600SemiBold,
+  });
+  // Desktop type is registered from woff2 files bundled with the app.
+  const [desktopFontsReady, setDesktopFontsReady] = useState(!isDesktop());
+  useEffect(() => {
+    if (isDesktop()) void installDesktopFonts().finally(() => setDesktopFontsReady(true));
+  }, []);
+  const fontsReady = (fontsLoaded || fontError !== null) && desktopFontsReady;
   const hydrateTheme = useThemeStore((state) => state.hydrate);
 
   useEffect(() => {
@@ -27,10 +71,30 @@ export default function RootLayout() {
 
   useEffect(() => bindProcessingAppState(), []);
 
+  // Backfill/repair the search knowledge index (existing memories after an
+  // update, or anything interrupted by a crash). Runs in the background.
+  useEffect(() => {
+    void processKnowledgeQueue().catch(() => undefined);
+  }, []);
+
   // Optional cloud account: restores a saved session, never blocks the app.
   useEffect(() => {
     void hydrateCloudAccount();
-    return bindFolderSync();
+    const unbindFolders = bindFolderSync();
+    const unbindMemories = bindMemorySync();
+    const unbindProfiles = bindPersonProfiles();
+    const unbindNotifications = bindNotifications();
+    // Desktop: the recorder window can sign in or out; pick that up on focus.
+    const focus = isDesktop()
+      ? AppState.addEventListener("change", (state) => { if (state === "active") void refreshDesktopAccount(); })
+      : null;
+    return () => {
+      unbindFolders();
+      unbindMemories();
+      unbindProfiles();
+      unbindNotifications();
+      focus?.remove();
+    };
   }, []);
 
   useEffect(() => {
@@ -48,40 +112,107 @@ export default function RootLayout() {
       >
         <AppLock>
           <StatusBar style={isDark ? "light" : "dark"} />
+          <DesktopFrame>
           <Stack
             screenOptions={{
               headerStyle: { backgroundColor: colors.background },
               headerShadowVisible: false,
               headerTintColor: colors.ink,
-              headerTitleStyle: { fontWeight: "700" },
+              headerTitleStyle: isDesktop() ? { fontFamily: "IBMPlexMono_600SemiBold", fontSize: 14 } : { fontFamily: "IBMPlexMono_600SemiBold", fontSize: 16 },
               headerBackButtonDisplayMode: "minimal",
               contentStyle: { backgroundColor: colors.background },
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="record" options={{ title: "New memory", presentation: "modal", gestureEnabled: false }} />
-            <Stack.Screen name="conversation/[id]" options={{ title: "Memory" }} />
-            <Stack.Screen name="review/[id]" options={{ title: "Review memory" }} />
-            <Stack.Screen name="commitments" options={{ title: "Commitments" }} />
-            <Stack.Screen name="search" options={{ title: "Ask Memory" }} />
+            <Stack.Screen name="record" options={isDesktop() ? { headerShown: false } : { title: "Record", presentation: "modal", gestureEnabled: false }} />
+            <Stack.Screen name="conversation/[id]" options={{ ...paneDetail, title: "Memory" }} />
+            <Stack.Screen name="review/index" options={{ title: "Review" }} />
+            <Stack.Screen name="review/[id]" options={{ title: "Review" }} />
+            <Stack.Screen name="commitments" options={{ title: "Promises" }} />
+            <Stack.Screen name="search" options={{ title: "Ask" }} />
             <Stack.Screen name="settings" options={{ title: "Privacy" }} />
-            <Stack.Screen name="person/[id]" options={{ title: "Person" }} />
-            <Stack.Screen name="person/[id]/prep" options={{ title: "Prep brief" }} />
+            <Stack.Screen name="person/[id]" options={{ ...paneDetail, title: "Person" }} />
+            <Stack.Screen name="person/[id]/prep" options={{ title: "Brief" }} />
             <Stack.Screen name="pending" options={{ title: "Saved recordings" }} />
             <Stack.Screen name="profile" options={{ title: "Your profile" }} />
-            <Stack.Screen name="account" options={{ title: "Profile settings" }} />
+            <Stack.Screen name="account" options={{ title: "Settings" }} />
             <Stack.Screen name="terms" options={{ title: "Terms of use" }} />
-            <Stack.Screen name="about" options={{ title: "About Memory AI" }} />
+            <Stack.Screen name="about" options={{ title: `About ${APP_NAME}` }} />
             <Stack.Screen name="feedback" options={{ title: "Send feedback" }} />
             <Stack.Screen name="cloud" options={{ title: "Cloud & account" }} />
-            <Stack.Screen name="folders" options={{ title: "Folders" }} />
-            <Stack.Screen name="folder/[id]" options={{ title: "Folder" }} />
+            <Stack.Screen name="folders" options={{ ...paneDetail, title: "Folders" }} />
+            <Stack.Screen name="folder/[id]" options={{ ...paneDetail, title: "Folder" }} />
             <Stack.Screen name="meeting/[id]" options={{ title: "Meeting" }} />
             <Stack.Screen name="wallet" options={{ title: "Wallet" }} />
+            <Stack.Screen name="plan" options={{ title: "Your plan" }} />
             <Stack.Screen name="add-to-folder" options={{ title: "Add to folder", presentation: "modal" }} />
           </Stack>
+          </DesktopFrame>
+          {/* "Upgrade to Pro", opened from any Pro feature (useUpgrade / allowPro). */}
+          <UpgradeSheet />
+          {/* Story onboarding + compulsory sign-in, over everything until done. */}
+          <OnboardingGate />
         </AppLock>
       </KeyboardProvider>
     </SafeAreaProvider>
   );
+}
+
+/**
+ * Desktop: sidebar | list pane | detail. Memories and People get a list pane
+ * (the detail opens beside it); Today, Ask and Settings use the full width.
+ * Phone: the screens as they are, plus the shared send-bot sheet.
+ */
+function DesktopFrame({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (!isDesktop()) {
+    // Phone: the send-bot sheet is opened from Today, meeting details and Settings.
+    return (
+      <>
+        {children}
+        <SendBotDialog />
+      </>
+    );
+  }
+  return <DesktopShell pathname={pathname}>{children}</DesktopShell>;
+}
+
+/** Split out so the shortcut hooks only ever run in the desktop app. */
+function DesktopShell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
+  const { colors } = useAppTheme();
+  useDesktopShortcuts();
+  const pane = desktopPaneFor(pathname);
+  return (
+    <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.background }}>
+      <Sidebar />
+      {pane === "memories" ? <MemoriesPane /> : pane === "people" ? <PeoplePane /> : pane === "ask" ? <AskChatsPane /> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, width: "100%", maxWidth: desktopMaxWidth(pathname, pane), alignSelf: "center", paddingHorizontal: desktopMaxWidth(pathname, pane) === "100%" ? 16 : 0 }}>{children}</View>
+      </View>
+      <CommandPalette />
+      <ShortcutsSheet />
+      <SendBotDialog />
+      {/* Confirmations and messages (the desktop has no native alerts). */}
+      <AlertHost />
+    </View>
+  );
+}
+
+/**
+ * How wide the main column may grow. Today and the calendar are timelines that
+ * use the whole window; reading screens keep a comfortable line length but no
+ * longer leave half a large window empty.
+ */
+function desktopMaxWidth(pathname: string, pane: DesktopPane): number | "100%" {
+  if (pathname === "/" || /^\/(calendar|meeting)(\/|$)/.test(pathname)) return "100%";
+  return pane ? 1040 : 1120;
+}
+
+type DesktopPane = "memories" | "people" | "ask" | null;
+
+function desktopPaneFor(pathname: string): DesktopPane {
+  if (/^\/(ask|search)(\/|$)/.test(pathname)) return "ask";
+  if (/^\/(memories|conversation)(\/|$)/.test(pathname)) return "memories";
+  if (/^\/(people|person)(\/|$)/.test(pathname)) return "people";
+  return null;
 }

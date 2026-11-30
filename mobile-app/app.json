@@ -1,19 +1,20 @@
 {
   "expo": {
-    "name": "Memory AI",
+    "name": "Reweave",
     "slug": "memory-ai",
-    "scheme": "memoryai",
+    "scheme": "reweave",
     "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/memory-ai-logo.png",
+    "icon": "./assets/icon.png",
     "splash": {
-      "image": "./assets/memory-ai-splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#FFFFFF"
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F6F2E8"
     },
     "android": {
-      "package": "ai.memory.mobile",
+      "package": "app.tryreweave",
+      "googleServicesFile": "./google-services.json",
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
@@ -24,8 +25,8 @@
         "android.permission.USE_FINGERPRINT"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/memory-ai-logo.png",
-        "backgroundColor": "#FFFFFF"
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundColor": "#272721"
       }
     },
     "plugins": [
@@ -33,7 +34,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Memory AI to record conversations.",
+          "microphonePermission": "Allow Reweave to record conversations.",
           "enableBackgroundRecording": true
         }
       ],
@@ -52,7 +53,26 @@
       "expo-font",
       "expo-sqlite",
       "@react-native-google-signin/google-signin",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "color": "#9C3D2B"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 240,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6F2E8",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#1C1A17"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -65,7 +85,7 @@
     },
     "owner": "tusharjains-team",
     "ios": {
-      "bundleIdentifier": "ai.memory.mobile"
+      "bundleIdentifier": "app.tryreweave"
     }
   }
 }

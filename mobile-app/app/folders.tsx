@@ -1,8 +1,11 @@
+import { allowNewFolder } from "../src/services/plan";
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { KeyboardScreen } from "../src/components/KeyboardScreen";
 import { FolderNameInput } from "../src/components/FolderNameInput";
 import {
@@ -31,12 +34,12 @@ export default function FoldersScreen() {
 
   function openActions(folder: Folder): void {
     void Haptics.selectionAsync();
-    Alert.alert(folder.name, undefined, [
+    appAlert(folder.name, undefined, [
       { text: "Rename", onPress: () => setEditingId(folder.id) },
       {
         text: "Delete folder",
         style: "destructive",
-        onPress: () => Alert.alert(
+        onPress: () => appAlert(
           `Delete “${folder.name}”?`,
           "The folder is removed. Memories inside it stay on your device.",
           [
@@ -56,6 +59,7 @@ export default function FoldersScreen() {
         {cloudSyncEnabled ? " Folders sync to your cloud account." : " Folders are stored on this device."}
       </Text>
       <FolderNameInput onSubmit={async (name) => {
+        if (!(await allowNewFolder())) return;
         await createFolder(name);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }} />
@@ -90,7 +94,7 @@ export default function FoldersScreen() {
             style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.line }, !isDark && shadows.card, pressed && { opacity: 0.7 }]}
           >
             <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="folder" size={21} color={colors.accent} />
+              <Ionicons name="folder-outline" size={21} color={colors.accent} />
             </View>
             <View style={styles.copy}>
               <Text numberOfLines={1} style={[styles.name, { color: colors.ink }]}>{folder.name}</Text>
@@ -99,7 +103,7 @@ export default function FoldersScreen() {
               </Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={`More options for ${folder.name}`} hitSlop={10} onPress={() => openActions(folder)}>
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.muted} />
+              <Ionicons name="ellipsis-horizontal-outline" size={20} color={colors.muted} />
             </Pressable>
           </Pressable>
         ))}

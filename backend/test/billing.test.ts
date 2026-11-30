@@ -117,6 +117,23 @@ describe("job billing", () => {
     expect(wallet.release).not.toHaveBeenCalled();
   });
 
+  it("tells the owner's phones the memory is ready, once, after the result is saved", async () => {
+    const wallet = { settle: vi.fn(async () => ({ chargedMicros: 1 })), release: vi.fn(async () => undefined) };
+    const notifier = { memoryReady: vi.fn(async () => undefined) };
+    const queue = new ProcessingQueueService(
+      { transcribe: vi.fn() } as never,
+      { assemble: vi.fn(async () => ({ title: "Standup", commitments: [{}, {}], memoryCandidates: [{}] })) } as never,
+      { remove: vi.fn() } as never,
+      { save: vi.fn() } as never,
+      wallet as never,
+      notifier as never,
+    );
+    const { job } = setup(async () => ({}));
+    await queue.runJob(job);
+    expect(notifier.memoryReady).toHaveBeenCalledTimes(1);
+    expect(notifier.memoryReady).toHaveBeenCalledWith("u1", { jobId: "job-9", title: "Standup", reviewCount: 3 });
+  });
+
   it("releases the whole hold when processing fails", async () => {
     const { wallet, queue, job } = setup(async () => { throw new Error("LLM down"); });
     await expect(queue.runJob(job)).rejects.toThrow("LLM down");

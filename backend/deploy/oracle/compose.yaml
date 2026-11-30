@@ -1,0 +1,63 @@
+# Production backend on the Oracle Ampere server (api.tryreweave.app).
+# Run from this folder on the server:  docker compose up -d --build
+# Secrets live in ./backend.env on the server only (never in git); see README.md here.
+services:
+  backend:
+    build:
+      context: ../..
+    env_file: ./backend.env
+    environment:
+      # Overrides that must hold on this server whatever backend.env says.
+      PORT: "3000"
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - redis
+    restart: always
+    expose:
+      - "3000"
+    # Private network only: the x86 bot worker (10.0.0.108) posts Attendee webhooks here.
+    ports: ["10.0.0.157:3000:3000"]
+    # "reweave" is shared with the meeting bot (./attendee): the backend calls
+    # http://attendee-app:8000 and Attendee posts webhooks to http://backend:3000.
+    networks:
+      - default
+      - reweave
+
+  # Local Redis for the processing queue, so staging jobs never mix with a
+  # developer machine's queue on a shared Redis.
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    restart: always
+
+  # HTTPS in front of the backend; gets and renews a Let's Encrypt certificate.
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+    restart: always
+    # Also on "reweave": proxies bot-sso.tryreweave.app to Attendee, and the bot's
+    # browser reaches that name here directly (no trip out to the public IP and back).
+    networks:
+      default: {}
+      reweave:
+        aliases:
+          - bot-sso.tryreweave.app
+
+networks:
+  reweave:
+    external: true
+
+volumes:
+  redis-data:
+  caddy-data:
+  caddy-config:

@@ -1,6 +1,9 @@
+import { ReminderLabel } from "../src/components/PromiseControls";
+import { ReminderSheet, type ReminderTarget } from "../src/components/ReminderSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   listCommitments,
@@ -10,7 +13,7 @@ import {
 } from "../src/db/commitments";
 import { PlayableEvidence } from "../src/components/PlayableEvidence";
 import { InlineState, SegmentedControl, SoftCard } from "../src/components/ui";
-import { relativeDate } from "../src/utils/format";
+import { dueLabel, promiseOwner, relativeDate } from "../src/utils/format";
 import { radii, spacing, typeScale, useAppTheme } from "../src/theme";
 
 function directionLabel(direction: string): string {
@@ -35,6 +38,8 @@ export default function CommitmentsScreen() {
   useFocusEffect(useCallback(() => {
     void load();
   }, [load]));
+
+  const [reminderFor, setReminderFor] = useState<ReminderTarget | null>(null);
 
   async function complete(item: CommitmentRecord): Promise<void> {
     await setCommitmentStatus(
@@ -69,7 +74,7 @@ export default function CommitmentsScreen() {
       />
 
       {!loaded ? (
-        <InlineState icon="sparkles" title="Loading commitments…" loading />
+        <InlineState icon="hourglass-outline" title="Loading commitments…" loading />
       ) : items.length === 0 ? (
         <InlineState
           icon="checkmark-done-outline"
@@ -88,11 +93,12 @@ export default function CommitmentsScreen() {
                   {directionLabel(item.direction)}
                 </Text>
                 <Text style={[styles.text, { color: colors.ink }]}>{item.text}</Text>
-                {(item.ownerName || item.dueAt) ? (
+                {(promiseOwner(item) || dueLabel(item.dueAt)) ? (
                   <Text style={[styles.meta, { color: colors.muted }]}>
-                    {[item.ownerName, item.dueAt].filter(Boolean).join(" · ")}
+                    {[promiseOwner(item), dueLabel(item.dueAt)].filter(Boolean).join(" · ")}
                   </Text>
                 ) : null}
+                {item.status === "completed" ? null : <ReminderLabel remindAt={item.remindAt} />}
               </Pressable>
               <PlayableEvidence
                 recordingUri={item.recordingUri}
@@ -115,6 +121,16 @@ export default function CommitmentsScreen() {
                     {item.status === "completed" ? "Reopen" : "Mark done"}
                   </Text>
                 </Pressable>
+                {item.status === "completed" ? null : (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setReminderFor({ id: item.id, text: item.text, remindAt: item.remindAt })}
+                    style={[styles.actionBtn, { backgroundColor: colors.accentSoft }]}
+                  >
+                    <Ionicons name={item.remindAt ? "notifications" : "notifications-outline"} size={16} color={colors.accent} />
+                    <Text style={[styles.actionText, { color: colors.accent }]}>{item.remindAt ? "Reminder" : "Remind me"}</Text>
+                  </Pressable>
+                )}
                 <Pressable
                   onPress={() => router.push(`/conversation/${item.conversationId}`)}
                   style={[styles.actionBtn, { backgroundColor: colors.surfaceMuted }]}
@@ -126,6 +142,7 @@ export default function CommitmentsScreen() {
           ))}
         </View>
       )}
+      <ReminderSheet target={reminderFor} onClose={() => setReminderFor(null)} onSaved={() => void load()} />
     </ScrollView>
   );
 }
@@ -136,11 +153,11 @@ const styles = StyleSheet.create({
   subheading: { fontSize: typeScale.body, lineHeight: 22, marginBottom: spacing.sm },
   list: { gap: spacing.md, marginTop: spacing.sm },
   meta: { fontSize: typeScale.caption, fontWeight: "600" },
-  direction: { fontSize: 12, fontWeight: "800", marginTop: 6, textTransform: "uppercase", letterSpacing: 0.4 },
+  direction: { fontSize: 12, fontWeight: "800", marginTop: 6, letterSpacing: 0.4 },
   text: { fontSize: typeScale.bodyLarge, fontWeight: "700", lineHeight: 24, marginTop: 4 },
-  actions: { flexDirection: "row", gap: spacing.xs, marginTop: spacing.sm },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.sm },
   actionBtn: {
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
     flexDirection: "row",

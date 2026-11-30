@@ -1,23 +1,26 @@
 import * as SecureStore from "expo-secure-store";
-import { listConversations } from "../db/conversations";
-import { listPendingRecordings } from "../db/pendingRecordings";
-import { getUserProfile } from "../db/profile";
 
-const ONBOARDING_KEY = "memory-ai.onboarding-complete.v1";
+// v2: the woven story onboarding (with compulsory Google sign-in and a name).
+const ONBOARDING_KEY = "memory-ai.onboarding-complete.v2";
+
+export type AuthStatus = "unavailable" | "loading" | "signedOut" | "signedIn";
+export type OnboardingNeed = "none" | "story" | "signin" | "wait";
 
 /**
- * Only introduce the guide to people who have not started using Memory yet.
- * This keeps upgrades and returning users on the screen they expect.
+ * What the app must show before anything else. Sign-in is compulsory, so a
+ * signed-out person always lands in onboarding: the whole story the first
+ * time, or just the sign-in chapter after that. Builds without cloud config
+ * ("unavailable", local development) skip the sign-in requirement.
  */
-export async function shouldShowOnboarding(): Promise<boolean> {
-  if (await SecureStore.getItemAsync(ONBOARDING_KEY)) return false;
+export function onboardingNeed(completed: boolean | null, status: AuthStatus): OnboardingNeed {
+  if (completed === null || status === "loading") return "wait";
+  if (!completed) return "story";
+  if (status === "signedOut") return "signin";
+  return "none";
+}
 
-  const [conversations, pending, profile] = await Promise.all([
-    listConversations(),
-    listPendingRecordings(),
-    getUserProfile(),
-  ]);
-  return conversations.length === 0 && pending.length === 0 && profile === null;
+export async function isOnboardingComplete(): Promise<boolean> {
+  return (await SecureStore.getItemAsync(ONBOARDING_KEY)) === "true";
 }
 
 export async function completeOnboarding(): Promise<void> {

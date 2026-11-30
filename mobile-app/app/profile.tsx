@@ -1,14 +1,14 @@
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import {
-  Alert, Pressable, StyleSheet, Text, TextInput, View,
-  type KeyboardTypeOptions,
-} from "react-native";
+import { Pressable, StyleSheet, View, type KeyboardTypeOptions } from "react-native";
+import { Text, TextInput } from "../src/components/Text";
 import { deleteUserProfile, EMPTY_PROFILE, getUserProfile, saveUserProfile, type UserProfile } from "../src/db/profile";
 import { KeyboardScreen } from "../src/components/KeyboardScreen";
 import { pushProfileToCloud } from "../src/services/profileSync";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
+import { APP_NAME } from "../src/config/brand";
 
 function ProfileField({ label, value, placeholder, icon, keyboardType = "default", onChangeText }: {
   label: string; value: string; placeholder: string; icon: keyof typeof Ionicons.glyphMap;
@@ -56,7 +56,7 @@ export default function ProfileScreen() {
 
   async function save(): Promise<void> {
     if (profile.email && !/^\S+@\S+\.\S+$/.test(profile.email.trim())) {
-      Alert.alert("Check the email", "Enter a valid email address or leave it blank."); return;
+      appAlert("Check the email", "Enter a valid email address or leave it blank."); return;
     }
     setSaving(true);
     try {
@@ -65,14 +65,14 @@ export default function ProfileScreen() {
       // Only uploads when connected and the user turned cloud storage on.
       void pushProfileToCloud().catch(() => undefined);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Profile saved", "Your details have been updated.");
+      appAlert("Profile saved", "Your details have been updated.");
     } catch (cause) {
-      Alert.alert("Couldn’t save profile", cause instanceof Error ? cause.message : "Please try again.");
+      appAlert("Couldn’t save profile", cause instanceof Error ? cause.message : "Please try again.");
     } finally { setSaving(false); }
   }
 
   function confirmDelete(): void {
-    Alert.alert("Remove profile details?", "Your memories will not be affected.", [
+    appAlert("Remove profile details?", "Your memories will not be affected.", [
       { text: "Keep profile", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: () => void deleteUserProfile().then(() => {
         setProfile(EMPTY_PROFILE); setHasProfile(false);
@@ -93,7 +93,7 @@ export default function ProfileScreen() {
         <View style={[styles.form, { backgroundColor: colors.surface, borderColor: colors.line }, !isDark && shadows.card]}>
           <ProfileField label="Name" value={profile.name} placeholder="Your name" icon="person-outline" onChangeText={(value) => update("name", value)} />
           <ProfileField label="Role or occupation" value={profile.occupation} placeholder="e.g. Founder, student, parent" icon="briefcase-outline" onChangeText={(value) => update("occupation", value)} />
-          <ProfileField label="What brings you to Memory?" value={profile.onboardingGoal} placeholder="Optional" icon="sparkles-outline" onChangeText={(value) => update("onboardingGoal", value)} />
+          <ProfileField label={`What brings you to ${APP_NAME}?`} value={profile.onboardingGoal} placeholder="Optional" icon="flag-outline" onChangeText={(value) => update("onboardingGoal", value)} />
           <ProfileField label="Age" value={profile.age?.toString() ?? ""} placeholder="Optional" icon="calendar-outline" keyboardType="number-pad"
             onChangeText={(value) => { const digits = value.replace(/\D/g, "").slice(0, 3); update("age", digits ? Number(digits) : null); }} />
           <ProfileField label="Gender" value={profile.gender} placeholder="How you describe yourself" icon="people-outline" onChangeText={(value) => update("gender", value)} />
@@ -103,8 +103,8 @@ export default function ProfileScreen() {
 
         <Pressable accessibilityRole="button" disabled={!loaded || saving} onPress={() => void save()}
           style={({ pressed }) => [styles.saveButton, { backgroundColor: colors.accent }, pressed && styles.pressed, (!loaded || saving) && { opacity: 0.55 }]}>
-          <Ionicons name="checkmark" size={20} color="#FFFFFF" />
-          <Text style={styles.saveText}>{saving ? "Saving…" : hasProfile ? "Save changes" : "Save profile"}</Text>
+          <Ionicons name="checkmark-outline" size={20} color={colors.onAccent} />
+          <Text style={[styles.saveText, { color: colors.onAccent }, { color: colors.onAccent }]}>{saving ? "Saving…" : hasProfile ? "Save changes" : "Save profile"}</Text>
         </Pressable>
 
         {hasProfile ? <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.removeButton}>
@@ -125,8 +125,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: "800", marginLeft: 2 },
   inputShell: { minHeight: 54, borderWidth: 1, borderRadius: radii.md, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md },
   input: { flex: 1, minHeight: 52, fontSize: typeScale.body },
-  saveButton: { minHeight: 58, borderRadius: radii.pill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: spacing.xl },
-  saveText: { color: "#FFFFFF", fontSize: typeScale.bodyLarge, fontWeight: "800" },
+  saveButton: { minHeight: 58, borderRadius: radii.sm, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: spacing.xl },
+  saveText: { fontSize: typeScale.bodyLarge, fontWeight: "800" },
   pressed: { opacity: 0.75, transform: [{ scale: 0.985 }] },
   removeButton: { minHeight: 48, alignItems: "center", justifyContent: "center", marginTop: spacing.md },
   removeText: { fontSize: 13, fontWeight: "700" },

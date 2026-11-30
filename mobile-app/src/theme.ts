@@ -12,6 +12,8 @@ export type AppColors = {
   accent: string;
   accentPressed: string;
   accentSoft: string;
+  /** Label/icon colour on an accent fill. */
+  onAccent: string;
   sage: string;
   sageSoft: string;
   line: string;
@@ -22,65 +24,73 @@ export type AppColors = {
   warmSoft: string;
 };
 
-export const lightColors: AppColors = {
-  background: "#FBFDFC",
-  surface: "#FFFFFF",
-  surfaceElevated: "#FFFFFF",
-  surfaceMuted: "#F3F8F8",
-  ink: "#12346B",
-  muted: "#7182A1",
-  faint: "#A8B3C8",
-  accent: "#16AF99",
-  accentPressed: "#0B8E7D",
-  accentSoft: "#DDF7F2",
-  sage: "#16AF99",
-  sageSoft: "#E6F8F4",
-  line: "#E6ECF2",
-  danger: "#E0474C",
-  dangerSoft: "#FDECEE",
-  overlay: "rgba(18,52,107,0.08)",
-  warm: "#E8875A",
-  warmSoft: "#FFF1E8",
+/*
+ * Reweave (phone and desktop, matching tryreweave.app): warm paper, dark ink,
+ * rust thread, olive as the second thread. Danger stays a separate red so a
+ * live recording never reads as the brand accent.
+ */
+export const reweaveLight: AppColors = {
+  background: "#F6F2E8",
+  surface: "#FBF8F1",
+  surfaceElevated: "#FBF8F1",
+  surfaceMuted: "#EEE8DA",
+  ink: "#272822",
+  muted: "#5C584E",
+  faint: "#6D685D",
+  accent: "#9C3D2B",
+  accentPressed: "#82321F",
+  accentSoft: "#EFDFD3",
+  onAccent: "#F6F2E8",
+  sage: "#5F6B2E",
+  sageSoft: "#E4E6D0",
+  line: "#E3DBC9",
+  danger: "#C0281C",
+  dangerSoft: "#F6DCD6",
+  overlay: "rgba(39,40,34,0.32)",
+  warm: "#5C584E",
+  warmSoft: "#EEE8DA",
 };
 
-export const darkColors: AppColors = {
-  background: "#081426",
-  surface: "#10213A",
-  surfaceElevated: "#162A46",
-  surfaceMuted: "#1A304C",
-  ink: "#F4F8FF",
-  muted: "#A6B6CC",
-  faint: "#7488A5",
-  accent: "#36D2BC",
-  accentPressed: "#68E1D1",
-  accentSoft: "#123D42",
-  sage: "#36D2BC",
-  sageSoft: "#123B3E",
-  line: "#203958",
-  danger: "#F18A80",
-  dangerSoft: "#3B2423",
-  overlay: "rgba(0,0,0,0.22)",
-  warm: "#F4A57E",
-  warmSoft: "#3A2A24",
+export const reweaveDark: AppColors = {
+  background: "#1C1A17",
+  surface: "#25221E",
+  surfaceElevated: "#2D2A25",
+  surfaceMuted: "#2D2A25",
+  ink: "#EFE9DC",
+  muted: "#BAB2A3",
+  faint: "#9D9586",
+  accent: "#E5987C",
+  accentPressed: "#C2573F",
+  accentSoft: "rgba(194,87,63,0.18)",
+  onAccent: "#1C1A17",
+  sage: "#A3AD6A",
+  sageSoft: "rgba(163,173,106,0.16)",
+  line: "#34302A",
+  danger: "#F0705F",
+  dangerSoft: "#3A201B",
+  overlay: "rgba(0,0,0,0.5)",
+  warm: "#BAB2A3",
+  warmSoft: "#2D2A25",
 };
+
+/** The Reweave palette, light or dark. */
+export function paletteFor(isDark: boolean): AppColors {
+  return isDark ? reweaveDark : reweaveLight;
+}
 
 /** Meeting tints: soft background, readable ink and a strong edge colour. */
 export type Pastel = { soft: string; ink: string; edge: string };
 
-const LIGHT_PASTELS: Pastel[] = [
-  { soft: "#E3F6EF", ink: "#0F5C4F", edge: "#16AF99" },
-  { soft: "#FFF0DF", ink: "#7A4515", edge: "#E8875A" },
-  { soft: "#ECEBFF", ink: "#3B3486", edge: "#7C72E8" },
-  { soft: "#FFE8EE", ink: "#80283F", edge: "#E26487" },
-  { soft: "#E5F1FF", ink: "#1C4A7E", edge: "#4C8EDB" },
+/* Avatars stay inside the Reweave palette: rust, olive and ink (as on tryreweave.app). */
+const REWEAVE_TINTS: Pastel[] = [
+  { soft: "#EFDFD3", ink: "#8A3424", edge: "#9C3D2B" },
+  { soft: "#E4E6D0", ink: "#4E5826", edge: "#5F6B2E" },
+  { soft: "#E8E1D2", ink: "#3B3C34", edge: "#272822" },
 ];
-
-const DARK_PASTELS: Pastel[] = [
-  { soft: "#123D3A", ink: "#BDF2E7", edge: "#36D2BC" },
-  { soft: "#3A2A1C", ink: "#FFD9BC", edge: "#F4A57E" },
-  { soft: "#25234A", ink: "#D8D4FF", edge: "#9C93F2" },
-  { soft: "#3D1F2A", ink: "#FFC9D6", edge: "#F08AA6" },
-  { soft: "#172F4D", ink: "#C8E0FF", edge: "#76AAEA" },
+const REWEAVE_TINTS_DARK: Pastel[] = [
+  { soft: "rgba(194,87,63,0.20)", ink: "#E5987C", edge: "#E5987C" },
+  { soft: "rgba(163,173,106,0.18)", ink: "#C3CB8C", edge: "#A3AD6A" },
+  { soft: "#34302A", ink: "#EFE9DC", edge: "#BAB2A3" },
 ];
 
 function hashSeed(seed: string): number {
@@ -89,20 +99,23 @@ function hashSeed(seed: string): number {
   return Math.abs(hash);
 }
 
-/** Stable pastel for a meeting or person, so the same event keeps its colour everywhere. */
-export function pastelFor(seed: string, isDark: boolean): Pastel {
-  const palette = isDark ? DARK_PASTELS : LIGHT_PASTELS;
-  return palette[hashSeed(seed) % palette.length]!;
+/** Stable avatar tint for a person, so they keep the same colour everywhere. */
+export function pastelFor(seed: string, isDark?: boolean): Pastel {
+  const tints = isDark ? REWEAVE_TINTS_DARK : REWEAVE_TINTS;
+  return tints[hashSeed(seed) % tints.length]!;
 }
 
-/** Editorial serif for large headlines; body text stays on the system font. */
-export const fonts = {
-  display: "InstrumentSerif_400Regular",
-  displayItalic: "InstrumentSerif_400Regular_Italic",
-} as const;
+/** Calendar events are neutral (Google's colours are ignored). */
+export function meetingTint(isDark: boolean): Pastel {
+  const colors = paletteFor(isDark);
+  return { soft: colors.surfaceMuted, ink: colors.ink, edge: colors.line };
+}
+
+/** Large headlines: IBM Plex Mono, like everything else (see utils/typography). */
+export const fonts = { display: "IBMPlexMono_600SemiBold", displayItalic: "IBMPlexMono_600SemiBold_Italic" } as const;
 
 // Backward-compatible light palette for non-hook utility modules.
-export const colors = lightColors;
+export const colors = reweaveLight;
 
 export const spacing = {
   xxs: 4,
@@ -115,11 +128,12 @@ export const spacing = {
   xxxl: 40,
 } as const;
 
+/** 8 for controls, 12 for sheets and dialogs, full circle for record and avatars. */
 export const radii = {
-  sm: 10,
-  md: 16,
-  lg: 22,
-  xl: 28,
+  sm: 8,
+  md: 8,
+  lg: 12,
+  xl: 12,
   pill: 999,
 } as const;
 
@@ -134,13 +148,9 @@ export const typeScale = {
 } as const;
 
 export const shadows = {
-  card: {
-    shadowColor: "#4E8A9F",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    elevation: 1,
-  },
+  /** No shadows on page content: borders separate things. */
+  card: {},
+  /** Sheets and dialogs only. */
   floating: {
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 10 },
@@ -164,5 +174,5 @@ export function useAppTheme(): {
   const systemScheme = useColorScheme();
   const preference = useThemeStore((state) => state.preference);
   const isDark = resolveIsDark(preference, systemScheme);
-  return { colors: isDark ? darkColors : lightColors, isDark, preference };
+  return { colors: paletteFor(isDark), isDark, preference };
 }

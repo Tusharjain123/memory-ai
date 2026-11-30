@@ -51,7 +51,7 @@ Apply in the Supabase SQL editor, in this order (each file is safe to re-run):
 
 Dashboard and console setup:
 
-- Google Cloud console → OAuth client IDs: **Web** (used by Supabase and the app's `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`), **Android** (package `ai.memory.mobile` + SHA-1 from `eas credentials`), **iOS** (bundle `ai.memory.mobile`).
+- Google Cloud console → OAuth client IDs: **Web** (used by Supabase and the app's `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`), **Android** (package `app.tryreweave` + SHA-1 from `eas credentials`; the dev build is `app.tryreweave.dev` + the debug SHA-1), **iOS** (bundle `app.tryreweave`).
 - Supabase → Authentication → Providers → Google: enable with the Web client ID/secret and add the Android and iOS client IDs to "Authorized Client IDs".
 - For iOS, add `{ "iosUrlScheme": "com.googleusercontent.apps.<ios-client-id>" }` to the `@react-native-google-signin/google-signin` plugin in `mobile-app/app.json`.
 - The Google sign-in module is native: build a new EAS dev/preview build (it does not run in Expo Go).
@@ -96,15 +96,72 @@ AI work is prepaid from each account's wallet (amounts in micro-USD).
   - Failed jobs are refunded in full.
   - Ask Memory charges its metered cost after answering.
   - A balance too low for the estimate returns **402** `insufficient_balance`.
-- **Top-ups:** fixed packs from `WALLET_PACKS`, each a Dodo one-time product. Paying $X adds ⅔·$X of credit; the 50% margin is taken at top-up.
+- **Top-ups:** token packs from the pricing table (below), each a Dodo one-time product priced in USD. Paying $X adds ⅔·$X of credit; the 50% margin is taken at top-up. The credit shown at checkout is what the user gets, even if a price changes before the payment lands.
 - **Sign-in:** every processing, import and Ask route requires a signed-in account.
 
 **Setup:**
 1. Run `supabase/wallet.sql` and `supabase/payments.sql` in the Supabase SQL editor. Both are safe to re-run.
 2. In the Dodo dashboard (test mode first):
-   - Create one **one-time** product per pack, priced in USD, and put their IDs in `WALLET_PACKS`.
+   - Create one **one-time** product per pack, priced in USD, and add a `token_pack` row for each to `pricing_items` (see Pricing).
    - Add a webhook endpoint `{PUBLIC_API_URL}/v1/payments/dodo/webhook` for `payment.succeeded` and `payment.failed`, and copy its signing secret to `DODO_WEBHOOK_SECRET`.
 3. Set `DODO_API_KEY`, `DODO_ENV` and `PUBLIC_API_URL` (https).
    - For local testing, expose the backend with `cloudflared tunnel --url http://localhost:3000` and use that URL.
 
 Webhooks are verified with Standard Webhooks HMAC signatures over the raw body. Credits are idempotent per payment ID, so Dodo's retries never double-credit.
+
+### Pricing (plans, packs, limits)
+
+Everything Reweave sells, and what each plan allows, lives in two Supabase tables (`supabase/pricing.sql`), edited in the Supabase table editor. The backend re-reads them every minute; no deploy or app update is needed.
+
+- **`pricing_items`**: one row per thing sold.
+  - `kind`: `subscription` (Pro) or `token_pack`.
+  - `billing_interval`: `month` or `year` (subscriptions only).
+  - `price_minor` + `currency`: paise for INR, cents for USD. Token packs must be USD.
+  - `dodo_product_id`, `active`, `sort_order`, and an optional `badge` (e.g. "Save 17%").
+- **`plan_limits`**: `folder_limit` per tier (`free`, `pro`); `null` = unlimited.
+
+Common changes:
+
+- **Change a price:** create a new Dodo product at the new price, add a row for it, and set the old row's `active = false`. Existing subscribers keep renewing on the old product, since retired rows are still recognised.
+- **Add a yearly plan:** create a recurring yearly Dodo product, then add a `subscription` row with `billing_interval = 'year'`. The apps show a Monthly/Yearly choice whenever more than one subscription is active; the first by `sort_order` is the default.
+- **Change the free folder limit:** edit `plan_limits`.
+
+Before each checkout the backend checks that the Dodo product's price, currency and type match the row. A mismatched or malformed row is refused or skipped, and logged. Until `pricing.sql` has run, the old `PRO_PRICE_MINOR` / `DODO_PRO_PRODUCT_ID` / `WALLET_PACKS` settings are used as a fallback.
+
+## Meeting recording (bot / this computer / skip)
+
+Each meeting occurrence gets one recording choice, kept separate from joining
+the meeting. Run `supabase/meeting_recordings.sql` once, then enable the
+features with `RECORDING_BOT_PROVIDER` and `RECORDING_DESKTOP` (see
+`.env.example`). Both default to off.
+
+Flow: preference → session → capture (bot or desktop) → artifact → the
+existing processing queue → `GET …/result` → device saves → `POST …/ack`.
+Capture, processing and delivery states are tracked separately, so a captured
+recording survives a failed transcription (`POST …/retry-processing`).
+
+- `PUT /v1/recording/preferences` — choose `bot`, `desktop` or `skip` for a
+  meeting (`{ kind: "calendar", eventId }` or a manual Google Meet link).
+  Pending capture with another method is cancelled; a running recorder must be
+  stopped first (`409 recording_in_progress`).
+- Bots join as "Reweave Notes" (`RECORDING_BOT_NAME`). Signed-in bots
+  (`ATTENDEE_GOOGLE_LOGIN=on`) always show the Workspace account's name, so
+  there is no per-user bot name. The old `users.recording_bot_name` column
+  (`supabase/recording_bot_name.sql`) is no longer read.
+- `POST /v1/recording/sessions` — record now. Requires an idempotency key;
+  repeated or simultaneous starts resolve to one session.
+- Bots are dispatched by a lease-based scheduler from the sessions table, so
+  restarts and multiple instances don't send duplicates. A create that times
+  out is reconciled by its external key before another bot is ever created.
+- Desktop recorders register with `PUT /v1/recording/devices/:deviceId`, poll
+  `…/assignments`, `claim` a session, `report` progress, upload through the
+  existing resumable upload API and finish with `…/desktop/complete`. Reports
+  carry the attempt number, so stale devices are refused. An offline computer
+  is shown as offline; there is no silent fallback to a bot.
+- Provider callbacks go to `POST /v1/recording/providers/webhook` (Standard
+  Webhooks signature). Late or out-of-order callbacks never move a session
+  backwards or revive a cancelled/deleted one.
+- With `RECORDING_BOT_PROVIDER=simulated`, drive a bot through
+  `POST /v1/recording/sessions/:id/simulate` (`joining`, `waiting_admission`,
+  `recording`, `ended`, `failed`); `ended` produces a sample transcript that
+  runs through the real processing pipeline.

@@ -1,11 +1,13 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { radii, spacing, typeScale, useAppTheme } from "../src/theme";
+import { APP_NAME } from "../src/config/brand";
 
 const SECTIONS = [
-  ["Using Memory AI", "Memory AI helps you record, process, organize, and search conversations you choose to capture. You are responsible for using recording features lawfully and obtaining consent when required."],
+  [`Using ${APP_NAME}`, `${APP_NAME} helps you record, process, organize, and search conversations you choose to capture. You are responsible for using recording features lawfully and obtaining consent when required.`],
   ["Your information", "Profile details are optional and stored in the app’s local database. Conversation results return to your device after processing. You can remove individual memories or clear local data from Privacy & Security."],
   ["AI-generated content", "Transcripts, summaries, action items, decisions, and answers may contain mistakes. Review important information before relying on it for professional, legal, medical, or financial decisions."],
-  ["Responsible use", "Do not use Memory AI to record people unlawfully, violate privacy, infringe intellectual property, distribute harmful content, or interfere with the service."],
+  ["Responsible use", `Do not use ${APP_NAME} to record people unlawfully, violate privacy, infringe intellectual property, distribute harmful content, or interfere with the service.`],
   ["Availability", "Processing depends on configured transcription and AI services. Features may be temporarily unavailable, and unfinished recordings should be retained locally until processing can continue."],
 ];
 

@@ -1,8 +1,11 @@
+import { allowPro, usePlanTier, useUpgrade } from "../src/services/plan";
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { getCreditBalance } from "../src/services/apiFetch";
 import {
   connectGoogle,
@@ -11,11 +14,14 @@ import {
   enableCloudStorage,
 } from "../src/services/cloudAuth";
 import { syncFolders } from "../src/services/folderSync";
+import { syncMemories } from "../src/services/memorySync";
+import { isDesktop } from "../src/platform/desktop";
 import { connectCalendar, disconnectCalendar } from "../src/services/googleWorkspace";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { relativeDate } from "../src/utils/format";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { formatTokens } from "../src/utils/money";
+import { APP_NAME } from "../src/config/brand";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Please try again.";
@@ -25,7 +31,13 @@ export default function CloudScreen() {
   const { colors, isDark } = useAppTheme();
   const router = useRouter();
   const { status, email, cloudSyncEnabled, syncing, lastSyncedAt, syncError, calendarStatus, calendarEmail } = useAuthStore();
+  const tier = usePlanTier();
+  // Sync was on, but the account isn't Pro (any more): it's paused, nothing is lost.
+  const syncPaused = cloudSyncEnabled && tier === "free";
   const [busy, setBusy] = useState(false);
+  // Desktop shows progress and errors inline (Alert does nothing there).
+  const [notice, setNotice] = useState<string | null>(null);
+
   const [credits, setCredits] = useState<number | null>(null);
 
   useFocusEffect(useCallback(() => {
@@ -38,7 +50,8 @@ export default function CloudScreen() {
     try {
       await task();
     } catch (cause) {
-      Alert.alert(failureTitle, errorMessage(cause));
+      if (isDesktop()) setNotice(`${failureTitle}: ${errorMessage(cause)}`);
+      else appAlert(failureTitle, errorMessage(cause));
     } finally {
       setBusy(false);
     }
@@ -51,10 +64,11 @@ export default function CloudScreen() {
   }
 
   function toggleCloud(next: boolean): void {
+    if (next && !allowPro("sync")) return;
     if (next) {
-      Alert.alert(
+      appAlert(
         "Store your data in the cloud?",
-        "Your folders, the memories linked to them, and your profile details (age, gender, phone) will be saved to your account so they’re backed up. Recordings and transcripts stay on this device.",
+        "Your memories (transcripts, summaries, people and commitments), folders and profile details (age, gender, phone) will be saved to your account and synced to every device you sign in on. Audio files stay on the device that recorded them.",
         [
           { text: "Not now", style: "cancel" },
           { text: "Turn on", onPress: () => void run(enableCloudStorage, "Cloud storage wasn’t turned on") },
@@ -62,7 +76,7 @@ export default function CloudScreen() {
       );
       return;
     }
-    Alert.alert(
+    appAlert(
       "Stop storing data in the cloud?",
       "Nothing on this device is deleted. Choose what happens to the copy already in your account.",
       [
@@ -74,23 +88,27 @@ export default function CloudScreen() {
   }
 
   function connectMeetings(): void {
+    setNotice(isDesktop() ? "Finish connecting in your browser. This updates on its own." : null);
     void run(async () => {
       if (await connectCalendar()) {
+        setNotice(null);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         router.push("/calendar" as never);
+      } else if (isDesktop()) {
+        setNotice("Didn’t hear back from Google. Try again.");
       }
     }, "Couldn’t connect Google Calendar");
   }
 
   function disconnectMeetings(): void {
-    Alert.alert("Disconnect Calendar & Meet?", "Memory AI stops reading your calendar. Meetings you already imported stay on this device.", [
+    appAlert("Disconnect Calendar & Meet?", `${APP_NAME} stops reading your calendar. Meetings you already imported stay on this device.`, [
       { text: "Cancel", style: "cancel" },
       { text: "Disconnect", style: "destructive", onPress: () => void run(disconnectCalendar, "Couldn’t disconnect Calendar") },
     ]);
   }
 
   function disconnect(): void {
-    Alert.alert("Disconnect Google?", "You’ll be signed out of cloud features. Every memory, folder and setting on this device stays.", [
+    appAlert("Disconnect Google?", "You’ll be signed out of cloud features. Every memory, folder and setting on this device stays.", [
       { text: "Stay connected", style: "cancel" },
       { text: "Disconnect", style: "destructive", onPress: () => void run(disconnectGoogle, "Couldn’t disconnect") },
     ]);
@@ -103,7 +121,7 @@ export default function CloudScreen() {
       <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
         <View style={card}>
           <Text style={[styles.title, { color: colors.ink }]}>Cloud features aren’t available</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>This build of Memory AI runs fully on your device. Everything works without an account.</Text>
+          <Text style={[styles.body, { color: colors.muted }]}>This build of {APP_NAME} runs fully on your device. Everything works without an account.</Text>
         </View>
       </ScrollView>
     );
@@ -117,7 +135,7 @@ export default function CloudScreen() {
         </View>
         <Text style={[styles.heading, { color: colors.ink }]}>Cloud is optional</Text>
         <Text style={[styles.intro, { color: colors.muted }]}>
-          Memory AI works fully without an account. Connect Google only if you want backup and credits.
+          {APP_NAME} works fully without an account. Connect Google only if you want backup and credits.
         </Text>
       </View>
 
@@ -133,13 +151,25 @@ export default function CloudScreen() {
             </View>
           </View>
 
+          {syncPaused ? (
+            <View style={[card, { borderColor: colors.accent }]}>
+              <Text style={[styles.title, { color: colors.ink }]}>Sync is paused</Text>
+              <Text style={[styles.body, { color: colors.muted }]}>
+                Cloud sync is part of Reweave Pro. Everything on this device is safe, and your cloud copy is kept. Renew to keep your devices in step.
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => useUpgrade.getState().open("sync")} hitSlop={8} style={styles.copy}>
+                <Text style={[styles.link, { color: colors.accent }]}>Renew Pro</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
           <View style={card}>
             <View style={styles.row}>
               <View style={styles.copy}>
                 <Text style={[styles.title, { color: colors.ink }]}>Store my data in the cloud</Text>
                 <Text style={[styles.body, { color: colors.muted }]}>
                   {cloudSyncEnabled
-                    ? "On: folders and profile details are backed up to your account."
+                    ? "On: memories, folders and profile details sync across your devices. Audio stays on each device."
                     : "Off: nothing beyond your sign-in and credits is stored in the cloud."}
                 </Text>
               </View>
@@ -149,18 +179,21 @@ export default function CloudScreen() {
                   value={cloudSyncEnabled}
                   onValueChange={toggleCloud}
                   trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-                  thumbColor={colors.surfaceElevated}
+                  thumbColor="#FBF8F1"
+                  {...({ activeThumbColor: "#FBF8F1" } as object)}
                 />
               )}
             </View>
             {cloudSyncEnabled ? (
               <View style={[styles.syncRow, { borderTopColor: colors.line }]}>
                 <Text style={[styles.body, styles.copy, { color: syncError ? colors.danger : colors.muted }]}>
-                  {syncing ? "Syncing…" : syncError ? `Last sync failed: ${syncError}` : lastSyncedAt ? `Synced ${relativeDate(lastSyncedAt)}` : "Not synced yet"}
+                  {syncPaused ? "Paused until you renew Pro" : syncing ? "Syncing…" : syncError ? `Last sync failed: ${syncError}` : lastSyncedAt ? `Synced ${relativeDate(lastSyncedAt)}` : "Not synced yet"}
                 </Text>
-                <Pressable accessibilityRole="button" disabled={syncing} onPress={() => void syncFolders().catch(() => undefined)} hitSlop={8}>
-                  <Text style={[styles.link, { color: colors.accent }]}>Sync now</Text>
-                </Pressable>
+                {syncPaused ? null : (
+                  <Pressable accessibilityRole="button" disabled={syncing} onPress={() => void Promise.all([syncFolders(), syncMemories()]).catch(() => undefined)} hitSlop={8}>
+                    <Text style={[styles.link, { color: colors.accent }]}>Sync now</Text>
+                  </Pressable>
+                )}
               </View>
             ) : null}
           </View>
@@ -195,6 +228,7 @@ export default function CloudScreen() {
                 </Pressable>
               )}
             </View>
+            {notice ? <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: colors.muted }]}>{notice}</Text> : null}
           </View>
 
           <Pressable accessibilityRole="button" onPress={() => router.push("/wallet" as never)} style={({ pressed }) => [card, pressed && { opacity: 0.7 }]}>
@@ -204,7 +238,7 @@ export default function CloudScreen() {
                 <Text style={[styles.title, { color: colors.ink }]}>Tokens</Text>
                 <Text style={[styles.body, { color: colors.muted }]}>{credits == null ? "Balance unavailable" : `${formatTokens(credits)} · Top up or see usage`}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+              <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
             </View>
           </Pressable>
 
@@ -218,10 +252,10 @@ export default function CloudScreen() {
             accessibilityRole="button"
             disabled={busy || status === "loading"}
             onPress={connect}
-            style={({ pressed }) => [styles.primary, { backgroundColor: colors.ink }, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}
           >
             {busy ? <ActivityIndicator color={colors.background} /> : <Ionicons name="logo-google" size={19} color={colors.background} />}
-            <Text style={[styles.primaryText, { color: colors.background }]}>Connect Google</Text>
+            <Text style={[styles.primaryText, { color: colors.onAccent }]}>Connect Google</Text>
           </Pressable>
           <Text style={[styles.note, { color: colors.faint }]}>
             Connecting creates your account with your Google name and email. Cloud storage stays off until you turn it on.
@@ -233,6 +267,7 @@ export default function CloudScreen() {
 }
 
 const styles = StyleSheet.create({
+  notice: { fontSize: 12, lineHeight: 18, marginTop: 8 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxxl },
   hero: { alignItems: "center", paddingVertical: spacing.lg },
   heroIcon: { width: 68, height: 68, borderRadius: 24, alignItems: "center", justifyContent: "center" },

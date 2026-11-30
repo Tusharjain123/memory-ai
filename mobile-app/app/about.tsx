@@ -1,12 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
-import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
+import { APP_NAME } from "../src/config/brand";
+import { Mark } from "../src/components/Mark";
 
 const FEATURES = [
   { icon: "mic-outline" as const, title: "Capture naturally", body: "Record a meeting, conversation, or spoken idea without splitting your attention." },
-  { icon: "sparkles-outline" as const, title: "Find the meaning", body: "Turn audio into a transcript, summary, people, decisions, topics, and action items." },
-  { icon: "search-outline" as const, title: "Remember later", body: "Search across saved memories and ask questions grounded in your conversations." },
+  { icon: "document-text-outline" as const, title: "Find the meaning", body: "Turn audio into a transcript, summary, people, decisions, topics, and action items." },
+  { icon: "search-outline" as const, title: "Remember later", body: "Search across saved memories and ask questions answered from your own conversations." },
 ];
 
 export default function AboutScreen() {
@@ -15,14 +18,9 @@ export default function AboutScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
-        <Image
-          accessibilityLabel="Memory AI logo"
-          source={require("../assets/memory-ai-logo.png")}
-          resizeMode="cover"
-          style={[styles.mark, { borderColor: colors.line }]}
-        />
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>Memory AI</Text>
-        <Text style={[styles.tagline, { color: colors.muted }]}>A private second brain for the conversations that matter.</Text>
+        <Mark size={72} />
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{APP_NAME}</Text>
+        <Text style={[styles.tagline, { color: colors.muted }]}>Remember who you met and what you agreed.</Text>
         <Text style={[styles.version, { color: colors.faint }]}>Version {version}</Text>
       </View>
 
@@ -43,9 +41,9 @@ export default function AboutScreen() {
         <Text style={[styles.infoBody, { color: colors.muted }]}>Memories and optional profile details are stored in the app’s local database. Audio is sent to the configured backend only when you finish recording so transcription and AI processing can run. The resulting memory returns to your device.</Text>
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.ink }]}>A note about AI</Text>
+      <Text style={[styles.sectionTitle, { color: colors.ink }]}>A note about accuracy</Text>
       <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-        <Text style={[styles.infoBody, { color: colors.muted }]}>AI-generated transcripts, summaries, answers, and action items can be incomplete or incorrect. Review important details before relying on them.</Text>
+        <Text style={[styles.infoBody, { color: colors.muted }]}>Transcripts, summaries, answers, and action items are generated automatically and can be incomplete or incorrect. Review important details before relying on them.</Text>
       </View>
 
       <Text style={[styles.footer, { color: colors.faint }]}>Designed for clarity, control, and better recall.</Text>

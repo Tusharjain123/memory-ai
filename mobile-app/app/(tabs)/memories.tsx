@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../src/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ConversationRow } from "../../src/components/ConversationRow";
 import { useTabBarClearance } from "../../src/components/FloatingTabBar";
@@ -11,8 +12,19 @@ import { listConversations, type ConversationListItem } from "../../src/db/conve
 import { listFolders, onFoldersChanged, type Folder } from "../../src/db/folders";
 import { filterConversations, groupByDay, type ConversationFilter } from "../../src/utils/grouping";
 import { fonts, radii, shadows, spacing, typeScale, useAppTheme } from "../../src/theme";
+import { onMeetingRecordingsSaved } from "../../src/services/processingOrchestrator";
+import { onMemoriesSynced } from "../../src/services/memorySync";
+import { APP_NAME } from "../../src/config/brand";
+import { EmptyDetail } from "../../src/components/desktop/EmptyDetail";
+import { isDesktop } from "../../src/platform/desktop";
 
+/** Desktop shows this list in the side pane, so the route itself is an empty detail. */
 export default function MemoriesScreen() {
+  if (isDesktop()) return <EmptyDetail title="Pick a memory" body="Choose a conversation from the list to read its summary, promises and the full transcript thread." />;
+  return <MemoriesList />;
+}
+
+function MemoriesList() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
@@ -30,6 +42,8 @@ export default function MemoriesScreen() {
     setRefreshing(false);
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useEffect(() => onMeetingRecordingsSaved(() => void load()), [load]);
+  useEffect(() => onMemoriesSynced(() => void load()), [load]);
   useEffect(() => onFoldersChanged(() => void listFolders().then(setFolders)), []);
 
   const filterOptions = useMemo(() => {
@@ -68,7 +82,7 @@ export default function MemoriesScreen() {
       <Text accessibilityRole="header" style={[styles.heading, { color: colors.ink }]}>Memories</Text>
 
       <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.line }, !isDark && shadows.card]}>
-        <Ionicons name="search" size={18} color={colors.faint} />
+        <Ionicons name="search-outline" size={18} color={colors.faint} />
         <TextInput
           accessibilityLabel="Search memories"
           value={query}
@@ -80,7 +94,7 @@ export default function MemoriesScreen() {
         />
         {query ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setQuery("")}>
-            <Ionicons name="close-circle" size={18} color={colors.faint} />
+            <Ionicons name="close-circle-outline" size={18} color={colors.faint} />
           </Pressable>
         ) : null}
       </View>
@@ -106,7 +120,7 @@ export default function MemoriesScreen() {
                 onPress={() => router.push(`/folder/${folder.id}` as never)}
                 style={({ pressed }) => [styles.folder, { backgroundColor: colors.surface, borderColor: colors.line }, pressed && { opacity: 0.7 }]}
               >
-                <Ionicons name="folder" size={28} color={colors.accent} />
+                <Ionicons name="folder-outline" size={28} color={colors.accent} />
                 <Text numberOfLines={1} style={[styles.folderName, { color: colors.ink }]}>{folder.name}</Text>
                 <Text style={[styles.folderCount, { color: colors.muted }]}>
                   {folder.conversationCount} memor{folder.conversationCount === 1 ? "y" : "ies"}
@@ -119,7 +133,7 @@ export default function MemoriesScreen() {
               onPress={() => router.push("/folders" as never)}
               style={({ pressed }) => [styles.folder, styles.newFolder, { borderColor: colors.line }, pressed && { opacity: 0.7 }]}
             >
-              <Ionicons name="add" size={26} color={colors.muted} />
+              <Ionicons name="add-outline" size={26} color={colors.muted} />
               <Text style={[styles.folderName, { color: colors.muted }]}>New folder</Text>
             </Pressable>
           </ScrollView>
@@ -131,7 +145,7 @@ export default function MemoriesScreen() {
       ) : groups.length ? (
         groups.map((group) => (
           <View key={group.title} style={styles.groupStart}>
-            <Text style={[styles.groupTitle, { color: colors.muted }]}>{group.title.toUpperCase()}</Text>
+            <Text style={[styles.groupTitle, { color: colors.muted }]}>{group.title}</Text>
             <View style={styles.list}>
               {group.items.map((item) => (
                 <ConversationRow
@@ -151,12 +165,12 @@ export default function MemoriesScreen() {
             {searching ? "No matching memories" : "No memories yet"}
           </Text>
           <Text style={[styles.emptyBody, { color: colors.muted }]}>
-            {searching ? "Try other words, or ask Memory to search what was said." : "Tap the mic below to record your first conversation."}
+            {searching ? `Try other words, or ask ${APP_NAME} to search what was said.` : "Tap the mic below to record your first conversation."}
           </Text>
           {query.trim() ? (
-            <Pressable accessibilityRole="button" onPress={askInstead} style={({ pressed }) => [styles.askChip, { backgroundColor: colors.ink }, pressed && { opacity: 0.8 }]}>
-              <Ionicons name="sparkles" size={15} color={colors.accent} />
-              <Text style={[styles.askChipText, { color: colors.background }]}>Ask Memory instead</Text>
+            <Pressable accessibilityRole="button" onPress={askInstead} style={({ pressed }) => [styles.askChip, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}>
+              <Ionicons name="search-outline" size={15} color={colors.accent} />
+              <Text style={[styles.askChipText, { color: colors.onAccent }]}>Ask {APP_NAME} instead</Text>
             </Pressable>
           ) : null}
         </View>
@@ -167,8 +181,8 @@ export default function MemoriesScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg },
-  heading: { fontFamily: fonts.display, fontSize: 40, lineHeight: 46, letterSpacing: -0.3 },
-  search: { minHeight: 48, borderWidth: 1, borderRadius: radii.pill, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, marginTop: spacing.lg },
+  heading: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.3 },
+  search: { minHeight: 48, borderWidth: 1, borderRadius: radii.sm, flexDirection: "row", alignItems: "center", gap: spacing.xs, paddingHorizontal: spacing.md, marginTop: spacing.lg },
   searchInput: { flex: 1, minHeight: 44, fontSize: typeScale.body },
   filters: { marginTop: spacing.md },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xl, marginBottom: spacing.sm },
@@ -181,11 +195,11 @@ const styles = StyleSheet.create({
   folderName: { fontSize: 14, fontWeight: "800", marginTop: spacing.xs },
   folderCount: { fontSize: 11 },
   groupStart: { marginTop: spacing.xl },
-  groupTitle: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginBottom: spacing.xs, marginLeft: spacing.xxs },
-  list: { gap: spacing.xs },
+  groupTitle: { fontSize: 11, fontWeight: "800", marginBottom: spacing.xs, marginLeft: spacing.xxs },
+  list: {},
   empty: { alignItems: "center", paddingVertical: spacing.xxl, gap: spacing.xs },
   emptyTitle: { fontSize: typeScale.bodyLarge, fontWeight: "800", marginTop: spacing.xs },
   emptyBody: { fontSize: typeScale.caption, lineHeight: 18, textAlign: "center", maxWidth: 280 },
-  askChip: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radii.pill, paddingHorizontal: 16, minHeight: 40, marginTop: spacing.sm },
+  askChip: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radii.sm, paddingHorizontal: 16, minHeight: 40, marginTop: spacing.sm },
   askChipText: { fontSize: 13, fontWeight: "800" },
 });

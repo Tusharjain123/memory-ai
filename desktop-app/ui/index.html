@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reweave Recorder</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-tauri-drag-region>
+  <main class="strip" data-tauri-drag-region>
+    <div class="top" data-tauri-drag-region>
+      <button id="open" class="logo" aria-label="Open Reweave" title="Open Reweave">
+        <img src="reweave-logo.png" alt="" width="22" height="22" />
+      </button>
+      <span class="dot" aria-hidden="true"></span>
+      <span id="state" class="state" data-tauri-drag-region>Recording</span>
+      <span id="time" class="time" data-tauri-drag-region>00:00</span>
+      <span class="spacer" data-tauri-drag-region></span>
+      <button id="pause" class="pill pause" aria-label="Pause recording" title="Pause (Space)">
+        <span class="glyph" aria-hidden="true">
+          <svg viewBox="0 0 12 12" width="10" height="10"><rect x="2" y="1.5" width="2.6" height="9" rx="0.8" /><rect x="7.4" y="1.5" width="2.6" height="9" rx="0.8" /></svg>
+        </span><span id="pause-label">Pause</span>
+      </button>
+      <button id="stop" class="pill stop" aria-label="Stop recording" title="Stop (⌘.)">
+        <span class="square" aria-hidden="true"></span>Stop
+      </button>
+    </div>
+    <p id="title" class="title" data-tauri-drag-region></p>
+    <div class="meters" data-tauri-drag-region>
+      <div class="meter" data-tauri-drag-region><span class="label">Mic</span><span class="bar"><span id="lvl-mic"></span></span></div>
+      <div class="meter" data-tauri-drag-region><span class="label">Call</span><span class="bar"><span id="lvl-call"></span></span></div>
+    </div>
+    <p id="note" class="note" data-tauri-drag-region aria-live="polite">On this device · tell others you're recording</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

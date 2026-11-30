@@ -8,8 +8,12 @@ import {
 } from "@nestjs/common";
 import type { AuthUser } from "../auth/supabase-jwt.js";
 import { supabaseConfig, supabaseHeaders } from "../supabase/supabase-rest.js";
-import { findPack, walletPacks, type WalletPack } from "../wallet/packs.js";
+import type { WalletPack } from "../wallet/packs.js";
+import { PricingService } from "../pricing/pricing.service.js";
+import { findTokenPack, tokenPacks } from "../pricing/pricing.js";
 import { WalletService } from "../wallet/wallet.service.js";
+import { PlanService } from "../plan/plan.service.js";
+import type { DodoSubscriptionData } from "../plan/plan.js";
 import { createCheckoutSession, getPayment, getProductPrice, packPriceMismatch } from "./dodo.client.js";
 
 const PRICE_CHECK_TTL_MS = 5 * 60_000;
@@ -18,7 +22,8 @@ const DB_TIMEOUT_MS = 15_000;
 
 export type DodoWebhookEvent = {
   type?: string;
-  data?: {
+  timestamp?: string;
+  data?: DodoSubscriptionData & {
     payment_id?: string;
     checkout_session_id?: string;
     total_amount?: number;
@@ -30,7 +35,7 @@ export type DodoWebhookEvent = {
 };
 
 export type FulfilmentDecision =
-  | { action: "credit"; userId: string; pack: WalletPack; paymentId: string }
+  | { action: "credit"; userId: string; pack: WalletPack; paymentId: string; creditMicros: number }
   | { action: "ignore"; reason: string };
 
 /**
@@ -40,7 +45,7 @@ export type FulfilmentDecision =
  * compared when the charge was in USD; otherwise the matched product (fixed
  * USD price) on a signature-verified event is the proof of purchase.
  */
-export function decideFulfilment(event: DodoWebhookEvent, lookup = findPack): FulfilmentDecision {
+export function decideFulfilment(event: DodoWebhookEvent, lookup: (packId: string) => WalletPack | undefined): FulfilmentDecision {
   const data = event.data ?? {};
   const paymentId = data.payment_id;
   const userId = typeof data.metadata?.user_id === "string" ? data.metadata.user_id : "";
@@ -61,7 +66,11 @@ export function decideFulfilment(event: DodoWebhookEvent, lookup = findPack): Fu
     // Without a USD amount, the product is the only proof of which pack was bought.
     return { action: "ignore", reason: `paid in ${data.currency} without a product to match` };
   }
-  return { action: "credit", userId, pack, paymentId };
+  // The credit shown at checkout travels in the metadata, so a price edit between
+  // checkout and this webhook can't change what the user gets.
+  const shown = Number(data.metadata?.credit_micros);
+  const creditMicros = Number.isSafeInteger(shown) && shown > 0 ? shown : pack.creditMicros;
+  return { action: "credit", userId, pack, paymentId, creditMicros };
 }
 
 /** Dodo checkout for wallet packs and webhook fulfilment into the wallet. */
@@ -70,12 +79,14 @@ export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
   private readonly verifiedPacks = new Map<string, number>();
 
-  constructor(private readonly wallet: WalletService) {
-    walletPacks(); // Fail fast at boot on a malformed WALLET_PACKS.
-  }
+  constructor(
+    private readonly wallet: WalletService,
+    private readonly plans: PlanService,
+    private readonly pricing: PricingService,
+  ) {}
 
   async startCheckout(user: AuthUser, packId: string): Promise<{ checkoutUrl: string; sessionId: string }> {
-    const pack = findPack(packId);
+    const pack = tokenPacks(await this.pricing.catalog()).find((item) => item.id === packId);
     if (!pack) throw new NotFoundException("Unknown top-up pack");
     if (!user.email) throw new BadRequestException("Your account needs an email address to pay");
 
@@ -84,8 +95,8 @@ export class PaymentsService {
       productId: pack.productId,
       email: user.email,
       // Straight back into the app: Chrome hands this link to the app with ?payment_id&status.
-      returnUrl: process.env.APP_RETURN_URL?.trim() || "memoryai://wallet",
-      metadata: { user_id: user.id, pack_id: pack.id },
+      returnUrl: process.env.APP_RETURN_URL?.trim() || "reweave://wallet",
+      metadata: { user_id: user.id, pack_id: pack.id, credit_micros: String(pack.creditMicros) },
     });
     await this.insertPayment({
       user_id: user.id,
@@ -104,17 +115,18 @@ export class PaymentsService {
 
   /**
    * Never send someone to pay for a pack the webhook would then refuse to
-   * credit: the Dodo product's live price must match WALLET_PACKS.
+   * credit: the Dodo product's live price must match the pricing table.
    */
   private async assertPackMatchesProduct(pack: WalletPack): Promise<void> {
-    const checkedAt = this.verifiedPacks.get(pack.id);
+    const key = `${pack.id}:${pack.productId}:${pack.priceCents}`;
+    const checkedAt = this.verifiedPacks.get(key);
     if (checkedAt && Date.now() - checkedAt < PRICE_CHECK_TTL_MS) return;
     const mismatch = packPriceMismatch(pack, await getProductPrice(pack.productId));
     if (mismatch) {
       this.logger.error(`Top-up pack "${pack.id}" is misconfigured: ${mismatch}`);
       throw new ServiceUnavailableException("This top-up option is temporarily unavailable. Please choose another.");
     }
-    this.verifiedPacks.set(pack.id, Date.now());
+    this.verifiedPacks.set(key, Date.now());
   }
 
   /**
@@ -137,20 +149,25 @@ export class PaymentsService {
   /** Handles a verified webhook event. Safe to receive more than once. */
   async handleEvent(event: DodoWebhookEvent): Promise<void> {
     const data = event.data ?? {};
+    if (event.type?.startsWith("subscription.")) {
+      await this.plans.handleSubscriptionEvent(event);
+      return;
+    }
     if (event.type === "payment.failed" || event.type === "payment.cancelled") {
       await this.markPayment(data, { status: event.type === "payment.failed" ? "failed" : "cancelled" });
       return;
     }
     if (event.type !== "payment.succeeded") return;
 
-    const decision = decideFulfilment(event);
+    const catalog = await this.pricing.catalog();
+    const decision = decideFulfilment(event, (packId) => findTokenPack(catalog, packId));
     if (decision.action === "ignore") {
       this.logger.warn(`Ignored payment ${data.payment_id ?? "?"}: ${decision.reason}`);
       return;
     }
     await this.wallet.applyTransaction({
       userId: decision.userId,
-      amount: decision.pack.creditMicros,
+      amount: decision.creditMicros,
       reason: "top_up",
       idempotencyKey: `top_up:${decision.paymentId}`,
       metadata: {
@@ -166,11 +183,11 @@ export class PaymentsService {
       pack_id: decision.pack.id,
       amount_cents: data.total_amount ?? decision.pack.priceCents,
       currency: (data.currency ?? "USD").toUpperCase(),
-      credit_micros: decision.pack.creditMicros,
+      credit_micros: decision.creditMicros,
     }).catch((error: unknown) => {
       this.logger.warn(`Credited but could not update payment row: ${error instanceof Error ? error.message : error}`);
     });
-    this.logger.log(`Top-up ${decision.paymentId}: +${decision.pack.creditMicros} micros for ${decision.userId}`);
+    this.logger.log(`Top-up ${decision.paymentId}: +${decision.creditMicros} micros for ${decision.userId}`);
   }
 
   private async insertPayment(row: Record<string, unknown>): Promise<void> {

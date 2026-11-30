@@ -1,14 +1,8 @@
+import { appAlert } from "../../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../src/components/Text";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   getConversation,
@@ -63,7 +57,7 @@ export default function MemoryReviewScreen() {
   if (conversation === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <InlineState icon="sparkles" title="Preparing review…" loading />
+        <InlineState icon="hourglass-outline" title="Preparing review…" loading />
       </View>
     );
   }
@@ -103,7 +97,7 @@ export default function MemoryReviewScreen() {
   }
 
   function askExpire(target: ReviewItem): void {
-    Alert.alert("Set expiration", "How long should this stay in durable memory?", [
+    appAlert("Set expiration", "How long should this stay in durable memory?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "7 days",
@@ -118,15 +112,15 @@ export default function MemoryReviewScreen() {
 
   async function mergePerson(target: ReviewItem): Promise<void> {
     if (target.type !== "memory") {
-      Alert.alert("Merge person", "Person merge applies to remembered facts.");
+      appAlert("Merge person", "Person merge applies to remembered facts.");
       return;
     }
     const people = await listPeople();
     if (!people.length) {
-      Alert.alert("No people yet", "Name a participant first, then merge this fact.");
+      appAlert("No people yet", "Name a participant first, then merge this fact.");
       return;
     }
-    Alert.alert(
+    appAlert(
       "Merge with person",
       "Choose who this memory belongs to.",
       [
@@ -182,7 +176,7 @@ export default function MemoryReviewScreen() {
             onPress={() => router.replace(`/conversation/${conversation.id}` as never)}
             style={[styles.primary, { backgroundColor: colors.accent }]}
           >
-            <Text style={styles.primaryText}>Open memory</Text>
+            <Text style={[styles.primaryText, { color: colors.onAccent }, { color: colors.onAccent }]}>Open memory</Text>
           </Pressable>
         </SoftCard>
       ) : (
@@ -220,7 +214,7 @@ export default function MemoryReviewScreen() {
             <SoftCard key={`${target.type}:${idKey}`}>
               <Text style={[styles.kind, { color: colors.accent }]}>{kindLabel}</Text>
               <Text style={[styles.classLabel, { color: colors.faint }]}>
-                {memoryClass === "transcript_fact" ? "Transcript fact" : "AI inference"}
+                {memoryClass === "transcript_fact" ? "Transcript fact" : "Inferred"}
               </Text>
               {editingId === idKey ? (
                 <TextInput
@@ -250,7 +244,7 @@ export default function MemoryReviewScreen() {
                     onPress={() => void apply(target, "corrected", editText.trim() || text)}
                     style={[styles.btn, { backgroundColor: colors.accent }]}
                   >
-                    <Text style={[styles.btnText, { color: colors.background }]}>Save correction</Text>
+                    <Text style={[styles.btnText, { color: colors.onAccent }]}>Save correction</Text>
                   </Pressable>
                 ) : (
                   <>
@@ -258,7 +252,7 @@ export default function MemoryReviewScreen() {
                       onPress={() => void apply(target, "approved")}
                       style={[styles.btn, { backgroundColor: colors.sageSoft }]}
                     >
-                      <Ionicons name="checkmark" size={16} color={colors.sage} />
+                      <Ionicons name="checkmark-outline" size={16} color={colors.sage} />
                       <Text style={[styles.btnText, { color: colors.sage }]}>Approve</Text>
                     </Pressable>
                     <Pressable
@@ -302,7 +296,7 @@ export default function MemoryReviewScreen() {
           onPress={() => router.replace(`/conversation/${conversation.id}` as never)}
           style={[styles.primary, { backgroundColor: colors.accent }]}
         >
-          <Text style={styles.primaryText}>Continue to memory</Text>
+          <Text style={[styles.primaryText, { color: colors.onAccent }, { color: colors.onAccent }]}>Continue to memory</Text>
         </Pressable>
       ) : null}
     </ScrollView>
@@ -314,7 +308,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl },
   heading: { fontSize: typeScale.title2, fontWeight: "800", letterSpacing: -0.4, lineHeight: 32 },
   subheading: { fontSize: typeScale.body, lineHeight: 22 },
-  kind: { fontSize: 11, fontWeight: "800", letterSpacing: 0.5, textTransform: "uppercase" },
+  kind: { fontSize: 11, fontWeight: "800" },
   classLabel: { fontSize: 12, marginTop: 2 },
   text: { fontSize: typeScale.bodyLarge, fontWeight: "700", lineHeight: 24, marginTop: spacing.xs },
   input: {
@@ -328,7 +322,7 @@ const styles = StyleSheet.create({
   },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.sm },
   btn: {
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: 8,
     flexDirection: "row",
@@ -349,5 +343,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
+  primaryText: { fontSize: 16, fontWeight: "800" },
 });

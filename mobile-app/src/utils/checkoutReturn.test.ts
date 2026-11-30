@@ -7,7 +7,7 @@ describe("checkoutReturn", () => {
       .toEqual({ status: "succeeded", paymentId: "pay_1" });
     expect(checkoutReturn("https://api.example.com/v1/payments/dodo/return?status=failed"))
       .toEqual({ status: "failed", paymentId: null });
-    expect(checkoutReturn("memoryai://wallet?checkout=done")).toEqual({ status: "processing", paymentId: null });
+    expect(checkoutReturn("reweave://wallet?checkout=done")).toEqual({ status: "processing", paymentId: null });
   });
 
   it("ignores checkout pages", () => {

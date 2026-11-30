@@ -1,3 +1,4 @@
+import { isKnownFree } from "./plan";
 import { AppState } from "react-native";
 import {
   applyRemoteFolderLinks,
@@ -169,7 +170,8 @@ async function pull(): Promise<number> {
 
 export function scheduleFolderSync(delayMs = DEBOUNCE_MS): void {
   const { status, cloudSyncEnabled } = useAuthStore.getState();
-  if (status !== "signedIn" || !cloudSyncEnabled) return;
+  // Sync is Pro; a Free (or lapsed) account would only be refused by the server.
+  if (status !== "signedIn" || !cloudSyncEnabled || isKnownFree()) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;

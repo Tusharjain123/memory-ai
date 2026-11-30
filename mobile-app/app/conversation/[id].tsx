@@ -1,15 +1,11 @@
+import { appAlert } from "../../src/components/ConfirmDialog";
+import { ReminderBell, ReminderLabel } from "../../src/components/PromiseControls";
+import { ReminderSheet, type ReminderTarget } from "../../src/components/ReminderSheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useCallback, useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../src/components/Text";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   deleteConversation,
@@ -36,8 +32,11 @@ import { RecordingPlayer } from "../../src/components/RecordingPlayer";
 import { KeyboardScreen } from "../../src/components/KeyboardScreen";
 import { InlineState, PrivacyPill, SectionHeader, SegmentedControl, SoftCard } from "../../src/components/ui";
 import { useClipPlayer } from "../../src/hooks/useClipPlayer";
-import { formatDuration, formatTimestamp, relativeDate } from "../../src/utils/format";
+import { dueLabel, formatDuration, formatTimestamp, promiseOwner, relativeDate } from "../../src/utils/format";
+import { canCopy, copyText, transcriptText } from "../../src/utils/clipboard";
 import { radii, spacing, typeScale, useAppTheme } from "../../src/theme";
+import { isDesktop } from "../../src/platform/desktop";
+import { onMemoriesSynced } from "../../src/services/memorySync";
 
 type DetailTab = "overview" | "transcript" | "ask" | "more";
 type TranscriptMode = "raw" | "clean" | "roman";
@@ -54,8 +53,12 @@ export default function ConversationScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const [item, setItem] = useState<ConversationDetail | null>();
+  const [reminderFor, setReminderFor] = useState<ReminderTarget | null>(null);
   const [tab, setTab] = useState<DetailTab>("overview");
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>("raw");
+  // Which copy just happened ("all" or a segment id), for a short "Copied" confirmation.
+  const [copied, setCopied] = useState<string | null>(null);
+  const copyable = canCopy();
   const [question, setQuestion] = useState("");
   const [askTurns, setAskTurns] = useState<AskTurn[]>([]);
   const [asking, setAsking] = useState(false);
@@ -68,11 +71,25 @@ export default function ConversationScreen() {
       void listAskTurns(id).then(setAskTurns);
     }
   }, [id]));
+  // A sync (scheduled, or the desktop refresh button) may have updated this memory.
+  useEffect(() => onMemoriesSynced(() => {
+    if (id) void getConversation(id).then(setItem);
+  }), [id]);
+
+  function segmentText(segment: NonNullable<typeof item>["segments"][number]): string {
+    return transcriptMode === "raw" ? segment.rawText : transcriptMode === "roman" ? segment.romanHinglishText : segment.cleanText;
+  }
+
+  async function copy(key: string, text: string): Promise<void> {
+    if (!(await copyText(text))) return;
+    setCopied(key);
+    setTimeout(() => setCopied((current) => (current === key ? null : current)), 1800);
+  }
 
   if (item === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <InlineState icon="sparkles" title="Opening memory…" loading />
+        <InlineState icon="hourglass-outline" title="Opening memory…" loading />
       </View>
     );
   }
@@ -86,15 +103,25 @@ export default function ConversationScreen() {
     );
   }
 
+  /**
+   * After deleting, go back to where the memory was opened from (Memories, a
+   * folder, search, a person…), not to Today. Desktop stays in Memories, with the
+   * list beside it; with no screen to go back to, the Memories list.
+   */
+  function leaveDeletedMemory(): void {
+    if (!isDesktop() && router.canGoBack()) router.back();
+    else router.replace("/memories" as never);
+  }
+
   function confirmDelete(): void {
-    Alert.alert("Delete this memory?", "Its notes, transcript, AI index, and local recording will be permanently removed.", [
+    appAlert("Delete this memory?", "Its notes, transcript, search index, and local recording will be permanently removed.", [
       { text: "Keep memory", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => void deleteConversation(item!.id).then(() => router.replace("/")) },
+      { text: "Delete", style: "destructive", onPress: () => void deleteConversation(item!.id).then(leaveDeletedMemory) },
     ]);
   }
 
   function confirmDeleteRecording(): void {
-    Alert.alert("Remove original audio?", "The transcript and insights will stay available.", [
+    appAlert("Remove original audio?", "The transcript and everything found in it stay available.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Remove audio",
@@ -136,7 +163,10 @@ export default function ConversationScreen() {
       const history = turnsToHistory(
         askTurns.filter((turn) => turn.id !== turnId && turn.answer && !turn.error),
       );
-      const context = await retrieveMemories(clean, item.id);
+      const context = await retrieveMemories(clean, {
+        people: [],
+        meetings: [{ id: item.id, title: item.title }],
+      });
       const response = await askWithContext(clean, context, history);
       await completeAskTurn(turnId, {
         answer: response.answer,
@@ -158,7 +188,7 @@ export default function ConversationScreen() {
         ? { ...turn, error: message, loading: false }
         : turn));
       if (!existingTurnId) {
-        Alert.alert("Memory couldn’t answer", message);
+        appAlert("Memory couldn’t answer", message);
       }
     } finally {
       setAsking(false);
@@ -166,11 +196,8 @@ export default function ConversationScreen() {
   }
 
   async function cycleCommitment(commitmentId: string, status: string): Promise<void> {
-    const next =
-      status === "proposed" ? "confirmed"
-        : status === "confirmed" ? "completed"
-          : status === "completed" ? "proposed"
-            : "proposed";
+    // One tap = done, another = open again. (No hidden middle state.)
+    const next = status === "completed" ? "proposed" : "completed";
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await setCommitmentStatus(commitmentId, next as "proposed" | "confirmed" | "completed");
     setItem((current) => current ? {
@@ -248,7 +275,7 @@ export default function ConversationScreen() {
             <Text style={[styles.reviewBannerText, { color: colors.ink }]}>
               {item.pendingReviewCount} memories waiting for your approval
             </Text>
-            <Ionicons name="arrow-forward" size={16} color={colors.accent} />
+            <Ionicons name="arrow-forward-outline" size={16} color={colors.accent} />
           </Pressable>
         ) : null}
         {item.topics.length ? (
@@ -284,7 +311,7 @@ export default function ConversationScreen() {
                   <Ionicons name="compass-outline" size={19} color={colors.accent} />
                 </View>
                 <View style={styles.goalCopy}>
-                  <Text style={[styles.microLabel, { color: colors.faint }]}>WHY THIS CONVERSATION HAPPENED</Text>
+                  <Text style={[styles.microLabel, { color: colors.faint }]}>Why this conversation happened</Text>
                   <Text style={[styles.goalText, { color: colors.ink }]}>{item.mainGoal}</Text>
                 </View>
               </View>
@@ -297,7 +324,7 @@ export default function ConversationScreen() {
               <Pressable
                 key={commitment.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${commitment.text}. ${directionLabel(commitment.direction)}. Status ${commitment.status}`}
+                accessibilityLabel={`${commitment.text}. ${directionLabel(commitment.direction)}. ${commitment.status === "completed" ? "Done. Tap to reopen" : "Open. Tap to mark done"}`}
                 onPress={() => void cycleCommitment(commitment.id, commitment.status)}
                 style={({ pressed }) => [
                   styles.actionRow,
@@ -311,10 +338,8 @@ export default function ConversationScreen() {
                   commitment.status === "completed" && { backgroundColor: colors.sage },
                 ]}>
                   {commitment.status === "completed"
-                    ? <Ionicons name="checkmark" size={15} color={colors.background} />
-                    : commitment.status === "confirmed"
-                      ? <Ionicons name="ellipse" size={10} color={colors.accent} />
-                      : null}
+                    ? <Ionicons name="checkmark-outline" size={15} color={colors.background} />
+                    : null}
                 </View>
                 <View style={styles.actionCopy}>
                   <Text style={[styles.actionMeta, { color: colors.accent }]}>
@@ -328,11 +353,12 @@ export default function ConversationScreen() {
                       textDecorationLine: commitment.status === "completed" ? "line-through" : "none",
                     },
                   ]}>{commitment.text}</Text>
-                  {commitment.ownerName || commitment.dueAt ? (
+                  {promiseOwner(commitment) || dueLabel(commitment.dueAt) ? (
                     <Text style={[styles.actionMeta, { color: colors.muted }]}>
-                      {[commitment.ownerName, commitment.dueAt].filter(Boolean).join(" · ")}
+                      {[promiseOwner(commitment), dueLabel(commitment.dueAt)].filter(Boolean).join(" · ")}
                     </Text>
                   ) : null}
+                  {commitment.status === "completed" ? null : <ReminderLabel remindAt={commitment.remindAt} />}
                   <EvidenceCard
                     quote={commitment.quote}
                     speakerLabel={commitment.speakerLabel}
@@ -343,6 +369,10 @@ export default function ConversationScreen() {
                     onPlay={() => playEvidence(commitment.startMs)}
                   />
                 </View>
+                {/* Reminders ring only for kept promises (not ones still waiting for review). */}
+                {commitment.status !== "completed" && commitment.approvalStatus !== "pending" && commitment.approvalStatus !== "rejected" ? (
+                  <ReminderBell remindAt={commitment.remindAt} onPress={() => setReminderFor({ id: commitment.id, text: commitment.text, remindAt: commitment.remindAt })} />
+                ) : null}
               </Pressable>
             )) : <InlineState icon="checkmark-done-outline" title="No commitments" body="Nothing was promised in this conversation." />}
           </SoftCard>
@@ -400,7 +430,7 @@ export default function ConversationScreen() {
                     {[person.speakerLabel, person.relationship].filter(Boolean).join(" · ")}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={19} color={colors.accent} />
+                <Ionicons name="chevron-forward-outline" size={19} color={colors.accent} />
               </Pressable>
             )) : <InlineState icon="person-outline" title="No named participants" body="Speaker labels remain available in the transcript." />}
           </SoftCard>
@@ -418,6 +448,26 @@ export default function ConversationScreen() {
               { value: "roman", label: "Hinglish" },
             ]}
           />
+          {copyable && item.segments.length ? (
+            <View style={styles.copyBar}>
+              <Text style={[styles.copyBarMeta, { color: colors.faint }]}>
+                {item.segments.length} turns · {transcriptMode === "raw" ? "original" : transcriptMode === "roman" ? "Hinglish" : "clean"} text
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Copy the whole transcript"
+                onPress={() => void copy("all", transcriptText(
+                  item.title,
+                  item.segments.map((segment) => ({ speaker: segment.speakerName ?? segment.speakerLabel, startMs: segment.startMs, text: segmentText(segment) })),
+                  formatTimestamp,
+                ))}
+                style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.copyAll, { borderColor: copied === "all" ? colors.sage : colors.line, backgroundColor: hovered ? colors.surfaceMuted : colors.surface }]}
+              >
+                <Ionicons name={copied === "all" ? "checkmark-outline" : "copy-outline"} size={15} color={copied === "all" ? colors.sage : colors.ink} />
+                <Text style={[styles.copyAllText, { color: copied === "all" ? colors.sage : colors.ink }]}>{copied === "all" ? "Copied" : "Copy transcript"}</Text>
+              </Pressable>
+            </View>
+          ) : null}
           <View style={styles.timeline}>
             {item.segments.map((segment, index) => (
               <Pressable
@@ -429,7 +479,7 @@ export default function ConversationScreen() {
                   <View style={[styles.timelineDot, { backgroundColor: index % 2 ? colors.accent : colors.sage }]} />
                   {index < item.segments.length - 1 ? <View style={[styles.timelineLine, { backgroundColor: colors.line }]} /> : null}
                 </View>
-                <View style={[styles.segmentCard, { backgroundColor: colors.surface }]}>
+                <View style={[styles.segmentCard, { backgroundColor: colors.surface }, isDesktop() && { borderWidth: 1, borderColor: colors.line }]}>
                   <View style={styles.segmentMeta}>
                     <View>
                       <Text style={[styles.speaker, { color: colors.ink }]}>
@@ -441,11 +491,22 @@ export default function ConversationScreen() {
                     </View>
                     <View style={styles.segmentTimeRow}>
                       <Text style={[styles.timestamp, { color: colors.faint }]}>{formatTimestamp(segment.startMs)}</Text>
+                      {copyable ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Copy what ${segment.speakerName ?? segment.speakerLabel} said at ${formatTimestamp(segment.startMs)}`}
+                          hitSlop={6}
+                          onPress={() => void copy(segment.id, segmentText(segment))}
+                          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.copyOne, hovered && { backgroundColor: colors.surfaceMuted }]}
+                        >
+                          <Ionicons name={copied === segment.id ? "checkmark-outline" : "copy-outline"} size={14} color={copied === segment.id ? colors.sage : colors.faint} />
+                        </Pressable>
+                      ) : null}
                       {clip.available ? <Ionicons name="play-circle-outline" size={18} color={colors.accent} /> : null}
                     </View>
                   </View>
                   <Text selectable style={[styles.segmentText, { color: colors.ink }]}>
-                    {transcriptMode === "raw" ? segment.rawText : transcriptMode === "roman" ? segment.romanHinglishText : segment.cleanText}
+                    {segmentText(segment)}
                   </Text>
                 </View>
               </Pressable>
@@ -458,7 +519,7 @@ export default function ConversationScreen() {
         <View style={styles.tabContent}>
           <View style={styles.askIntro}>
             <View style={[styles.askIcon, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="sparkles" size={25} color={colors.accent} />
+              <Ionicons name="search-outline" size={25} color={colors.accent} />
             </View>
             <Text style={[styles.askHeading, { color: colors.ink }]}>Ask about this memory</Text>
             <Text style={[styles.askSubheading, { color: colors.muted }]}>Answers use only this conversation and link back to its transcript.</Text>
@@ -470,7 +531,7 @@ export default function ConversationScreen() {
           ].map((prompt) => (
             <Pressable key={prompt} onPress={() => void ask(prompt)} style={[styles.prompt, { borderBottomColor: colors.line }]}>
               <Text style={[styles.promptText, { color: colors.ink }]}>{prompt}</Text>
-              <Ionicons name="arrow-forward" size={17} color={colors.faint} />
+              <Ionicons name="arrow-forward-outline" size={17} color={colors.faint} />
             </Pressable>
           )) : null}
           {askTurns.map((turn) => (
@@ -478,7 +539,7 @@ export default function ConversationScreen() {
               <View style={[styles.askUserBubble, { backgroundColor: colors.surfaceMuted }]}>
                 <Text style={[styles.askUserText, { color: colors.ink }]}>{turn.question}</Text>
               </View>
-              {turn.loading ? <InlineState icon="sparkles" title="Reading this memory…" loading /> : null}
+              {turn.loading ? <InlineState icon="hourglass-outline" title="Reading this memory…" loading /> : null}
               {turn.error ? (
                 <Pressable onPress={() => void ask(turn.question, turn.id)}>
                   <Text style={[styles.askErrorText, { color: colors.danger }]}>{turn.error} · Tap to retry</Text>
@@ -486,7 +547,7 @@ export default function ConversationScreen() {
               ) : null}
               {turn.answer ? (
                 <View style={[styles.answer, { backgroundColor: colors.sageSoft }]}>
-                  <Ionicons name="sparkles" size={19} color={colors.sage} />
+                  <Ionicons name="search-outline" size={19} color={colors.sage} />
                   <Text selectable style={[styles.answerText, { color: colors.ink }]}>{turn.answer}</Text>
                 </View>
               ) : null}
@@ -522,7 +583,7 @@ export default function ConversationScreen() {
               onPress={() => void ask()}
               style={[styles.send, { backgroundColor: question.trim() ? colors.ink : colors.surfaceMuted }]}
             >
-              <Ionicons name="arrow-up" size={19} color={question.trim() ? colors.background : colors.faint} />
+              <Ionicons name="arrow-up-outline" size={19} color={question.trim() ? colors.background : colors.faint} />
             </Pressable>
           </View>
         </View>
@@ -531,37 +592,38 @@ export default function ConversationScreen() {
       {tab === "more" ? (
         <View style={styles.tabContent}>
           <View style={[styles.privateCard, { backgroundColor: colors.sageSoft }]}>
-            <Ionicons name="lock-closed" size={25} color={colors.sage} />
+            <Ionicons name="lock-closed-outline" size={25} color={colors.sage} />
             <View style={styles.privateCopy}>
               <Text style={[styles.privateTitle, { color: colors.ink }]}>Private by default</Text>
-              <Text style={[styles.privateBody, { color: colors.muted }]}>This memory and its AI index live only on this device.</Text>
+              <Text style={[styles.privateBody, { color: colors.muted }]}>This memory is stored on this device. With cloud sync on, its transcript also syncs to your other devices.</Text>
             </View>
           </View>
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/add-to-folder", params: { conversationId: item.id } } as never)} style={[styles.menuRow, { borderBottomColor: colors.line }]}>
             <View style={[styles.menuIcon, { backgroundColor: colors.surfaceMuted }]}><Ionicons name="folder-outline" size={20} color={colors.ink} /></View>
             <View style={styles.menuCopy}><Text style={[styles.menuTitle, { color: colors.ink }]}>Add to folder</Text><Text style={[styles.menuBody, { color: colors.muted }]}>Organise this memory with others</Text></View>
-            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => void exportConversation(item).catch((cause: unknown) => Alert.alert("Couldn’t export", cause instanceof Error ? cause.message : "Try again"))} style={[styles.menuRow, { borderBottomColor: colors.line }]}>
+          <Pressable accessibilityRole="button" onPress={() => void exportConversation(item).catch((cause: unknown) => appAlert("Couldn’t export", cause instanceof Error ? cause.message : "Try again"))} style={[styles.menuRow, { borderBottomColor: colors.line }]}>
             <View style={[styles.menuIcon, { backgroundColor: colors.surfaceMuted }]}><Ionicons name="share-outline" size={20} color={colors.ink} /></View>
             <View style={styles.menuCopy}><Text style={[styles.menuTitle, { color: colors.ink }]}>Export memory</Text><Text style={[styles.menuBody, { color: colors.muted }]}>Share a readable Markdown copy</Text></View>
-            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
           </Pressable>
           {item.recordingUri ? (
             <Pressable accessibilityRole="button" onPress={confirmDeleteRecording} style={[styles.menuRow, { borderBottomColor: colors.line }]}>
               <View style={[styles.menuIcon, { backgroundColor: colors.surfaceMuted }]}><Ionicons name="mic-off-outline" size={20} color={colors.ink} /></View>
               <View style={styles.menuCopy}><Text style={[styles.menuTitle, { color: colors.ink }]}>Remove original audio</Text><Text style={[styles.menuBody, { color: colors.muted }]}>Keep transcript and insights</Text></View>
-              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+              <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" onPress={confirmDelete} style={styles.menuRow}>
             <View style={[styles.menuIcon, { backgroundColor: colors.dangerSoft }]}><Ionicons name="trash-outline" size={20} color={colors.danger} /></View>
             <View style={styles.menuCopy}><Text style={[styles.menuTitle, { color: colors.danger }]}>Delete memory</Text><Text style={[styles.menuBody, { color: colors.muted }]}>Permanently remove it from this device</Text></View>
-            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
           </Pressable>
         </View>
       ) : null}
       {clip.error ? <Text style={[styles.clipError, { color: colors.danger }]}>{clip.error}</Text> : null}
+      <ReminderSheet target={reminderFor} onClose={() => setReminderFor(null)} onSaved={() => { if (id) void getConversation(id).then(setItem); }} />
     </KeyboardScreen>
   );
 }
@@ -574,7 +636,7 @@ const styles = StyleSheet.create({
   hero: { paddingVertical: spacing.md },
   metadata: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   date: { fontSize: typeScale.caption, fontWeight: "600" },
-  sourceBadge: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 5, marginTop: spacing.sm, maxWidth: "100%" },
+  sourceBadge: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", borderRadius: radii.sm, paddingHorizontal: 10, paddingVertical: 5, marginTop: spacing.sm, maxWidth: "100%" },
   sourceBadgeText: { flexShrink: 1, fontSize: 12, fontWeight: "800" },
   title: { fontSize: typeScale.title1, lineHeight: 40, fontWeight: "800", letterSpacing: -1.1, marginTop: spacing.md },
   player: { marginTop: spacing.md },
@@ -589,13 +651,13 @@ const styles = StyleSheet.create({
   },
   reviewBannerText: { flex: 1, fontSize: 13, fontWeight: "700" },
   topics: { gap: spacing.xs, paddingTop: spacing.md, paddingBottom: spacing.xs },
-  topic: { minHeight: 30, borderRadius: radii.pill, justifyContent: "center", paddingHorizontal: spacing.sm },
+  topic: { minHeight: 30, borderRadius: radii.sm, justifyContent: "center", paddingHorizontal: spacing.sm },
   topicText: { fontSize: typeScale.caption, fontWeight: "600" },
-  summary: { fontSize: 17, lineHeight: 26 },
+  summary: { fontSize: 15, lineHeight: 24 },
   goal: { borderTopWidth: StyleSheet.hairlineWidth, flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg, paddingTop: spacing.lg },
   goalIcon: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   goalCopy: { flex: 1 },
-  microLabel: { fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  microLabel: { fontSize: 11, fontWeight: "600" },
   goalText: { fontSize: 14, lineHeight: 21, marginTop: 4 },
   actionRow: { minHeight: 64, flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, paddingVertical: spacing.sm },
   checkbox: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, alignItems: "center", justifyContent: "center", marginTop: 1 },
@@ -620,6 +682,11 @@ const styles = StyleSheet.create({
   segmentCard: { flex: 1, borderRadius: radii.md, padding: spacing.md, marginBottom: spacing.sm },
   segmentMeta: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.xs },
   segmentTimeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  copyBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.md },
+  copyBarMeta: { fontSize: 11 },
+  copyAll: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, height: 32 },
+  copyAllText: { fontSize: 12, fontWeight: "600" },
+  copyOne: { width: 24, height: 24, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   speaker: { fontSize: 13, fontWeight: "800" },
   speakerSource: { fontSize: 10, fontWeight: "600", marginTop: 1 },
   timestamp: { fontSize: 11, fontVariant: ["tabular-nums"] },

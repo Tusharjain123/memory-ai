@@ -1,5 +1,6 @@
 import * as Haptics from "expo-haptics";
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable, ScrollView, StyleSheet } from "react-native";
+import { Text } from "./Text";
 import { radii, spacing, useAppTheme } from "../theme";
 
 /** Horizontal pill selector; the selected pill is solid ink. */
@@ -45,6 +46,6 @@ export function SegmentedChips<T extends string>({
 
 const styles = StyleSheet.create({
   row: { gap: spacing.xs, paddingVertical: 2 },
-  chip: { minHeight: 36, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
+  chip: { minHeight: 36, borderWidth: 1, borderRadius: radii.sm, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
   label: { fontSize: 13, fontWeight: "800" },
 });

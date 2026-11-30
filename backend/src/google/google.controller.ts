@@ -1,3 +1,4 @@
+import { brandedPage } from "../common/branded-page";
 import {
   BadRequestException,
   Logger,
@@ -23,7 +24,7 @@ import { GoogleCalendarService } from "./google-calendar.service.js";
 import { GoogleApiException } from "./google-errors.js";
 import { GoogleMeetService } from "./google-meet.service.js";
 import { googleConfig, GoogleOAuthService } from "./google-oauth.service.js";
-import { appReturnUrl, googleConsentUrl, oauthRedirectUri, signOAuthState, verifyOAuthState } from "./google-oauth-flow.js";
+import { appReturnUrl, googleConsentUrl, oauthRedirectUri, readOAuthState, signOAuthState } from "./google-oauth-flow.js";
 
 const DAY_MS = 24 * 60 * 60_000;
 const MAX_RANGE_MS = 62 * DAY_MS;
@@ -61,11 +62,13 @@ export class GoogleController {
    */
   @Post("oauth/start")
   @HttpCode(200)
-  startOAuth(@CurrentUser() user: AuthUser): { url: string } {
+  startOAuth(@CurrentUser() user: AuthUser, @Body() body?: { returnTo?: unknown }): { url: string } {
     const { clientId, key } = googleConfig();
     const redirectUri = oauthRedirectUri();
     if (!redirectUri) throw new ServiceUnavailableException("PUBLIC_API_URL is not configured");
-    return { url: googleConsentUrl({ clientId, redirectUri, state: signOAuthState(user.id, key), loginHint: user.email }) };
+    // The desktop app finishes consent in the system browser, so it asks for a result page instead of an app link.
+    const returnTo = body?.returnTo === "page" ? "page" : "app";
+    return { url: googleConsentUrl({ clientId, redirectUri, state: signOAuthState(user.id, key, Date.now(), returnTo), loginHint: user.email }) };
   }
 
   @Post("connect")
@@ -162,17 +165,19 @@ export class GoogleOAuthCallbackController {
     @Query("state") state?: string,
     @Query("error") googleError?: string,
   ): Promise<void> {
-    let target: string;
+    let result: { connected: true } | { error: string };
+    let returnTo: "app" | "page" = "app";
     try {
       const { key } = googleConfig();
-      const userId = state ? verifyOAuthState(state, key) : null;
+      const parsed = state ? readOAuthState(state, key) : null;
+      if (parsed) returnTo = parsed.returnTo;
       if (googleError) {
-        target = appReturnUrl({ error: googleError === "access_denied" ? "cancelled" : googleError });
-      } else if (!userId || !code) {
-        target = appReturnUrl({ error: "expired" });
+        result = { error: googleError === "access_denied" ? "cancelled" : googleError };
+      } else if (!parsed || !code) {
+        result = { error: "expired" };
       } else {
-        await this.oauth.connect(userId, code, oauthRedirectUri() ?? "");
-        target = appReturnUrl({ connected: true });
+        await this.oauth.connect(parsed.userId, code, oauthRedirectUri() ?? "");
+        result = { connected: true };
       }
     } catch (error) {
       const reason = error instanceof GoogleApiException
@@ -180,24 +185,33 @@ export class GoogleOAuthCallbackController {
         : error instanceof Error && /GOOGLE_CLIENT_ID|GOOGLE_TOKEN_ENCRYPTION_KEY/.test(error.message) ? "google_not_configured"
           : error instanceof Error && /SUPABASE/.test(error.message) ? "storage_not_configured" : "failed";
       this.logger.warn(`Google consent callback failed [${reason}]: ${error instanceof Error ? error.message : error}`);
-      target = appReturnUrl({ error: reason });
+      result = { error: reason };
     }
+    if (returnTo === "page") {
+      // Desktop: a plain result page; the app notices the connection by itself.
+      void reply.status(200).type("text/html").send(resultPage("connected" in result, null));
+      return;
+    }
+    const target = appReturnUrl(result);
     void reply
       .status(302)
       .header("Location", target)
       .type("text/html")
-      .send(returnPage(target));
+      .send(resultPage("connected" in result, target));
   }
 }
 
-/** Fallback page if the browser doesn't follow the redirect into the app. */
-function returnPage(target: string): string {
-  const ok = target.includes("google=connected");
-  const safe = target.replace(/"/g, "&quot;");
-  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Memory AI</title>
-<body style="font-family:system-ui,sans-serif;background:#081426;color:#F4F8FF;display:flex;min-height:90vh;align-items:center;justify-content:center;text-align:center;padding:24px">
-<div><h2 style="font-weight:600">${ok ? "Google Calendar connected" : "Couldn't connect Google Calendar"}</h2>
-<p style="color:#A6B6CC">${ok ? "You can go back to Memory AI." : "Go back to Memory AI and try again."}</p>
-<a href="${safe}" style="display:inline-block;margin-top:12px;padding:14px 22px;border-radius:999px;background:#36D2BC;color:#081426;font-weight:700;text-decoration:none">Return to Memory AI</a></div>
-<script>location.replace("${safe}")</script></body>`;
+/**
+ * Shown after Google's consent page. With a target (phone), it hands the
+ * browser back to the app; without one (desktop), it just reports the result.
+ */
+function resultPage(ok: boolean, target: string | null): string {
+  return brandedPage({
+    tone: ok ? "ok" : "error",
+    title: ok ? "Google Calendar connected" : "Couldn't connect Google Calendar",
+    body: ok
+      ? target ? "Taking you back to Reweave." : "Head back to Reweave. It updates on its own, and you can close this tab."
+      : target ? "Go back to Reweave and try again." : "Close this tab and try again from Reweave.",
+    ...(target ? { action: { label: "Return to Reweave", href: target, redirect: true } } : {}),
+  });
 }

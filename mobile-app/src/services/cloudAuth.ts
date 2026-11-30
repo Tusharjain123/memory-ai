@@ -4,11 +4,12 @@ import {
   isSuccessResponse,
   statusCodes,
 } from "@react-native-google-signin/google-signin";
-import type { Session } from "@supabase/supabase-js";
+import { desktopAccount, desktopInvoke, isDesktop } from "../platform/desktop";
 import { markAllFoldersDirty, purgeAllTombstones } from "../db/folders";
 import { useAuthStore } from "../store/useAuthStore";
 import { authorizedFetch } from "./apiFetch";
 import { resetFolderSyncCursors, syncFolders } from "./folderSync";
+import { resetMemorySync, scheduleMemorySync, syncMemories } from "./memorySync";
 import { fetchCloudSyncEnabled, fillLocalProfileFromGoogle, pushProfileToCloud } from "./profileSync";
 import { disconnectCalendar, refreshCalendarStatus } from "./googleWorkspace";
 import { configureGoogle } from "./googleSignin";
@@ -17,7 +18,9 @@ import { useWalletStore } from "../store/useWalletStore";
 
 let hydrated = false;
 
-function applySession(session: Session | null): void {
+type SignedInAccount = { user: { id: string; email?: string | null } };
+
+function applySession(session: SignedInAccount | null): void {
   const { patch } = useAuthStore.getState();
   if (!session) {
     patch({
@@ -32,7 +35,9 @@ function applySession(session: Session | null): void {
     return;
   }
   patch({ status: "signedIn", userId: session.user.id, email: session.user.email ?? null });
-  void fetchCloudSyncEnabled().catch(() => {
+  void fetchCloudSyncEnabled().then((enabled) => {
+    if (enabled) scheduleMemorySync(0);
+  }).catch(() => {
     // Offline: keep the cached flag; the next push re-checks it.
   });
   void refreshCalendarStatus().catch(() => {
@@ -50,15 +55,45 @@ export async function hydrateCloudAccount(): Promise<void> {
     useAuthStore.getState().patch({ status: "unavailable" });
     return;
   }
+  if (isDesktop()) {
+    await refreshDesktopAccount();
+    return;
+  }
   const { data } = await supabase.auth.getSession();
   applySession(data.session);
   supabase.auth.onAuthStateChange((_event, session) => applySession(session));
+}
+
+/** Desktop: mirror the shell's sign-in (it may change from the recorder window). */
+export async function refreshDesktopAccount(): Promise<void> {
+  const account = await desktopAccount().catch((error: unknown) => {
+    console.warn(`Desktop account unavailable: ${error instanceof Error ? error.message : String(error)}`);
+    return undefined;
+  });
+  if (account === undefined) {
+    // Offline or the shell isn't set up: keep what we showed, but never leave the
+    // app stuck on its loading screen. Local features work; the next focus retries.
+    if (useAuthStore.getState().status === "loading") useAuthStore.getState().patch({ status: "unavailable" });
+    return;
+  }
+  const current = useAuthStore.getState().userId;
+  if ((account?.userId ?? null) === current && useAuthStore.getState().status !== "loading") return;
+  applySession(account ? { user: { id: account.userId, email: account.email } } : null);
 }
 
 /** Optional Google sign-in. Returns false if the user cancelled. */
 export async function connectGoogle(): Promise<boolean> {
   const supabase = getSupabase();
   if (!supabase) throw new Error("Cloud features aren't available in this build");
+  if (isDesktop()) {
+    // Opens the browser; resolves once Google hands the account back.
+    await desktopInvoke("sign_in");
+    const account = await desktopAccount();
+    if (!account) return false;
+    applySession({ user: { id: account.userId, email: account.email } });
+    await fillLocalProfileFromGoogle(null, account.email);
+    return true;
+  }
   configureGoogle();
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
@@ -88,9 +123,13 @@ export async function disconnectGoogle(): Promise<void> {
   if (useAuthStore.getState().calendarStatus !== "disconnected") {
     await disconnectCalendar().catch(() => undefined);
   }
-  configureGoogle();
-  await GoogleSignin.signOut().catch(() => undefined);
-  await supabase?.auth.signOut({ scope: "local" });
+  if (isDesktop()) {
+    await desktopInvoke("sign_out");
+  } else {
+    configureGoogle();
+    await GoogleSignin.signOut().catch(() => undefined);
+    await supabase?.auth.signOut({ scope: "local" });
+  }
   applySession(null);
 }
 
@@ -105,6 +144,7 @@ export async function enableCloudStorage(): Promise<void> {
   await pushProfileToCloud();
   await markAllFoldersDirty();
   await syncFolders();
+  await syncMemories();
 }
 
 /**
@@ -120,6 +160,7 @@ export async function disableCloudStorage(options: { deleteCloudCopy: boolean })
     if (!response.ok) throw new Error(`Could not delete the cloud copy (${response.status})`);
     await resetFolderSyncCursors();
     await purgeAllTombstones();
+    await resetMemorySync();
   } else {
     const { error } = await supabase.from("users").update({ cloud_sync_enabled: false }).eq("id", userId);
     if (error) throw new Error(error.message);

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import type { ConfidenceLevel } from "../contracts";
 import { formatTimestamp } from "../utils/format";
 import { radii, spacing, typeScale, useAppTheme } from "../theme";
@@ -60,7 +61,7 @@ export function EvidenceCard({
           ) : null}
           {canPlay ? (
             <Ionicons
-              name={playing ? "pause-circle" : "play-circle"}
+              name={playing ? "pause-circle-outline" : "play-circle-outline"}
               size={22}
               color={colors.accent}
             />
@@ -102,14 +103,13 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   confidence: {
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
   confidenceText: {
     fontSize: 10,
     fontWeight: "800",
-    textTransform: "uppercase",
     letterSpacing: 0.4,
   },
   quote: {

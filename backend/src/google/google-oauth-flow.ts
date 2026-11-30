@@ -17,25 +17,37 @@ function sign(payload: string, key: Buffer): string {
 }
 
 /** Opaque, signed, expiring state binding the Google consent to one signed-in user. */
-export function signOAuthState(userId: string, key: Buffer, now = Date.now()): string {
-  const payload = Buffer.from(JSON.stringify({ u: userId, e: now + OAUTH_STATE_TTL_MS, n: randomBytes(9).toString("base64url") }))
-    .toString("base64url");
+/**
+ * Where the browser goes after Google's consent page: back into the app
+ * ("app", a reweave:// link the phone catches) or to a plain result page
+ * ("page") for the desktop app, which opens consent in the system browser and
+ * can't receive reweave:// links. Signed into the state, so it can't be forged.
+ */
+export type OAuthReturn = "app" | "page";
+
+export function signOAuthState(userId: string, key: Buffer, now = Date.now(), returnTo: OAuthReturn = "app"): string {
+  const body = { u: userId, e: now + OAUTH_STATE_TTL_MS, n: randomBytes(9).toString("base64url"), ...(returnTo === "page" ? { r: "page" } : {}) };
+  const payload = Buffer.from(JSON.stringify(body)).toString("base64url");
   return `${payload}.${sign(payload, key)}`;
 }
 
-export function verifyOAuthState(state: string, key: Buffer, now = Date.now()): string | null {
+export function readOAuthState(state: string, key: Buffer, now = Date.now()): { userId: string; returnTo: OAuthReturn } | null {
   const [payload, signature] = state.split(".");
   if (!payload || !signature) return null;
   const expected = Buffer.from(sign(payload, key));
   const actual = Buffer.from(signature);
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { u?: unknown; e?: unknown };
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { u?: unknown; e?: unknown; r?: unknown };
     if (typeof data.u !== "string" || typeof data.e !== "number" || data.e < now) return null;
-    return data.u;
+    return { userId: data.u, returnTo: data.r === "page" ? "page" : "app" };
   } catch {
     return null;
   }
+}
+
+export function verifyOAuthState(state: string, key: Buffer, now = Date.now()): string | null {
+  return readOAuthState(state, key, now)?.userId ?? null;
 }
 
 /**
@@ -59,7 +71,7 @@ export function googleConsentUrl(input: { clientId: string; redirectUri: string;
 
 /** Deep link back into the app after the consent page. */
 export function appReturnUrl(result: { connected: true } | { error: string }): string {
-  const base = process.env.APP_CALENDAR_RETURN_URL?.trim() || "memoryai://calendar";
+  const base = process.env.APP_CALENDAR_RETURN_URL?.trim() || "reweave://calendar";
   const query = "connected" in result ? "google=connected" : `google=error&reason=${encodeURIComponent(result.error)}`;
   return `${base}${base.includes("?") ? "&" : "?"}${query}`;
 }

@@ -1,16 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../Text";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fonts, radii, spacing, typeScale, useAppTheme } from "../../theme";
@@ -52,7 +43,7 @@ export function OnboardingFrame({
   primary: FrameAction;
   secondary?: FrameAction | undefined;
 }) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const enter = useRef(new Animated.Value(0)).current;
   const bar = useRef(new Animated.Value(progress)).current;
@@ -73,11 +64,6 @@ export function OnboardingFrame({
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={[isDark ? "#0E2A36" : colors.accentSoft, colors.background]}
-        locations={[0, 0.62]}
-        style={StyleSheet.absoluteFill}
-      />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <View style={[styles.topRow, { paddingTop: insets.top + spacing.xs }]}>
           <Pressable
@@ -88,12 +74,12 @@ export function OnboardingFrame({
             hitSlop={10}
             style={[styles.iconButton, { opacity: onBack ? 1 : 0 }]}
           >
-            <Ionicons name="chevron-back" size={22} color={colors.ink} />
+            <Ionicons name="chevron-back-outline" size={22} color={colors.ink} />
           </Pressable>
           <View
             accessibilityRole="progressbar"
             accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-            style={[styles.track, { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(18,52,107,0.08)" }]}
+            style={[styles.track, { backgroundColor: colors.line }]}
           >
             <Animated.View
               style={[
@@ -136,14 +122,14 @@ export function OnboardingFrame({
             onPress={primary.onPress}
             style={({ pressed }) => [
               styles.primary,
-              { backgroundColor: colors.ink, opacity: primary.disabled ? 0.45 : 1 },
+              { backgroundColor: colors.accent, opacity: primary.disabled ? 0.45 : 1 },
               pressed && styles.pressed,
             ]}
           >
             {primary.busy ? <ActivityIndicator color={colors.background} /> : (
               <>
-                <Text style={[styles.primaryText, { color: colors.background }]}>{primary.label}</Text>
-                <Ionicons name={primary.icon ?? "arrow-forward"} size={19} color={colors.background} />
+                <Text style={[styles.primaryText, { color: colors.onAccent }]}>{primary.label}</Text>
+                <Ionicons name={primary.icon ?? "arrow-forward-outline"} size={19} color={colors.background} />
               </>
             )}
           </Pressable>
@@ -176,14 +162,14 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: "center", paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
   body: { alignItems: "stretch" },
   art: { alignItems: "center", marginBottom: spacing.lg },
-  eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1.4, textTransform: "uppercase", marginBottom: spacing.xs },
-  title: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, letterSpacing: -0.4 },
+  eyebrow: { fontSize: 12, fontWeight: "800", marginBottom: spacing.xs },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
   lede: { fontSize: typeScale.bodyLarge, lineHeight: 25, marginTop: spacing.sm },
   children: { marginTop: spacing.lg },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: 2 },
   primary: {
     minHeight: 58,
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

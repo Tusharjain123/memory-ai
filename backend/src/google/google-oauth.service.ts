@@ -118,7 +118,7 @@ export class GoogleOAuthService {
         throw new GoogleApiException(
           HttpStatus.BAD_REQUEST,
           "google_no_refresh_token",
-          "Google didn't grant offline access. Remove Memory AI at myaccount.google.com/permissions, then connect again.",
+          "Google didn't grant offline access. Remove Reweave at myaccount.google.com/permissions, then connect again.",
         );
       }
       refreshCiphertext = existing.refresh_token_ciphertext;
@@ -226,7 +226,7 @@ export class GoogleOAuthService {
           HttpStatus.FORBIDDEN,
           "google_forbidden",
           /insufficient|scope/i.test(body)
-            ? "Memory AI is missing Calendar or Meet permission. Reconnect Google Calendar & Meet."
+            ? "Reweave is missing Calendar or Meet permission. Reconnect Google Calendar & Meet."
             : "Google refused the request. Check that the Calendar and Meet APIs are enabled for this project.",
         );
       }

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import type { GoogleMeeting } from "../contracts";
 import { useMeetingImports } from "../store/useMeetingImports";
 import { AvatarStack } from "./AvatarStack";
@@ -72,9 +73,9 @@ export function MeetingRow({ meeting, onPress }: { meeting: GoogleMeeting; onPre
       </View>
       <View style={[styles.bar, { backgroundColor: meeting.meetCode ? colors.accent : colors.faint }]} />
       <View style={styles.copy}>
-        <Text numberOfLines={1} style={[styles.title, { color: ended ? colors.muted : colors.ink }]}>{meeting.title}</Text>
+        <Text numberOfLines={2} style={[styles.title, { color: ended ? colors.muted : colors.ink }]}>{meeting.title}</Text>
         <View style={styles.metaRow}>
-          <Ionicons name={meeting.meetCode ? "videocam" : "time-outline"} size={12} color={meeting.meetCode ? colors.accent : colors.muted} />
+          <Ionicons name={meeting.meetCode ? "videocam-outline" : "time-outline"} size={12} color={meeting.meetCode ? colors.accent : colors.muted} />
           <Text numberOfLines={1} style={[styles.meta, { color: colors.muted }]}>
             {meeting.meetCode ? "Google Meet" : "Event"} · {duration}
           </Text>
@@ -96,9 +97,9 @@ const styles = StyleSheet.create({
   bar: { width: 3, height: 40, borderRadius: 2 },
   copy: { flex: 1, paddingVertical: spacing.sm },
   trailing: { alignItems: "flex-end", gap: 6 },
-  title: { fontSize: 15, fontWeight: "800" },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: "800" },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3 },
   meta: { fontSize: typeScale.caption, flexShrink: 1 },
-  badge: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: radii.pill, paddingHorizontal: 9, paddingVertical: 4 },
+  badge: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: radii.sm, paddingHorizontal: 9, paddingVertical: 4 },
   badgeText: { fontSize: 11, fontWeight: "800" },
 });

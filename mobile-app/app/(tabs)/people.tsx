@@ -1,15 +1,23 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarClearance } from "../../src/components/FloatingTabBar";
 import { listPeople, type PersonMemory } from "../../src/db/insights";
 import { relativeDate } from "../../src/utils/format";
-import { PeopleScene } from "../../src/components/illustrations/scenes";
 import { fonts, radii, shadows, spacing, typeScale, useAppTheme } from "../../src/theme";
+import { EmptyDetail } from "../../src/components/desktop/EmptyDetail";
+import { isDesktop } from "../../src/platform/desktop";
 
+/** Desktop shows this list in the side pane, so the route itself is an empty detail. */
 export default function PeopleScreen() {
+  if (isDesktop()) return <EmptyDetail title="Pick a person" body="Choose someone from the list to see what you talked about and what you owe each other." />;
+  return <PeopleList />;
+}
+
+function PeopleList() {
   const router = useRouter();
   const { colors, isDark } = useAppTheme();
   const [people, setPeople] = useState<PersonMemory[]>([]);
@@ -30,12 +38,11 @@ export default function PeopleScreen() {
         People
       </Text>
       <Text style={[styles.intro, { color: colors.muted }]}>
-        Relationship memory across conversations — promises, preferences, and what to follow up.
+        Everyone you have talked to, and what you know about them.
       </Text>
 
       {!people.length ? (
         <View style={styles.emptyVisual} accessibilityLabel="No remembered people yet">
-          <PeopleScene size={280} />
           <Text style={[styles.intro, { color: colors.muted, textAlign: "center" }]}>
             Name the voices in a memory and they'll show up here, with what you know about each of them.
           </Text>
@@ -73,7 +80,7 @@ export default function PeopleScreen() {
                   </Text>
                 ) : null}
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+              <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
             </Pressable>
           ))}
         </View>
@@ -85,7 +92,7 @@ export default function PeopleScreen() {
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: 48 },
   emptyContent: { flexGrow: 1 },
-  heading: { fontFamily: fonts.display, fontSize: 40, lineHeight: 46, letterSpacing: -0.3 },
+  heading: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.3 },
   intro: { fontSize: typeScale.body, lineHeight: 22, marginTop: spacing.xs, marginBottom: spacing.lg },
   list: { gap: spacing.sm },
   row: {

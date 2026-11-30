@@ -34,3 +34,26 @@ export function greeting(date = new Date()): string {
   if (hour < 18) return "Good afternoon";
   return "Good evening";
 }
+
+/**
+ * A due date in words: "Due today", "Due tomorrow", "Due Sun, 29 Nov",
+ * "Was due 25 Nov". Never a raw timestamp; null when there's no valid date.
+ */
+export function dueLabel(value: string | null | undefined, now = new Date()): string | null {
+  if (!value) return null;
+  const due = new Date(value);
+  if (Number.isNaN(due.getTime())) return null;
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+  const days = Math.round((target.getTime() - start.getTime()) / 86_400_000);
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  if (days < 0) return `Was due ${due.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+  return `Due ${due.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`;
+}
+
+/** Who a promise is from, for its meta line. Your own promises need no name ("You promised" says it). */
+export function promiseOwner(item: { direction: string; ownerName: string | null }): string | null {
+  if (item.direction === "i_owe") return null;
+  return item.ownerName;
+}

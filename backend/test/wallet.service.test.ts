@@ -77,17 +77,19 @@ describe("WalletService", () => {
 });
 
 describe("CloudDataService", () => {
-  it("deletes folders and clears synced profile details only", async () => {
+  it("deletes memories and folders and clears synced profile details only", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
 
     await new CloudDataService().deleteSyncedData("u1");
 
     const calls = fetchMock.mock.calls as Array<[string, RequestInit]>;
-    expect(calls[0]?.[0]).toContain("/rest/v1/folders?user_id=eq.u1");
+    expect(calls[0]?.[0]).toContain("/rest/v1/memories?user_id=eq.u1");
     expect(calls[0]?.[1].method).toBe("DELETE");
-    expect(calls[1]?.[0]).toContain("/rest/v1/users?id=eq.u1");
-    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({
+    expect(calls[1]?.[0]).toContain("/rest/v1/folders?user_id=eq.u1");
+    expect(calls[1]?.[1].method).toBe("DELETE");
+    expect(calls[2]?.[0]).toContain("/rest/v1/users?id=eq.u1");
+    expect(JSON.parse(String(calls[2]?.[1].body))).toEqual({
       age: null,
       gender: null,
       phone_number: null,

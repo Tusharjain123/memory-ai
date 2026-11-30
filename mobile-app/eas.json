@@ -12,7 +12,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://memory-ai-inq5s.ondigitalocean.app"
+        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app"
       }
     },
     "preview": {
@@ -23,7 +23,7 @@
         "credentialsSource": "remote"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://memory-ai-inq5s.ondigitalocean.app"
+        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app"
       }
     },
     "production": {
@@ -32,7 +32,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://memory-ai-inq5s.ondigitalocean.app"
+        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app"
       },
       "autoIncrement": true
     }

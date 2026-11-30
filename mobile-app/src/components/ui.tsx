@@ -1,14 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type PressableProps,
-} from "react-native";
+import { ActivityIndicator, Animated, Pressable, StyleSheet, View, type PressableProps } from "react-native";
+import { Text } from "./Text";
 import { radii, shadows, spacing, type AppColors, typeScale, useAppTheme } from "../theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -17,12 +10,12 @@ export function PrivacyPill({ compact = false }: { compact?: boolean }) {
   const { colors } = useAppTheme();
   return (
     <View
-      style={[styles.privacyPill, { backgroundColor: colors.sageSoft }]}
-      accessibilityLabel="Private. Stored only on this device"
+      style={styles.privacyPill}
+      accessibilityLabel="Stored on this device"
     >
-      <Ionicons name="lock-closed" size={compact ? 12 : 14} color={colors.sage} />
-      <Text style={[styles.privacyText, { color: colors.sage }]}>
-        {compact ? "On device" : "Stored only on this device"}
+      <Ionicons name="lock-closed-outline" size={compact ? 14 : 16} color={colors.muted} />
+      <Text style={[styles.privacyText, { color: colors.muted }]}>
+        {compact ? "On this device" : "Stored on this device"}
       </Text>
     </View>
   );
@@ -52,7 +45,7 @@ export function SectionHeader({
           style={({ pressed }) => [styles.headerAction, pressed && { opacity: 0.55 }]}
         >
           <Text style={[styles.headerActionText, { color: colors.accent }]}>{action}</Text>
-          <Ionicons name="chevron-forward" size={15} color={colors.accent} />
+          <Ionicons name="chevron-forward-outline" size={15} color={colors.accent} />
         </Pressable>
       ) : null}
     </View>
@@ -130,7 +123,7 @@ export function EmptyState({
       <View style={[styles.emptyIcon, { backgroundColor: colors.accentSoft }]}>
         <Ionicons name={icon} size={30} color={colors.accent} />
         <View style={[styles.emptyLock, { backgroundColor: colors.sageSoft, borderColor: colors.background }]}>
-          <Ionicons name="lock-closed" size={10} color={colors.sage} />
+          <Ionicons name="lock-closed-outline" size={10} color={colors.sage} />
         </View>
       </View>
       <Text accessibilityRole="header" style={[styles.emptyTitle, { color: colors.ink }]}>{title}</Text>
@@ -141,12 +134,12 @@ export function EmptyState({
           onPress={onAction}
           style={({ pressed }) => [
             styles.emptyAction,
-            { backgroundColor: colors.ink },
+            { backgroundColor: colors.accent },
             pressed && { opacity: 0.78, transform: [{ scale: 0.98 }] },
           ]}
         >
-          <Ionicons name="mic" size={18} color={colors.background} />
-          <Text style={[styles.emptyActionText, { color: colors.background }]}>{action}</Text>
+          <Ionicons name="mic-outline" size={18} color={colors.onAccent} />
+          <Text style={[styles.emptyActionText, { color: colors.onAccent }]}>{action}</Text>
         </Pressable>
       ) : null}
       <PrivacyPill compact />
@@ -190,9 +183,13 @@ export function SegmentedControl<T extends string>({
   options: Array<{ value: T; label: string }>;
   onChange: (value: T) => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
+  // The selected segment must stand out from the track in both themes. In dark
+  // mode the raised surface equals the track colour, so use the page colour
+  // there (darker than the track), with a hairline edge.
+  const selectedBackground = isDark ? colors.background : colors.surfaceElevated;
   return (
-    <View style={[styles.segmented, { backgroundColor: colors.surfaceMuted }]}>
+    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: colors.surfaceMuted }]}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -201,20 +198,23 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={({ pressed }) => [
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
               styles.segment,
-              selected && [styles.segmentSelected, { backgroundColor: colors.surfaceElevated }],
+              selected && [styles.segmentSelected, { backgroundColor: selectedBackground, borderColor: colors.line }],
+              !selected && hovered && { backgroundColor: colors.line },
               pressed && { opacity: 0.65 },
             ]}
           >
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.75}
+              minimumFontScale={0.9}
               style={[styles.segmentText, { color: selected ? colors.ink : colors.muted }]}
             >
               {option.label}
             </Text>
+            {/* The rust thread under the active tab, as in the desktop sidebar. */}
+            {selected ? <View style={[styles.segmentThread, { backgroundColor: colors.accent }]} /> : null}
           </Pressable>
         );
       })}
@@ -267,7 +267,7 @@ export function MemoryListSkeleton({ rows = 2 }: { rows?: number }) {
 }
 
 const styles = StyleSheet.create({
-  privacyPill: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radii.pill, paddingHorizontal: 10, minHeight: 28 },
+  privacyPill: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, minHeight: 28 },
   privacyText: { fontSize: typeScale.caption, fontWeight: "600" },
   sectionHeader: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xxl, marginBottom: spacing.sm },
   sectionTitle: { fontSize: typeScale.title3, fontWeight: "700", letterSpacing: -0.3 },
@@ -290,13 +290,16 @@ const styles = StyleSheet.create({
   inlineTitle: { fontSize: typeScale.body, fontWeight: "700" },
   inlineBody: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   segmented: { flexDirection: "row", borderRadius: radii.md, padding: 4, gap: 3 },
-  segment: { flex: 1, minHeight: 42, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  segmentSelected: shadows.card,
-  segmentText: { fontSize: 13, fontWeight: "700" },
+  // Every segment has the hairline edge (transparent when unselected) so selecting one never shifts the layout.
+  segment: { flex: 1, minHeight: 42, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: "transparent" },
+  segmentSelected: { ...shadows.card },
+  segmentThread: { position: "absolute", bottom: 5, width: 18, height: 2, borderRadius: 1 },
+  // Monospace is wide: 12 px keeps "Transcript" whole in a four-way control on a phone.
+  segmentText: { fontSize: 12, fontWeight: "600", letterSpacing: -0.2 },
   softCard: { borderRadius: radii.lg, padding: spacing.lg },
   skeletonList: { gap: spacing.md },
   skeletonCard: { borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
-  skeletonShort: { width: "35%", height: 11, borderRadius: radii.pill },
+  skeletonShort: { width: "35%", height: 11, borderRadius: radii.sm },
   skeletonTitle: { width: "72%", height: 20, borderRadius: 7, marginTop: spacing.xs },
   skeletonLine: { width: "100%", height: 13, borderRadius: 6 },
   skeletonLineLast: { width: "58%", height: 13, borderRadius: 6 },

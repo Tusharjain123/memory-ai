@@ -1,42 +1,87 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/components/Text";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
-  clearAskTurns,
   completeAskTurn,
+  createAskChat,
   createAskTurn,
+  deleteAskChat,
   failAskTurn,
   listAskTurns,
+  listChatTurns,
 } from "../src/db/askTurns";
+import { AskChatsSheet } from "../src/components/AskChatList";
+import { isDesktop } from "../src/platform/desktop";
 import type { SearchMemory } from "../src/db/insights";
+import { getPerson } from "../src/db/people";
+import { getConversation } from "../src/db/conversations";
+import { isKnowledgeIndexing, onKnowledgeIndexing } from "../src/db/knowledge";
 import { PlayableEvidence } from "../src/components/PlayableEvidence";
+import { AskScopeBar, AskScopeSummary } from "../src/components/AskScopeBar";
 import { SectionHeader } from "../src/components/ui";
 import {
   askGlobalWithContext,
+  isSyntheticMemory,
   retrieveMemories,
   turnsToHistory,
   type AskTurn,
 } from "../src/services/ai";
+import {
+  EMPTY_SCOPE,
+  describeScope,
+  isScoped,
+  scopeKey,
+  type AskScope,
+} from "../src/search/knowledgeSearch";
+import { relativeDate } from "../src/utils/format";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
+import { APP_NAME } from "../src/config/brand";
 
-const SUGGESTIONS = [
-  { icon: "checkmark-done-outline" as const, text: "What have I promised?" },
-  { icon: "people-outline" as const, text: "What did Rahul promise?" },
-  { icon: "sparkles-outline" as const, text: "Prepare me for Priya" },
-  { icon: "git-branch-outline" as const, text: "What decisions were made recently?" },
+const SUGGESTIONS: Array<{ icon: keyof typeof Ionicons.glyphMap; text: string }> = [
+  { icon: "checkmark-done-outline", text: "What have I promised?" },
+  { icon: "flag-outline", text: "What did we decide last week?" },
+  { icon: "document-text-outline", text: "Brief me before my next meeting" },
 ];
+
+type Suggestion = { icon: keyof typeof Ionicons.glyphMap; text: string };
+
+function suggestionsFor(scope: AskScope): Suggestion[] {
+  const person = scope.people.length === 1 ? scope.people[0]!.name : null;
+  if (scope.folders?.length && !scope.people.length && !scope.meetings.length) {
+    return [
+      { icon: "document-text-outline", text: "Summarize what's in this folder" },
+      { icon: "git-branch-outline", text: "What was decided across these?" },
+      { icon: "checkmark-done-outline", text: "What's still open?" },
+    ];
+  }
+  if (scope.meetings.length && !scope.people.length) {
+    return [
+      { icon: "document-text-outline", text: "Summarize this meeting" },
+      { icon: "git-branch-outline", text: "What was decided?" },
+      { icon: "checkmark-done-outline", text: "Who promised what?" },
+    ];
+  }
+  if (person) {
+    return [
+      { icon: "checkmark-done-outline", text: `What did ${person} promise?` },
+      { icon: "person-outline", text: `What do I know about ${person}?` },
+      { icon: "chatbubbles-outline", text: "What did we discuss last time?" },
+    ];
+  }
+  return SUGGESTIONS;
+}
+
+const SOURCE_LABELS: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  commitment: { label: "Promise", icon: "checkmark-done-outline" },
+  memory: { label: "Fact", icon: "bookmark-outline" },
+  decision: { label: "Decision", icon: "git-branch-outline" },
+  summary: { label: "Summary", icon: "reader-outline" },
+  passage: { label: "Transcript", icon: "chatbubble-ellipses-outline" },
+};
 
 function recentQuestionsFromTurns(turns: AskTurn[]): string[] {
   return [...turns]
@@ -48,36 +93,107 @@ function recentQuestionsFromTurns(turns: AskTurn[]): string[] {
 
 export default function AskMemoryScreen() {
   const router = useRouter();
-  const { question: routedQuestion, autoSubmit, focus } = useLocalSearchParams<{
+  const { question: routedQuestion, autoSubmit, focus, personId, meetingId, chat: routedChat } = useLocalSearchParams<{
+    /** The open chat; none = a new chat that's created with its first question. */
+    chat?: string;
     question?: string;
     autoSubmit?: string;
     /** "1" opens with the keyboard up (from Home's Ask field). */
     focus?: string;
+    /** Pre-tag a person (from their profile) or a meeting. */
+    personId?: string;
+    meetingId?: string;
   }>();
   const { colors, isDark } = useAppTheme();
   const [question, setQuestion] = useState(routedQuestion ?? "");
   const [turns, setTurns] = useState<AskTurn[]>([]);
+  const [chatId, setChatId] = useState<string | null>(routedChat ? String(routedChat) : null);
+  // The chat this screen just created, so the URL catching up doesn't reload it mid-answer.
+  const ownChat = useRef<string | null>(null);
+  const [chatsOpen, setChatsOpen] = useState(false);
+  // Questions from every chat, for "Recent questions" on an empty chat.
+  const [allTurns, setAllTurns] = useState<AskTurn[]>([]);
   const [loading, setLoading] = useState(false);
   const handledRoutedQuestion = useRef(false);
+  const [scope, setScope] = useState<AskScope>(EMPTY_SCOPE);
+  const [indexing, setIndexing] = useState(isKnowledgeIndexing());
+
+  useEffect(() => onKnowledgeIndexing(setIndexing), []);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const [person, meeting] = await Promise.all([
+        personId ? getPerson(personId) : Promise.resolve(null),
+        meetingId ? getConversation(meetingId) : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      setScope({
+        people: person && !person.isPlaceholder ? [{ id: person.id, name: person.name }] : [],
+        meetings: meeting ? [{ id: meeting.id, title: meeting.title }] : [],
+      });
+    })().catch(() => undefined);
+    return () => { active = false; };
+  }, [personId, meetingId]);
 
   const loadTurns = useCallback(async () => {
-    setTurns(await listAskTurns(null));
-  }, []);
+    setTurns(chatId ? await listChatTurns(chatId) : []);
+    setAllTurns(await listAskTurns(null));
+  }, [chatId]);
 
   useFocusEffect(useCallback(() => {
     void loadTurns();
   }, [loadTurns]));
 
-  async function ask(value = question, existingTurnId?: string): Promise<void> {
+  // Load the chat whenever it changes, except one this screen just created:
+  // its turns are already on screen (and the first answer may still be coming).
+  useEffect(() => {
+    if (chatId && chatId === ownChat.current) return;
+    void loadTurns();
+  }, [chatId, loadTurns]);
+
+  // Opening another chat (list pane, history sheet, search): switch to it.
+  useEffect(() => {
+    const next = routedChat ? String(routedChat) : null;
+    if (next === chatId || (next && next === ownChat.current)) return;
+    setChatId(next);
+    setQuestion("");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routedChat]);
+
+  function newChat(): void {
+    ownChat.current = null;
+    setChatId(null);
+    setTurns([]);
+    setQuestion("");
+    setScope(EMPTY_SCOPE);
+    router.setParams({ chat: undefined });
+  }
+
+  function openChat(id: string): void {
+    setChatsOpen(false);
+    router.setParams({ chat: id });
+  }
+
+  async function ask(value = question, existingTurnId?: string, turnScope: AskScope = scope): Promise<void> {
     const clean = value.trim();
     if (!clean || loading) return;
     void Haptics.selectionAsync();
     setQuestion("");
     setLoading(true);
 
+    // The first question of a new chat creates the chat (named after it).
+    let activeChat = chatId;
+    if (!activeChat) {
+      activeChat = await createAskChat(clean);
+      ownChat.current = activeChat;
+      setChatId(activeChat);
+      router.setParams({ chat: activeChat });
+    }
+
     let turnId = existingTurnId;
     if (!turnId) {
-      turnId = await createAskTurn({ question: clean });
+      turnId = await createAskTurn({ question: clean, scope: turnScope, chatId: activeChat });
       setTurns((current) => [
         ...current,
         {
@@ -85,6 +201,7 @@ export default function AskMemoryScreen() {
           question: clean,
           answer: null,
           citations: [],
+          scope: turnScope,
           error: null,
           loading: true,
         },
@@ -96,12 +213,15 @@ export default function AskMemoryScreen() {
     }
 
     try {
+      // Follow-ups only see earlier answers asked with the same tags, so an
+      // answer about one person can't leak into a question about another.
+      const key = scopeKey(turnScope);
       const history = turnsToHistory(
-        turns.filter((turn) => turn.id !== turnId && turn.answer && !turn.error),
+        turns.filter((turn) => turn.id !== turnId && turn.answer && !turn.error && scopeKey(turn.scope) === key),
       );
-      const found = await retrieveMemories(clean);
-      const response = await askGlobalWithContext(clean, found, history);
-      const memories = found.filter((item) => item.conversationId !== "analytics");
+      const found = await retrieveMemories(clean, turnScope);
+      const response = await askGlobalWithContext(clean, found, history, turnScope);
+      const memories = found.filter((item) => !isSyntheticMemory(item));
       await completeAskTurn(turnId, {
         answer: response.answer,
         citations: response.citations,
@@ -119,7 +239,7 @@ export default function AskMemoryScreen() {
     } catch (cause) {
       const message = cause instanceof Error
         ? cause.message
-        : "Memory could not answer right now";
+        : `${APP_NAME} could not answer right now`;
       await failAskTurn(turnId, message);
       setTurns((current) => current.map((turn) => turn.id === turnId
         ? { ...turn, error: message, loading: false }
@@ -141,13 +261,14 @@ export default function AskMemoryScreen() {
     void ask(routedQuestion);
   }, [autoSubmit, routedQuestion]);
 
-  async function clearChat(): Promise<void> {
-    await clearAskTurns(null);
-    setTurns([]);
-    setQuestion("");
+  async function deleteChat(): Promise<void> {
+    if (chatId) await deleteAskChat(chatId);
+    newChat();
   }
 
-  const recentQuestions = recentQuestionsFromTurns(turns);
+  const recentQuestions = recentQuestionsFromTurns(allTurns);
+  const desktop = isDesktop();
+  const suggestions = suggestionsFor(scope);
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
@@ -157,18 +278,32 @@ export default function AskMemoryScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.intro}>
-          <View style={[styles.sparkle, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name="sparkles" size={27} color={colors.accent} />
+          <View style={styles.titleRow}>
+            <Text accessibilityRole="header" style={[styles.heading, { color: colors.ink }]}>Ask</Text>
+            <View style={styles.titleActions}>
+              {/* Desktop lists chats in the side pane; the phone opens them in a sheet. */}
+              {!desktop ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Chat history" onPress={() => setChatsOpen(true)} style={[styles.headerButton, { borderColor: colors.line }]}>
+                  <Ionicons name="time-outline" size={16} color={colors.ink} />
+                  <Text style={[styles.headerButtonText, { color: colors.ink }]}>Chats</Text>
+                </Pressable>
+              ) : null}
+              {chatId ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="New chat" onPress={newChat} style={[styles.headerButton, { borderColor: colors.line }]}>
+                  <Ionicons name="add-outline" size={16} color={colors.ink} />
+                  <Text style={[styles.headerButtonText, { color: colors.ink }]}>New chat</Text>
+                </Pressable>
+              ) : null}
+            </View>
           </View>
-          <Text accessibilityRole="header" style={[styles.heading, { color: colors.ink }]}>Ask your memory</Text>
-          <Text style={[styles.subheading, { color: colors.muted }]}>Ask naturally. Answers are grounded in memories stored on this device.</Text>
+          <Text style={[styles.subheading, { color: colors.muted }]}>Ask in plain words. Each answer comes from your memories, with the quote it came from.</Text>
         </View>
 
         {turns.length === 0 ? (
           <>
-            <Text style={[styles.promptLabel, { color: colors.faint }]}>TRY ASKING</Text>
+            <Text style={[styles.promptLabel, { color: colors.faint }]}>Try asking</Text>
             <View style={styles.suggestions}>
-              {SUGGESTIONS.map((suggestion) => (
+              {suggestions.map((suggestion) => (
                 <Pressable
                   key={suggestion.text}
                   accessibilityRole="button"
@@ -182,7 +317,7 @@ export default function AskMemoryScreen() {
                 >
                   <Ionicons name={suggestion.icon} size={19} color={colors.sage} />
                   <Text style={[styles.suggestionText, { color: colors.ink }]}>{suggestion.text}</Text>
-                  <Ionicons name="arrow-forward" size={17} color={colors.faint} />
+                  <Ionicons name="arrow-forward-outline" size={17} color={colors.faint} />
                 </Pressable>
               ))}
             </View>
@@ -212,12 +347,13 @@ export default function AskMemoryScreen() {
                   <View style={[styles.userMessage, { backgroundColor: colors.surfaceMuted }]}>
                     <Text style={[styles.userMessageText, { color: colors.ink }]}>{turn.question}</Text>
                   </View>
+                  <AskScopeSummary scope={turn.scope} />
                 </View>
 
                 {turn.loading ? (
                   <View style={styles.thinking}>
                     <View style={[styles.answerAvatar, { backgroundColor: colors.accentSoft }]}>
-                      <Ionicons name="sparkles" size={18} color={colors.accent} />
+                      <Ionicons name="search-outline" size={18} color={colors.accent} />
                     </View>
                     <View style={styles.thinkingCopy}>
                       <ActivityIndicator size="small" color={colors.accent} />
@@ -230,11 +366,11 @@ export default function AskMemoryScreen() {
                   <View style={[styles.errorCard, { backgroundColor: colors.dangerSoft }]}>
                     <Ionicons name="cloud-offline-outline" size={21} color={colors.danger} />
                     <View style={styles.errorCopy}>
-                      <Text style={[styles.errorTitle, { color: colors.ink }]}>Couldn’t reach Memory</Text>
+                      <Text style={[styles.errorTitle, { color: colors.ink }]}>Couldn’t reach {APP_NAME}</Text>
                       <Text style={[styles.errorBody, { color: colors.muted }]}>{turn.error}</Text>
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => void ask(turn.question, turn.id)}
+                        onPress={() => void ask(turn.question, turn.id, turn.scope ?? EMPTY_SCOPE)}
                         style={styles.retryButton}
                       >
                         <Text style={[styles.retryText, { color: colors.accent }]}>Try again</Text>
@@ -246,10 +382,10 @@ export default function AskMemoryScreen() {
                 {turn.answer ? (
                   <View style={styles.answerBlock}>
                     <View style={[styles.answerAvatar, { backgroundColor: colors.accentSoft }]}>
-                      <Ionicons name="sparkles" size={18} color={colors.accent} />
+                      <Ionicons name="search-outline" size={18} color={colors.accent} />
                     </View>
                     <View style={styles.answerCopy}>
-                      <Text style={[styles.answerName, { color: colors.ink }]}>Memory</Text>
+                      <Text style={[styles.answerName, { color: colors.ink }]}>{APP_NAME}</Text>
                       <Text selectable style={[styles.answerText, { color: colors.ink }]}>{turn.answer}</Text>
                     </View>
                   </View>
@@ -273,8 +409,16 @@ export default function AskMemoryScreen() {
                             ]}
                           >
                             <View style={styles.sourceTop}>
-                              <Ionicons name="document-text-outline" size={17} color={colors.sage} />
-                              <Text style={[styles.sourceType, { color: colors.sage }]}>MEMORY</Text>
+                              <Ionicons name={SOURCE_LABELS[item.docType ?? ""]?.icon ?? "document-text-outline"} size={17} color={colors.sage} />
+                              <Text style={[styles.sourceType, { color: colors.sage }]}>
+                                {SOURCE_LABELS[item.docType ?? ""]?.label ?? "Memory"}
+                              </Text>
+                              {item.status === "pending" ? (
+                                <Text style={[styles.sourceType, { color: colors.faint }]}>· UNCONFIRMED</Text>
+                              ) : null}
+                              {item.occurredAt ? (
+                                <Text style={[styles.sourceDate, { color: colors.faint }]}>{relativeDate(item.occurredAt)}</Text>
+                              ) : null}
                             </View>
                             <Text numberOfLines={2} style={[styles.sourceTitle, { color: colors.ink }]}>{item.title}</Text>
                             <Text numberOfLines={2} style={[styles.sourceText, { color: colors.muted }]}>{item.text}</Text>
@@ -297,10 +441,16 @@ export default function AskMemoryScreen() {
             ))}
 
             {!loading ? (
-              <Pressable accessibilityRole="button" onPress={() => void clearChat()} style={styles.newQuestion}>
-                <Ionicons name="trash-outline" size={19} color={colors.accent} />
-                <Text style={[styles.newQuestionText, { color: colors.accent }]}>Clear chat</Text>
-              </Pressable>
+              <View style={styles.chatActions}>
+                <Pressable accessibilityRole="button" onPress={newChat} style={styles.newQuestion}>
+                  <Ionicons name="add-outline" size={19} color={colors.accent} />
+                  <Text style={[styles.newQuestionText, { color: colors.accent }]}>New chat</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Delete this chat" onPress={() => void deleteChat()} style={styles.newQuestion}>
+                  <Ionicons name="trash-outline" size={17} color={colors.faint} />
+                  <Text style={[styles.newQuestionText, { color: colors.faint }]}>Delete chat</Text>
+                </Pressable>
+              </View>
             ) : null}
           </View>
         )}
@@ -309,11 +459,17 @@ export default function AskMemoryScreen() {
       <KeyboardStickyView
         style={[styles.composerWrap, { backgroundColor: colors.background, borderTopColor: colors.line }]}
       >
+        {indexing ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.indexing, { color: colors.faint }]}>
+            Updating memory index…
+          </Text>
+        ) : null}
+        <AskScopeBar scope={scope} onChange={setScope} disabled={loading} />
         <View style={[styles.composer, { backgroundColor: colors.surface }, !isDark && shadows.floating]}>
           <TextInput
-            accessibilityLabel="Ask Memory"
+            accessibilityLabel={`Ask ${APP_NAME}`}
             style={[styles.input, { color: colors.ink }]}
-            placeholder="Ask anything about your memories…"
+            placeholder={isScoped(scope) ? `Ask about ${describeScope(scope)}…` : "Ask anything about your memories…"}
             placeholderTextColor={colors.faint}
             value={question}
             onChangeText={setQuestion}
@@ -334,10 +490,13 @@ export default function AskMemoryScreen() {
               pressed && { transform: [{ scale: 0.93 }] },
             ]}
           >
-            <Ionicons name="arrow-up" size={20} color={question.trim() && !loading ? colors.background : colors.faint} />
+            <Ionicons name="arrow-up-outline" size={20} color={question.trim() && !loading ? colors.background : colors.faint} />
           </Pressable>
         </View>
       </KeyboardStickyView>
+      {!desktop ? (
+        <AskChatsSheet visible={chatsOpen} activeId={chatId} onClose={() => setChatsOpen(false)} onOpen={openChat} onNew={() => { setChatsOpen(false); newChat(); }} />
+      ) : null}
     </View>
   );
 }
@@ -345,11 +504,16 @@ export default function AskMemoryScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: 124 },
-  intro: { alignItems: "center", paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xxl },
+  intro: { paddingTop: spacing.sm, paddingBottom: spacing.lg },
   sparkle: { width: 60, height: 60, borderRadius: 21, alignItems: "center", justifyContent: "center", marginBottom: spacing.lg },
-  heading: { fontSize: typeScale.title1, fontWeight: "800", letterSpacing: -1, textAlign: "center" },
-  subheading: { maxWidth: 340, fontSize: typeScale.body, lineHeight: 22, textAlign: "center", marginTop: spacing.sm, marginBottom: spacing.md },
-  promptLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 1.3, marginBottom: spacing.sm },
+  heading: { fontSize: 28, lineHeight: 34, fontWeight: "600" },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  titleActions: { flexDirection: "row", gap: spacing.xs },
+  headerButton: { minHeight: 34, borderWidth: 1, borderRadius: 999, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12 },
+  headerButtonText: { fontSize: 13, fontWeight: "600" },
+  chatActions: { flexDirection: "row", justifyContent: "center", gap: spacing.xl },
+  subheading: { fontSize: 16, lineHeight: 24, marginTop: spacing.xs },
+  promptLabel: { fontSize: 11, fontWeight: "800", marginBottom: spacing.sm },
   suggestions: { gap: spacing.sm },
   suggestion: { minHeight: 60, borderRadius: radii.md, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md },
   suggestionText: { flex: 1, fontSize: typeScale.body, fontWeight: "600" },
@@ -378,7 +542,9 @@ const styles = StyleSheet.create({
   sourcesBlock: { marginTop: spacing.sm },
   sourceCard: { width: 240, minHeight: 142, borderRadius: radii.md, padding: spacing.md },
   sourceTop: { flexDirection: "row", alignItems: "center", gap: 5 },
-  sourceType: { fontSize: 10, fontWeight: "800", letterSpacing: 1 },
+  sourceType: { fontSize: 10, fontWeight: "800" },
+  sourceDate: { marginLeft: "auto", fontSize: 11, fontWeight: "600" },
+  indexing: { fontSize: 12, fontWeight: "600", marginBottom: spacing.xs },
   sourceTitle: { fontSize: 15, lineHeight: 19, fontWeight: "800", marginTop: spacing.sm },
   sourceText: { fontSize: 12, lineHeight: 17, marginTop: 5 },
   newQuestion: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: spacing.xl },

@@ -2,10 +2,10 @@ export type CheckoutOutcome = "succeeded" | "failed" | "cancelled" | "processing
 
 /**
  * Dodo sends the browser to our return URL with ?payment_id=…&status=…
- * (and our server bounces to memoryai://wallet). Either one means checkout is over.
+ * (and our server bounces to reweave://wallet). Either one means checkout is over.
  */
 export function checkoutReturn(url: string): { status: CheckoutOutcome; paymentId: string | null } | null {
-  const isReturn = url.startsWith("memoryai://") || /\/v1\/payments\/dodo\/return(\?|$|#)/.test(url);
+  const isReturn = url.startsWith("reweave://") || /\/v1\/payments\/dodo\/return(\?|$|#)/.test(url);
   if (!isReturn) return null;
   const query = url.includes("?") ? url.slice(url.indexOf("?") + 1).split("#")[0]! : "";
   const params = new Map(query.split("&").filter(Boolean).map((pair) => {

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, Easing, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Text } from "../Text";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { radii, useAppTheme } from "../../theme";
 import { floatStyle, SceneGlow, useCycle, useLoop, useReduceMotion } from "./motion";
@@ -68,7 +69,7 @@ export function CaptureScene({ size = 300, animated = true }: SceneProps) {
     <Stage size={size} ratio={0.95}>
       <View style={{ alignItems: "center" }}>
         <View style={[styles.disc, { width: disc, height: disc, borderRadius: disc / 2, backgroundColor: colors.accent }]}>
-          <Ionicons name="mic" size={disc * 0.42} color="#FFFFFF" />
+          <Ionicons name="mic-outline" size={disc * 0.42} color="#FFFFFF" />
         </View>
         <View style={[styles.waveRow, { marginTop: size * 0.05 }]}>
           {WAVE.map((peak, index) => (
@@ -94,9 +95,9 @@ export function CaptureScene({ size = 300, animated = true }: SceneProps) {
           ))}
         </View>
       </View>
-      <Chip icon="document-text" label="Summary ready" style={[styles.abs, { top: 0, left: -size * 0.04 }, floatStyle(a)]} />
-      <Chip icon="checkmark-circle" label="Send deck by Fri" tone="warm" style={[styles.abs, { bottom: size * 0.2, right: -size * 0.1 }, floatStyle(b, 5)]} />
-      <Chip icon="person" label="Priya · 3 chats" tone="ink" style={[styles.abs, { bottom: 0, left: size * 0.02 }, floatStyle(c, 7)]} />
+      <Chip icon="document-text-outline" label="Summary ready" style={[styles.abs, { top: 0, left: -size * 0.04 }, floatStyle(a)]} />
+      <Chip icon="checkmark-circle-outline" label="Send deck by Fri" tone="warm" style={[styles.abs, { bottom: size * 0.2, right: -size * 0.1 }, floatStyle(b, 5)]} />
+      <Chip icon="person-outline" label="Priya · 3 chats" tone="ink" style={[styles.abs, { bottom: 0, left: size * 0.02 }, floatStyle(c, 7)]} />
     </Stage>
   );
 }
@@ -136,7 +137,7 @@ export function MemoryCardsScene({ size = 300, animated = true }: SceneProps) {
         <Animated.View style={[card, enter(steps[0]!)]}>
           <View style={styles.cardHead}>
             <View style={[styles.cardIcon, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="mic" size={14} color={colors.accent} />
+              <Ionicons name="mic-outline" size={14} color={colors.accent} />
             </View>
             <Text style={[styles.cardTitle, { color: colors.ink }]}>Coffee with Priya</Text>
             <Text style={[styles.cardMeta, { color: colors.muted }]}>18 min</Text>
@@ -148,7 +149,7 @@ export function MemoryCardsScene({ size = 300, animated = true }: SceneProps) {
         <Animated.View style={[card, { width: width * 0.92 }, enter(steps[1]!)]}>
           <View style={styles.cardHead}>
             <View style={[styles.cardIcon, { backgroundColor: colors.warmSoft }]}>
-              <Ionicons name="flag" size={13} color={colors.warm} />
+              <Ionicons name="flag-outline" size={13} color={colors.warm} />
             </View>
             <Text style={[styles.cardTitle, { color: colors.ink }]}>You promised</Text>
           </View>
@@ -195,8 +196,8 @@ export function PrivacyScene({ size = 300, animated = true }: SceneProps) {
           <Path d="M33 54 L45 66 L68 42" stroke="#FFFFFF" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </Svg>
       </Animated.View>
-      <Chip icon="phone-portrait" label="Stored on this phone" style={[styles.abs, { top: size * 0.08, left: -size * 0.02 }, floatStyle(a)]} />
-      <Chip icon="lock-closed" label="App lock" tone="warm" style={[styles.abs, { bottom: size * 0.1, right: -size * 0.02 }, floatStyle(b, 5)]} />
+      <Chip icon="phone-portrait-outline" label="Stored on this phone" style={[styles.abs, { top: size * 0.08, left: -size * 0.02 }, floatStyle(a)]} />
+      <Chip icon="lock-closed-outline" label="App lock" tone="warm" style={[styles.abs, { bottom: size * 0.1, right: -size * 0.02 }, floatStyle(b, 5)]} />
     </Stage>
   );
 }
@@ -238,9 +239,9 @@ export function CalendarScene({ size = 300, animated = true }: SceneProps) {
         </G>
       </Svg>
       <Animated.View style={[styles.abs, styles.badge, { top: size * 0.05, right: size * 0.1, backgroundColor: colors.ink }, floatStyle(a, 5)]}>
-        <Ionicons name="videocam" size={20} color={colors.background} />
+        <Ionicons name="videocam-outline" size={20} color={colors.background} />
       </Animated.View>
-      <Chip icon="time" label="Up next · 10:30" style={[styles.abs, { bottom: size * 0.04, left: size * 0.02 }, floatStyle(b)]} />
+      <Chip icon="time-outline" label="Up next · 10:30" style={[styles.abs, { bottom: size * 0.04, left: size * 0.02 }, floatStyle(b)]} />
     </Stage>
   );
 }
@@ -302,7 +303,7 @@ export function PeopleScene({ size = 280, animated = true }: SceneProps) {
           </Animated.View>
         );
       })}
-      <Chip icon="heart" label="Remembers what matters" tone="warm" style={[styles.abs, { bottom: 0 }]} />
+      <Chip icon="heart-outline" label="Remembers what matters" tone="warm" style={[styles.abs, { bottom: 0 }]} />
     </Stage>
   );
 }
@@ -342,9 +343,9 @@ export function MicScene({ size = 300, animated = true }: SceneProps) {
         <Ripple key={delay} size={size * 0.78} delay={delay} enabled={motion} color={colors.accent} />
       ))}
       <View style={[styles.disc, { width: disc, height: disc, borderRadius: disc / 2, backgroundColor: colors.accent }]}>
-        <Ionicons name="mic" size={disc * 0.44} color="#FFFFFF" />
+        <Ionicons name="mic-outline" size={disc * 0.44} color="#FFFFFF" />
       </View>
-      <Chip icon="hand-left" label="Only when you tap" tone="warm" style={[styles.abs, { bottom: size * 0.04 }, floatStyle(a, 5)]} />
+      <Chip icon="hand-left-outline" label="Only when you tap" tone="warm" style={[styles.abs, { bottom: size * 0.04 }, floatStyle(a, 5)]} />
     </Stage>
   );
 }
@@ -400,7 +401,7 @@ export function CelebrateScene({ size = 260, animated = true }: SceneProps) {
         <Spark key={index} size={size} x={spark.x} y={spark.y} s={spark.s} delay={spark.d} enabled={motion} color={index % 2 ? colors.warm : colors.accent} />
       ))}
       <Animated.View style={[styles.disc, { width: disc, height: disc, borderRadius: disc / 2, backgroundColor: colors.accent, transform: [{ scale: pop }] }]}>
-        <Ionicons name="bookmark" size={disc * 0.42} color="#FFFFFF" />
+        <Ionicons name="bookmark-outline" size={disc * 0.42} color="#FFFFFF" />
       </Animated.View>
     </Stage>
   );

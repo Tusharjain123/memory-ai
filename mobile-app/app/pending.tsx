@@ -1,7 +1,9 @@
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   deletePendingRecording,
@@ -19,7 +21,6 @@ import {
 } from "../src/services/processingOrchestrator";
 import { relativeDate } from "../src/utils/format";
 import { processingStageLabel } from "../src/utils/processingTimeouts";
-import { CelebrateScene } from "../src/components/illustrations/scenes";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 
 export default function PendingRecordingsScreen() {
@@ -61,7 +62,7 @@ export default function PendingRecordingsScreen() {
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Processing is unavailable";
       await load();
-      Alert.alert(
+      appAlert(
         "Still safely saved",
         `${message}\n\nYour audio is safe on this device. Try again when your connection and backend are available.`,
       );
@@ -69,7 +70,7 @@ export default function PendingRecordingsScreen() {
   }
 
   function confirmRemove(item: PendingRecording): void {
-    Alert.alert("Remove this recording?", "The unprocessed audio will be permanently deleted from this device.", [
+    appAlert("Remove this recording?", "The unprocessed audio will be permanently deleted from this device.", [
       { text: "Keep it", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: () => {
         if (listenId === item.id) {
@@ -102,7 +103,6 @@ export default function PendingRecordingsScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyVisual} accessibilityLabel="No recordings are waiting to process">
-            <CelebrateScene size={240} />
             <Text style={[styles.emptyText, { color: colors.muted }]}>All caught up. Every recording has been turned into a memory.</Text>
           </View>
         }
@@ -137,7 +137,7 @@ export default function PendingRecordingsScreen() {
                     {statusLabel}
                   </Text>
                 </View>
-                <Ionicons name="lock-closed" size={16} color={colors.sage} />
+                <Ionicons name="lock-closed-outline" size={16} color={colors.sage} />
               </View>
               {isProcessing && snapshot?.preview ? (
                 <View style={[styles.preview, { backgroundColor: colors.surfaceMuted }]}>
@@ -160,9 +160,9 @@ export default function PendingRecordingsScreen() {
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => router.push("/wallet" as never)}
-                    style={({ pressed }) => [styles.noteAction, { backgroundColor: colors.ink }, pressed && { opacity: 0.8 }]}
+                    style={({ pressed }) => [styles.noteAction, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}
                   >
-                    <Text style={[styles.noteActionText, { color: colors.background }]}>{blocker === "credit" ? "Top up" : "Sign in"}</Text>
+                    <Text style={[styles.noteActionText, { color: colors.onAccent }]}>{blocker === "credit" ? "Top up" : "Sign in"}</Text>
                   </Pressable>
                 </View>
               ) : lastError ? (
@@ -185,10 +185,10 @@ export default function PendingRecordingsScreen() {
                   accessibilityRole="button"
                   disabled={isProcessing}
                   onPress={() => void resume(item)}
-                  style={({ pressed }) => [styles.retry, { backgroundColor: colors.ink }, pressed && { opacity: 0.78 }]}
+                  style={({ pressed }) => [styles.retry, { backgroundColor: colors.accent }, pressed && { opacity: 0.78 }]}
                 >
-                  {isProcessing ? <Ionicons name="sync" size={18} color={colors.background} /> : <Ionicons name="arrow-forward" size={17} color={colors.background} />}
-                  <Text style={[styles.retryText, { color: colors.background }]}>{isProcessing ? "Processing…" : "Continue"}</Text>
+                  {isProcessing ? <Ionicons name="sync-outline" size={18} color={colors.background} /> : <Ionicons name="arrow-forward-outline" size={17} color={colors.background} />}
+                  <Text style={[styles.retryText, { color: colors.onAccent }]}>{isProcessing ? "Processing…" : "Continue"}</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -204,7 +204,7 @@ export default function PendingRecordingsScreen() {
                   }}
                   style={({ pressed }) => [styles.listen, { borderColor: colors.line }, pressed && { opacity: 0.55 }]}
                 >
-                  <Ionicons name={listenId === item.id && player.playing ? "pause" : "headset-outline"} size={17} color={colors.ink} />
+                  <Ionicons name={listenId === item.id && player.playing ? "pause-outline" : "headset-outline"} size={17} color={colors.ink} />
                   <Text style={[styles.listenText, { color: colors.ink }]}>{listenId === item.id ? "Hide" : "Listen"}</Text>
                 </Pressable>
                 <Pressable

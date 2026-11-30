@@ -5,6 +5,8 @@ import type {
   MemoryClass,
 } from "../contracts";
 import { getDatabase } from "./database";
+import { refreshKnowledgeForRow } from "./knowledge";
+import { displayNameSql, displayPersonName } from "./personName";
 
 export type PersonMemoryRecord = {
   id: string;
@@ -72,7 +74,7 @@ function mapRow(row: PersonMemoryRow): PersonMemoryRecord {
 }
 
 const SELECT = `
-SELECT pm.id,pm.person_id,p.name person_name,pm.conversation_id,c.title conversation_title,
+SELECT pm.id,pm.person_id,${displayNameSql("p")} person_name,pm.conversation_id,c.title conversation_title,
        pm.kind,pm.text,pm.memory_class,pm.approval_status,pm.confidence,
        pm.segment_id,pm.quote,pm.start_ms,pm.speaker_label,pm.expires_at,
        c.recording_uri,pm.created_at,pm.updated_at
@@ -144,6 +146,7 @@ export async function setPersonMemoryApproval(
     now,
     id,
   );
+  await refreshKnowledgeForRow("person_memories", id);
 }
 
 export async function listApprovedMemoriesForRetrieval(
@@ -242,9 +245,7 @@ export async function getPersonPrepBrief(personId: string): Promise<PersonPrepBr
   }
 
   const memories = await listPersonMemoriesForPerson(personId, true);
-  const displayName = person.is_placeholder
-    ? person.name.split(" · ")[0] ?? person.name
-    : person.name;
+  const displayName = displayPersonName(person.name, person.is_placeholder);
 
   return {
     personId: person.id,

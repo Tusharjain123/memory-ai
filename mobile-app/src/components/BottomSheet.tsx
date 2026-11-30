@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
@@ -6,18 +7,26 @@ import {
   Modal,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { isDesktop } from "../platform/desktop";
 import { radii, shadows, spacing, useAppTheme } from "../theme";
+import { SIDEBAR_WIDTH } from "./desktop/desktopUi";
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const DISMISS_DISTANCE = 110;
+/** Desktop: the sheet becomes a centred dialog this wide (a full-width drawer looks lost on a big window). */
+const DESKTOP_WIDTH = 460;
 
 /**
  * Drawer that slides up from the bottom. Drag the handle (or the header) down,
  * tap the backdrop, or press back to close. No native gesture library needed.
+ * In the desktop app it is a small centred dialog instead (Esc or a click
+ * outside closes it).
  */
 export function BottomSheet({
   visible,
@@ -25,6 +34,8 @@ export function BottomSheet({
   header,
   children,
   maxHeightRatio = 0.72,
+  footer,
+  selfScrolling = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -32,9 +43,15 @@ export function BottomSheet({
   header?: ReactNode;
   children: ReactNode;
   maxHeightRatio?: number;
+  /** Stays visible below the content (e.g. the main action), never scrolls away. */
+  footer?: ReactNode;
+  /** The content brings its own scrolling (e.g. a virtualised list); don't wrap it. */
+  selfScrolling?: boolean;
 }) {
   const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
+  // Live window height: the desktop window can be resized after launch.
+  const { height: windowHeight } = useWindowDimensions();
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdrop = useRef(new Animated.Value(0)).current;
   // Keep the Modal mounted while the close animation runs.
@@ -75,11 +92,66 @@ export function BottomSheet({
     }),
   ).current;
 
+  // Desktop: Esc closes the dialog.
+  useEffect(() => {
+    if (!visible || !isDesktop()) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onCloseRef.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible]);
+
   if (!mounted) return null;
+
+  if (isDesktop()) {
+    // Slide just a little and fade, like a popover, rather than travelling the full screen height.
+    const lift = translateY.interpolate({ inputRange: [0, SCREEN_HEIGHT], outputRange: [0, 24], extrapolate: "clamp" });
+    return (
+      <Modal transparent visible animationType="none" onRequestClose={onClose}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: backdrop }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" style={StyleSheet.absoluteFill} onPress={onClose} />
+        </Animated.View>
+        <View pointerEvents="box-none" style={styles.desktopCenter}>
+          <Animated.View
+            accessibilityViewIsModal
+            style={[
+              styles.dialog,
+              shadows.floating,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.line,
+                // Most of the window; anything taller scrolls instead of being cut off.
+                maxHeight: windowHeight * Math.max(maxHeightRatio, 0.86),
+                opacity: backdrop,
+                transform: [{ translateY: lift }],
+              },
+            ]}
+          >
+            <View style={styles.dialogHeader}>{header}</View>
+            {selfScrolling ? <View style={styles.dialogScroll}>{children}</View> : (
+              <ScrollView style={styles.dialogScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                {children}
+              </ScrollView>
+            )}
+            {footer}
+            {/* Visible way out (Esc and clicking outside also close it). */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              hitSlop={8}
+              onPress={onClose}
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.close, hovered && { backgroundColor: colors.surfaceMuted }]}
+            >
+              <Ionicons name="close-outline" size={18} color={colors.muted} />
+            </Pressable>
+          </Animated.View>
+        </View>
+      </Modal>
+    );
+  }
 
   return (
     <Modal transparent visible statusBarTranslucent animationType="none" onRequestClose={onClose}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: backdrop }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: backdrop }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
       <Animated.View
@@ -98,14 +170,14 @@ export function BottomSheet({
           <View style={[styles.handle, { backgroundColor: colors.line }]} />
           {header}
         </View>
-        {children}
+        {selfScrolling ? <View style={styles.dialogScroll}>{children}</View> : children}
+        {footer}
       </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: "rgba(4, 12, 24, 0.45)" },
   sheet: {
     position: "absolute",
     left: 0,
@@ -115,5 +187,11 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radii.xl,
   },
   dragArea: { paddingTop: spacing.xs, paddingHorizontal: spacing.lg },
+  desktopCenter: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", padding: spacing.xl, paddingLeft: SIDEBAR_WIDTH + spacing.xl },
+  dialog: { width: "100%", maxWidth: DESKTOP_WIDTH, borderWidth: 1, borderRadius: radii.xl, paddingBottom: spacing.lg, overflow: "hidden" },
+  dialogScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  // Full width, so fields line up with the list below; titles keep clear of the ✕ themselves.
+  dialogHeader: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg },
+  close: { position: "absolute", top: 18, right: 14, width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   handle: { alignSelf: "center", width: 44, height: 5, borderRadius: 3, marginBottom: spacing.sm },
 });

@@ -1,0 +1,39 @@
+[package]
+name = "memory-recorder"
+description = "Memory AI meeting recorder"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+# The executable is named after the product, so macOS shows "Reweave" in the
+# Dock and menus even when the binary runs outside a bundled .app.
+[[bin]]
+name = "Reweave"
+path = "src/main.rs"
+
+[lib]
+name = "memory_recorder_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+recorder-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["linux-native-sync-persistent", "crypto-rust"] }

@@ -6,8 +6,10 @@ import { CloudDataService } from "./cloud-data.service.js";
 import { WalletService } from "./wallet.service.js";
 import { lowBalanceThresholdMicros, minutesForBalance } from "../billing/estimate.js";
 import { paymentsConfigured } from "../payments/dodo.client.js";
-import { walletPacks } from "./packs.js";
+import { PricingService } from "../pricing/pricing.service.js";
+import { tokenPacks } from "../pricing/pricing.js";
 import { microsToTokens, TOKENS_PER_USD } from "./money.js";
+import { PlanService } from "../plan/plan.service.js";
 
 @Controller("v1/me")
 @RequireUser()
@@ -15,6 +17,8 @@ export class MeController {
   constructor(
     private readonly wallet: WalletService,
     private readonly cloudData: CloudDataService,
+    private readonly plans: PlanService,
+    private readonly pricing: PricingService,
   ) {}
 
   @Get("balance")
@@ -32,7 +36,9 @@ export class MeController {
       return this.wallet.getBalance(user.id);
     });
     const threshold = lowBalanceThresholdMicros();
+    const plan = await this.plans.summary(user.id);
     return {
+      plan,
       balanceMicros: credits,
       balanceTokens: microsToTokens(credits),
       tokensPerUsd: TOKENS_PER_USD,
@@ -42,7 +48,7 @@ export class MeController {
       lowBalanceThresholdMicros: threshold,
       paymentsEnabled: paymentsConfigured(),
       packs: paymentsConfigured()
-        ? walletPacks().map(({ id, priceCents, creditMicros }) => ({ id, priceCents, creditMicros, creditTokens: microsToTokens(creditMicros) }))
+        ? tokenPacks(await this.pricing.catalog()).map(({ id, priceCents, creditMicros }) => ({ id, priceCents, creditMicros, creditTokens: microsToTokens(creditMicros) }))
         : [],
     };
   }

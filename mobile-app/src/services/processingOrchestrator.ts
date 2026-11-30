@@ -7,7 +7,53 @@ import {
   type PendingRecording,
 } from "../db/pendingRecordings";
 import { saveConversation } from "../db/conversations";
+import { authorizedFetch } from "./apiFetch";
+import { deliverMeetingRecordings } from "./meetingDelivery";
+import { getDeviceId } from "./deviceId";
+import { scheduleMemorySync } from "./memorySync";
 import { processRecording } from "./processing";
+
+let meetingSync: Promise<void> | null = null;
+
+/** Saves finished meeting recordings (desktop / bot) waiting on the server. One pass at a time. */
+const meetingListeners = new Set<() => void>();
+
+/** Lists call this so recordings delivered in the background show up without a re-focus. */
+export function onMeetingRecordingsSaved(listener: () => void): () => void {
+  meetingListeners.add(listener);
+  return () => {
+    meetingListeners.delete(listener);
+  };
+}
+
+export function syncMeetingRecordings(): Promise<void> {
+  meetingSync ??= getDeviceId()
+    .then((deviceId) => deliverMeetingRecordings({
+    deviceId,
+    fetch: authorizedFetch,
+    save: (result, meta) => saveConversation(result, null, undefined, { source: "recording", ...meta }),
+  }))
+    .then((outcome) => {
+      for (const failure of outcome.failed) console.warn(`Meeting recording ${failure.sessionId} not saved: ${failure.error}`);
+      if (outcome.saved.length > 0) {
+        scheduleMemorySync();
+        for (const listener of meetingListeners) {
+          try {
+            listener();
+          } catch {
+            // A broken subscriber must not stop delivery.
+          }
+        }
+      }
+    })
+    .catch(() => {
+      // Offline or signed out: the next foreground pass tries again.
+    })
+    .finally(() => {
+      meetingSync = null;
+    });
+  return meetingSync;
+}
 
 export type ProcessingJobSnapshot = {
   pendingId: string;
@@ -97,6 +143,7 @@ async function runPending(item: PendingRecording): Promise<string> {
       item.id,
       item.calendarEvent ? { calendarEvent: item.calendarEvent } : {},
     );
+    scheduleMemorySync();
     patch(item.id, {
       status: "complete",
       progress: 100,
@@ -158,8 +205,12 @@ export function bindProcessingAppState(): () => void {
   if (appStateBound) return () => undefined;
   appStateBound = true;
   void resumeQueuedJobs();
+  void syncMeetingRecordings();
   const subscription = AppState.addEventListener("change", (state: AppStateStatus) => {
-    if (state === "active") void resumeQueuedJobs();
+    if (state === "active") {
+      void resumeQueuedJobs();
+      void syncMeetingRecordings();
+    }
   });
   return () => {
     appStateBound = false;

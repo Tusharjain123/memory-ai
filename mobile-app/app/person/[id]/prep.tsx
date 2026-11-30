@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../../src/components/Text";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   getPersonPrepBrief,
   type PersonPrepBrief,
 } from "../../../src/db/personMemories";
 import { InlineState, SoftCard } from "../../../src/components/ui";
-import { relativeDate } from "../../../src/utils/format";
+import { dueLabel, relativeDate } from "../../../src/utils/format";
 import { radii, spacing, typeScale, useAppTheme } from "../../../src/theme";
 
 export default function PersonPrepScreen() {
@@ -23,7 +24,7 @@ export default function PersonPrepScreen() {
   if (brief === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <InlineState icon="sparkles" title="Preparing brief…" loading />
+        <InlineState icon="document-text-outline" title="Preparing brief…" loading />
       </View>
     );
   }
@@ -50,7 +51,7 @@ export default function PersonPrepScreen() {
 
       {brief.lastConversation ? (
         <SoftCard>
-          <Text style={[styles.label, { color: colors.faint }]}>LAST CONVERSATION</Text>
+          <Text style={[styles.label, { color: colors.faint }]}>Last conversation</Text>
           <Text style={[styles.title, { color: colors.ink }]}>{brief.lastConversation.title}</Text>
           <Text style={[styles.meta, { color: colors.muted }]}>
             {relativeDate(brief.lastConversation.createdAt)}
@@ -60,12 +61,12 @@ export default function PersonPrepScreen() {
       ) : null}
 
       <SoftCard>
-        <Text style={[styles.label, { color: colors.faint }]}>OPEN PROMISES</Text>
+        <Text style={[styles.label, { color: colors.faint }]}>Open promises</Text>
         {brief.openPromises.length ? brief.openPromises.map((item) => (
           <Text key={`${item.direction}:${item.text}`} style={[styles.body, { color: colors.ink }]}>
             {item.direction === "i_owe" ? "You promised: " : item.direction === "they_owe" ? `${brief.personName} promised: ` : ""}
             {item.text}
-            {item.dueAt ? ` (due ${item.dueAt})` : ""}
+            {dueLabel(item.dueAt) ? ` (${dueLabel(item.dueAt)!.toLowerCase()})` : ""}
           </Text>
         )) : (
           <Text style={[styles.body, { color: colors.muted }]}>No open promises.</Text>
@@ -87,7 +88,7 @@ export default function PersonPrepScreen() {
       </SoftCard>
 
       <SoftCard>
-        <Text style={[styles.label, { color: colors.faint }]}>FOLLOW UP</Text>
+        <Text style={[styles.label, { color: colors.faint }]}>Follow up</Text>
         {brief.followUps.length ? brief.followUps.map((item) => (
           <Text key={item} style={[styles.body, { color: colors.ink }]}>{item}</Text>
         )) : (
@@ -97,14 +98,14 @@ export default function PersonPrepScreen() {
 
       {brief.topics.length ? (
         <SoftCard>
-          <Text style={[styles.label, { color: colors.faint }]}>FREQUENT TOPICS</Text>
+          <Text style={[styles.label, { color: colors.faint }]}>Frequent topics</Text>
           <Text style={[styles.body, { color: colors.ink }]}>{brief.topics.join(" · ")}</Text>
         </SoftCard>
       ) : null}
 
       {brief.decisions.length ? (
         <SoftCard>
-          <Text style={[styles.label, { color: colors.faint }]}>DECISIONS INVOLVING THEM</Text>
+          <Text style={[styles.label, { color: colors.faint }]}>Decisions involving them</Text>
           {brief.decisions.slice(0, 6).map((item) => (
             <Text key={item} style={[styles.body, { color: colors.ink }]}>{item}</Text>
           ))}
@@ -115,7 +116,7 @@ export default function PersonPrepScreen() {
         onPress={() => router.push("/record")}
         style={[styles.cta, { backgroundColor: colors.accent }]}
       >
-        <Text style={styles.ctaText}>Start recording</Text>
+        <Text style={[styles.ctaText, { color: colors.onAccent }, { color: colors.onAccent }]}>Start recording</Text>
       </Pressable>
     </ScrollView>
   );
@@ -126,7 +127,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl },
   heading: { fontSize: typeScale.title2, fontWeight: "800", letterSpacing: -0.4 },
   subheading: { fontSize: typeScale.body, lineHeight: 22, marginBottom: spacing.xs },
-  label: { fontSize: 11, fontWeight: "800", letterSpacing: 0.6, marginBottom: spacing.xs },
+  label: { fontSize: 11, fontWeight: "800", marginBottom: spacing.xs },
   title: { fontSize: typeScale.bodyLarge, fontWeight: "800" },
   meta: { fontSize: 12, marginTop: 2, marginBottom: spacing.sm },
   body: { fontSize: typeScale.body, lineHeight: 23, marginBottom: 6 },
@@ -137,5 +138,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: spacing.sm,
   },
-  ctaText: { color: "#fff", fontWeight: "800", fontSize: 16 },
+  ctaText: { fontWeight: "800", fontSize: 16 },
 });

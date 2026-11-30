@@ -55,7 +55,14 @@ describe("payment fulfilment", () => {
   });
 
   it("credits a matching payment", () => {
-    expect(decideFulfilment(event({}), lookup)).toEqual({ action: "credit", userId: "u1", pack, paymentId: "pay_1" });
+    expect(decideFulfilment(event({}), lookup)).toEqual({ action: "credit", userId: "u1", pack, paymentId: "pay_1", creditMicros: 10_000_000 });
+  });
+
+  it("credits what checkout showed, even if the pack's price changed since", () => {
+    const shown = decideFulfilment(event({ metadata: { user_id: "u1", pack_id: "m", credit_micros: "12000000" } }), lookup);
+    expect(shown).toMatchObject({ action: "credit", creditMicros: 12_000_000 });
+    const junk = decideFulfilment(event({ metadata: { user_id: "u1", pack_id: "m", credit_micros: "-5" } }), lookup);
+    expect(junk).toMatchObject({ action: "credit", creditMicros: 10_000_000 });
   });
 
   it("ignores underpaid, mismatched or unattributed payments", () => {
@@ -68,7 +75,7 @@ describe("payment fulfilment", () => {
 
   it("credits adaptive-currency payments (e.g. INR with GST) for the right product", () => {
     expect(decideFulfilment(event({ currency: "INR", total_amount: 70_616 }), lookup))
-      .toEqual({ action: "credit", userId: "u1", pack, paymentId: "pay_1" });
+      .toEqual({ action: "credit", userId: "u1", pack, paymentId: "pay_1", creditMicros: 10_000_000 });
   });
 
   it("builds the hosted checkout body", () => {

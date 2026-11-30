@@ -163,6 +163,74 @@ export async function listFolderConversations(folderId: string): Promise<FolderC
   }));
 }
 
+export type AddableConversation = FolderConversation & { recordedAt: string };
+
+/**
+ * Memories you could add to this folder, newest first, a page at a time:
+ * by default only the ones that aren't in any folder yet ("unfiled"); with
+ * `includeFiled`, every memory not already in this folder. `query` searches
+ * titles and summaries across all of them, not just the loaded page.
+ */
+export async function listAddableConversations(
+  folderId: string,
+  options: { includeFiled?: boolean; query?: string; limit?: number; offset?: number } = {},
+): Promise<AddableConversation[]> {
+  const database = await getDatabase();
+  const params: Array<string | number> = [];
+  let where = options.includeFiled
+    ? `NOT EXISTS (SELECT 1 FROM folder_recordings fr
+         WHERE fr.conversation_id = c.id AND fr.folder_id = ? AND fr.deleted_at IS NULL)`
+    : `NOT EXISTS (SELECT 1 FROM folder_recordings fr
+         JOIN folders f ON f.id = fr.folder_id
+         WHERE fr.conversation_id = c.id AND fr.deleted_at IS NULL AND f.deleted_at IS NULL)`;
+  if (options.includeFiled) params.push(folderId);
+  const needle = options.query?.trim();
+  if (needle) {
+    where += ` AND (c.title LIKE ? ESCAPE '\\' OR c.summary LIKE ? ESCAPE '\\')`;
+    const like = `%${needle.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+    params.push(like, like);
+  }
+  params.push(Math.max(1, Math.min(options.limit ?? 50, 200)), Math.max(0, options.offset ?? 0));
+  const rows = await database.getAllAsync<{
+    id: string; title: string; summary: string; duration_ms: number; created_at: string; recorded_at: string;
+  }>(
+    `SELECT c.id, c.title, c.summary, c.duration_ms, c.created_at,
+            COALESCE(c.occurred_at, c.created_at) AS recorded_at
+     FROM conversations c
+     WHERE ${where}
+     ORDER BY recorded_at DESC
+     LIMIT ? OFFSET ?`,
+    ...params,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    summary: row.summary,
+    durationMs: row.duration_ms,
+    createdAt: row.created_at,
+    recordedAt: row.recorded_at,
+  }));
+}
+
+/** Adds memories to one folder, keeping any other folders they're already in. */
+export async function addConversationsToFolder(folderId: string, conversationIds: string[]): Promise<void> {
+  if (!conversationIds.length) return;
+  const database = await getDatabase();
+  const now = new Date().toISOString();
+  await database.withTransactionAsync(async () => {
+    for (const conversationId of conversationIds) {
+      await database.runAsync(
+        `INSERT INTO folder_recordings (folder_id, conversation_id, added_at, updated_at, deleted_at, dirty)
+         VALUES (?, ?, ?, ?, NULL, 1)
+         ON CONFLICT(folder_id, conversation_id) DO UPDATE SET
+           deleted_at = NULL, added_at = excluded.added_at, updated_at = excluded.updated_at, dirty = 1`,
+        folderId, conversationId, now, now,
+      );
+    }
+  });
+  notifyChanged();
+}
+
 export async function getFolderIdsForConversation(conversationId: string): Promise<string[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<{ folder_id: string }>(

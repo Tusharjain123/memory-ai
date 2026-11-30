@@ -38,7 +38,7 @@ export function packPriceMismatch(pack: { priceCents: number }, price: DodoProdu
   if (price.type && price.type !== "one_time_price") return `product is ${price.type}, expected a one-time price`;
   if (price.currency !== "USD") return `product currency is ${price.currency || "unknown"}, expected USD`;
   if (price.amountCents !== pack.priceCents) {
-    return `product price is ${price.amountCents} cents but WALLET_PACKS says ${pack.priceCents}`;
+    return `product price is ${price.amountCents} cents but the pricing table says ${pack.priceCents}`;
   }
   return null;
 }
@@ -57,6 +57,8 @@ export async function getPayment(paymentId: string, config: DodoConfig = dodoCon
 export type CheckoutRequest = {
   productId: string;
   email: string;
+  /** Attach the checkout (and any subscription it starts) to an existing Dodo customer. */
+  customerId?: string;
   name?: string;
   returnUrl: string;
   metadata: Record<string, string>;
@@ -66,7 +68,9 @@ export type CheckoutRequest = {
 export function checkoutBody(input: CheckoutRequest): Record<string, unknown> {
   return {
     product_cart: [{ product_id: input.productId, quantity: 1 }],
-    customer: { email: input.email, ...(input.name ? { name: input.name } : {}) },
+    customer: input.customerId
+      ? { customer_id: input.customerId }
+      : { email: input.email, ...(input.name ? { name: input.name } : {}) },
     return_url: input.returnUrl,
     metadata: input.metadata,
   };
@@ -91,4 +95,39 @@ export async function createCheckoutSession(
     throw new ServiceUnavailableException("Checkout session returned no URL");
   }
   return { sessionId: payload.session_id, checkoutUrl: payload.checkout_url };
+}
+
+/** Creates a Dodo customer, so a subscription and the billing portal can be tied to one account. */
+export async function createCustomer(
+  input: { email: string; name?: string },
+  config: DodoConfig = dodoConfig(),
+): Promise<string> {
+  const response = await fetch(`${config.baseUrl}/customers`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: input.email, name: input.name || input.email.split("@")[0] }),
+    signal: AbortSignal.timeout(DODO_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new ServiceUnavailableException(`Could not set up billing (${response.status})`);
+  const payload = (await response.json()) as { customer_id?: string };
+  if (!payload.customer_id) throw new ServiceUnavailableException("Billing setup returned no customer");
+  return payload.customer_id;
+}
+
+/** A one-time link to Dodo's billing portal (cancel, change card, invoices). */
+export async function customerPortalLink(
+  customerId: string,
+  returnUrl: string | null,
+  config: DodoConfig = dodoConfig(),
+): Promise<string> {
+  const query = returnUrl ? `?return_url=${encodeURIComponent(returnUrl)}` : "";
+  const response = await fetch(`${config.baseUrl}/customers/${encodeURIComponent(customerId)}/customer-portal/session${query}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.apiKey}` },
+    signal: AbortSignal.timeout(DODO_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new ServiceUnavailableException(`Could not open billing (${response.status})`);
+  const payload = (await response.json()) as { link?: string };
+  if (!payload.link) throw new ServiceUnavailableException("Billing portal returned no link");
+  return payload.link;
 }

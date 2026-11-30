@@ -1,18 +1,19 @@
+import { appAlert } from "../../src/components/ConfirmDialog";
+import { PromiseCheck, ReminderBell, ReminderLabel, UndoButton, useCompleteWithUndo } from "../../src/components/PromiseControls";
+import { ReminderSheet, type ReminderTarget } from "../../src/components/ReminderSheet";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useCallback, useState } from "react";
-import {
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../src/components/Text";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
+  DuplicatePersonNameError,
   getPerson,
+  mergePeople,
+  suggestPeople,
   updatePerson,
+  type KnownPerson,
   type PersonProfile,
   type PersonProfileUpdate,
 } from "../../src/db/people";
@@ -22,12 +23,12 @@ import {
   type CommitmentRecord,
   type FollowUpBrief,
 } from "../../src/db/commitments";
-import {
-  listPersonMemoriesForPerson,
-  type PersonMemoryRecord,
-} from "../../src/db/personMemories";
 import { PlayableEvidence } from "../../src/components/PlayableEvidence";
-import { InlineState, SectionHeader, SoftCard } from "../../src/components/ui";
+import { InlineState, SectionHeader, SegmentedControl, SoftCard } from "../../src/components/ui";
+import { PersonKnowledge } from "../../src/components/person/PersonKnowledge";
+import { PersonGraph } from "../../src/components/person/PersonGraph";
+import { isDesktop } from "../../src/platform/desktop";
+import { pastelFor } from "../../src/theme";
 import { KeyboardScreen } from "../../src/components/KeyboardScreen";
 import { relativeDate } from "../../src/utils/format";
 import { radii, spacing, typeScale, useAppTheme } from "../../src/theme";
@@ -39,8 +40,12 @@ export default function PersonHomeScreen() {
   const [person, setPerson] = useState<PersonProfile | null>();
   const [brief, setBrief] = useState<FollowUpBrief | null>(null);
   const [commitments, setCommitments] = useState<CommitmentRecord[]>([]);
-  const [memories, setMemories] = useState<PersonMemoryRecord[]>([]);
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<"overview" | "knowledge" | "map">("overview");
+  // Desktop has no native alerts: duplicate-name and link questions are asked inline.
+  const [pending, setPending] = useState<{ kind: "duplicate" | "merge"; match: KnownPerson } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { isDark } = useAppTheme();
   const [form, setForm] = useState<PersonProfileUpdate>({
     name: "",
     relationship: "",
@@ -49,19 +54,33 @@ export default function PersonHomeScreen() {
     notes: "",
   });
   const [saving, setSaving] = useState(false);
+  const [matches, setMatches] = useState<KnownPerson[]>([]);
+
+  // While naming someone, offer people already in Memory so an unnamed
+  // speaker (or a duplicate) joins that person's knowledge instead.
+  useEffect(() => {
+    const name = form.name.trim();
+    if (!editing || !id || name.length < 2 || (person && !person.isPlaceholder && name === person.name)) {
+      setMatches([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      suggestPeople(name, id, 3).then((rows) => { if (active) setMatches(rows); }, () => undefined);
+    }, 200);
+    return () => { active = false; clearTimeout(timer); };
+  }, [editing, form.name, id, person]);
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [stored, followUp, openCommitments, approvedMemories] = await Promise.all([
+    const [stored, followUp, openCommitments] = await Promise.all([
       getPerson(id),
       getFollowUpBrief(id),
       listOpenCommitmentsForPerson(id),
-      listPersonMemoriesForPerson(id, true),
     ]);
     setPerson(stored);
     setBrief(followUp);
     setCommitments(openCommitments);
-    setMemories(approvedMemories);
     if (stored) {
       setForm({
         name: stored.isPlaceholder ? "" : stored.name,
@@ -72,15 +91,32 @@ export default function PersonHomeScreen() {
       });
     }
   }, [id]);
+  const promiseDone = useCompleteWithUndo(useCallback(() => void load(), [load]));
+  const [reminderFor, setReminderFor] = useState<ReminderTarget | null>(null);
 
   useFocusEffect(useCallback(() => {
     void load();
   }, [load]));
 
+  useEffect(() => { setTab("overview"); setEditing(false); setPending(null); }, [id]);
+
+  // Desktop: ⌘/Ctrl+E edits the profile.
+  useEffect(() => {
+    if (!isDesktop()) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        setEditing(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (person === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <InlineState icon="sparkles" title="Opening person…" loading />
+        <InlineState icon="hourglass-outline" title="Opening person…" loading />
       </View>
     );
   }
@@ -92,44 +128,265 @@ export default function PersonHomeScreen() {
     );
   }
 
-  async function saveProfile(): Promise<void> {
+  async function saveProfile(allowDuplicateName = false): Promise<void> {
     if (!form.name.trim() || saving) return;
     setSaving(true);
+    setProblem(null);
+    setPending(null);
     try {
-      await updatePerson(person!.id, form);
+      await updatePerson(person!.id, form, { allowDuplicateName });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setEditing(false);
       await load();
     } catch (cause) {
-      Alert.alert("Couldn’t save", cause instanceof Error ? cause.message : "Try again");
+      if (cause instanceof DuplicatePersonNameError && cause.matches[0]) {
+        const match = cause.matches[0];
+        if (isDesktop()) { setPending({ kind: "duplicate", match }); return; }
+        appAlert(
+          `Is this the same ${match.name}?`,
+          `You already have ${match.name} (${match.conversationCount} conversation${match.conversationCount === 1 ? "" : "s"}). The same person shares one memory; a different person keeps their own.`,
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Different person", onPress: () => void saveProfile(true) },
+            { text: "Same person", onPress: () => void mergeInto(match, false) },
+          ],
+        );
+      } else if (isDesktop()) {
+        setProblem(cause instanceof Error ? cause.message : "Couldn’t save. Try again.");
+      } else {
+        appAlert("Couldn’t save", cause instanceof Error ? cause.message : "Try again");
+      }
     } finally {
       setSaving(false);
     }
+  }
+
+  async function mergeInto(target: KnownPerson, confirm = true): Promise<void> {
+    const run = async () => {
+      setSaving(true);
+      try {
+        await mergePeople(person!.id, target.id);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        router.replace(`/person/${target.id}`);
+      } catch (cause) {
+        if (isDesktop()) setProblem(cause instanceof Error ? cause.message : "Couldn’t link. Try again.");
+        else appAlert("Couldn’t link", cause instanceof Error ? cause.message : "Try again");
+      } finally {
+        setSaving(false);
+      }
+    };
+    if (!confirm) {
+      await run();
+      return;
+    }
+    if (isDesktop()) { setPending({ kind: "merge", match: target }); return; }
+    appAlert(
+      `Link to ${target.name}?`,
+      `${displayName}’s conversations, promises and facts will move to ${target.name}.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Link", onPress: () => void run() },
+      ],
+    );
   }
 
   const displayName = person.isPlaceholder
     ? (person.conversations[0]?.speakerLabel ?? "Unknown speaker")
     : person.name;
 
+  const tint = pastelFor(person.id, isDark);
+  const initials = displayName.split(/\s+/).map((part) => part[0] ?? "").join("").slice(0, 2).toUpperCase();
+  const details: Array<{ icon: keyof typeof Ionicons.glyphMap; label: string; value: string; empty: string }> = [
+    { icon: "mail-outline", label: "Email", value: person.email, empty: "Add email" },
+    { icon: "call-outline", label: "Phone", value: person.phone, empty: "Add phone" },
+    { icon: "document-text-outline", label: "Notes", value: person.notes, empty: "Add notes" },
+  ];
+
   return (
     <KeyboardScreen backgroundColor={colors.background} contentContainerStyle={styles.content}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: colors.ink }]}>
-        {displayName}
-      </Text>
-      {person.relationship ? (
-        <Text style={[styles.relationship, { color: colors.muted }]}>{person.relationship}</Text>
-      ) : null}
+      {/* Profile: who they are and the details you've added. */}
+      <View style={[styles.profile, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={styles.profileTop}>
+          <View style={[styles.avatar, { backgroundColor: tint.soft }]}>
+            <Text style={[styles.avatarText, { color: tint.ink }]}>{initials || "?"}</Text>
+          </View>
+          <View style={styles.profileCopy}>
+            <Text accessibilityRole="header" style={[styles.heading, { color: colors.ink }]}>{displayName}</Text>
+            <Text style={[styles.relationship, { color: person.relationship ? colors.muted : colors.faint }]}>
+              {person.relationship || (person.isPlaceholder ? "Not named yet" : "Add how you know them")}
+              {" · "}{person.conversations.length} conversation{person.conversations.length === 1 ? "" : "s"}
+            </Text>
+          </View>
+          {!editing ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={person.isPlaceholder ? "Name this person" : "Edit profile"}
+              onPress={() => setEditing(true)}
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editButton, !isDesktop() && !person.isPlaceholder && styles.editIcon, { borderColor: colors.line, backgroundColor: hovered ? colors.surfaceMuted : colors.background }]}
+            >
+              <Ionicons name="create-outline" size={15} color={colors.ink} />
+              {/* Phone: just the pencil, so the name gets the room (a placeholder keeps its label). */}
+              {isDesktop() || person.isPlaceholder ? <Text style={[styles.editText, { color: colors.ink }]}>{person.isPlaceholder ? "Name this person" : "Edit"}</Text> : null}
+              {isDesktop() ? <Text style={[styles.editHint, { color: colors.faint }]}>⌘E</Text> : null}
+            </Pressable>
+          ) : null}
+        </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Prepare me for my next conversation"
-        onPress={() => router.push(`/person/${person.id}/prep`)}
-        style={[styles.prepCta, { backgroundColor: colors.accent }]}
-      >
-        <Ionicons name="sparkles" size={20} color="#fff" />
-        <Text style={styles.prepCtaText}>Prepare me for my next conversation</Text>
-      </Pressable>
+        {editing ? (
+          <View style={styles.editWrap}>
+        <View>
+          {([
+            ["Name", "name", "Their name"],
+            ["Relationship", "relationship", "Colleague, friend…"],
+            ["Email", "email", "email@example.com"],
+            ["Phone", "phone", "Phone number"],
+            ["Notes", "notes", "Anything useful to remember"],
+          ] as const).map(([label, key, placeholder]) => (
+            <View key={key} style={styles.field}>
+              <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
+              <TextInput
+                value={form[key]}
+                onChangeText={(value) => setForm((current) => ({ ...current, [key]: value }))}
+                placeholder={placeholder}
+                placeholderTextColor={colors.faint}
+                style={[styles.input, { color: colors.ink, borderColor: colors.line, backgroundColor: colors.surfaceMuted }]}
+                multiline={key === "notes"}
+                autoCapitalize={key === "email" ? "none" : key === "name" ? "words" : "sentences"}
+              />
+              {key === "name" && matches.length ? (
+                <View style={[styles.matches, { borderColor: colors.line }]}>
+                  <Text style={[styles.matchesTitle, { color: colors.muted }]}>Same person as someone you know?</Text>
+                  {matches.map((match) => (
+                    <Pressable
+                      key={match.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Link to ${match.name}`}
+                      onPress={() => void mergeInto(match)}
+                      style={({ pressed }) => [styles.matchRow, pressed && { opacity: 0.6 }]}
+                    >
+                      <Ionicons name="person-circle-outline" size={22} color={colors.sage} />
+                      <View style={styles.matchCopy}>
+                        <Text style={[styles.matchName, { color: colors.ink }]}>{match.name}</Text>
+                        <Text style={[styles.matchMeta, { color: colors.muted }]}>
+                          {[
+                            match.relationship,
+                            match.conversationCount
+                              ? `${match.conversationCount} conversation${match.conversationCount === 1 ? "" : "s"}`
+                              : "Mentioned in conversations",
+                            relativeDate(match.lastInteractionAt),
+                          ].filter(Boolean).join(" · ")}
+                        </Text>
+                      </View>
+                      <Text style={[styles.matchAction, { color: colors.accent }]}>Link</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            disabled={saving}
+            onPress={() => void saveProfile()}
+            style={[styles.saveBtn, { backgroundColor: colors.accent }]}
+          >
+            <Text style={[styles.saveText, { color: colors.onAccent }, { color: colors.onAccent }]}>{saving ? "Saving…" : "Save profile"}</Text>
+          </Pressable>
+        </View>
+            {pending ? (
+              <View style={[styles.pending, { borderColor: colors.line, backgroundColor: colors.background }]}>
+                <Text style={[styles.pendingTitle, { color: colors.ink }]}>
+                  {pending.kind === "duplicate" ? `Is this the same ${pending.match.name}?` : `Link to ${pending.match.name}?`}
+                </Text>
+                <Text style={[styles.pendingBody, { color: colors.muted }]}>
+                  {pending.kind === "duplicate"
+                    ? `You already have ${pending.match.name} (${pending.match.conversationCount} conversation${pending.match.conversationCount === 1 ? "" : "s"}). The same person shares one memory; a different person keeps their own.`
+                    : `${displayName}’s conversations, promises, facts and notes will move to ${pending.match.name}.`}
+                </Text>
+                <View style={styles.pendingActions}>
+                  {pending.kind === "duplicate" ? (
+                    <>
+                      <Pressable accessibilityRole="button" onPress={() => void mergeInto(pending.match, false)} style={[styles.pendingButton, { backgroundColor: colors.ink }]}>
+                        <Text style={[styles.pendingButtonText, { color: colors.background }]}>Same person</Text>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" onPress={() => void saveProfile(true)} style={[styles.pendingButton, { borderColor: colors.line, borderWidth: 1 }]}>
+                        <Text style={[styles.pendingButtonText, { color: colors.ink }]}>Different person</Text>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Pressable accessibilityRole="button" onPress={() => void mergeInto(pending.match, false)} style={[styles.pendingButton, { backgroundColor: colors.ink }]}>
+                      <Text style={[styles.pendingButtonText, { color: colors.background }]}>Link</Text>
+                    </Pressable>
+                  )}
+                  <Pressable accessibilityRole="button" onPress={() => setPending(null)} style={styles.pendingButton}>
+                    <Text style={[styles.pendingButtonText, { color: colors.muted }]}>Cancel</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+            {problem ? <Text style={[styles.problem, { color: colors.danger }]}>{problem}</Text> : null}
+            <Pressable accessibilityRole="button" onPress={() => { setEditing(false); setPending(null); setProblem(null); void load(); }} style={styles.cancelEdit}>
+              <Text style={[styles.cancelEditText, { color: colors.muted }]}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={[styles.details, { borderTopColor: colors.line }]}>
+            {details.map((detail) => (
+              <Pressable
+                key={detail.label}
+                accessibilityRole="button"
+                accessibilityLabel={detail.value ? `${detail.label}: ${detail.value}` : detail.empty}
+                onPress={() => { if (!detail.value) setEditing(true); }}
+                style={styles.detailRow}
+              >
+                <Ionicons name={detail.icon} size={15} color={colors.faint} style={styles.detailIcon} />
+                <Text style={[styles.detailLabel, { color: colors.faint }]}>{detail.label}</Text>
+                <Text selectable style={[styles.detailValue, { color: detail.value ? colors.ink : colors.accent }]}>{detail.value || detail.empty}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
 
+      <View style={styles.ctaRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Prepare me for my next conversation"
+          onPress={() => router.push(`/person/${person.id}/prep`)}
+          style={[styles.prepCta, { backgroundColor: colors.accent }]}
+        >
+          <Ionicons name="document-text-outline" size={18} color={colors.onAccent} />
+          <Text style={[styles.prepCtaText, { color: colors.onAccent }]}>Prepare me for my next conversation</Text>
+        </Pressable>
+        {!person.isPlaceholder ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ask about ${person.name}`}
+            onPress={() => router.push({ pathname: "/search", params: { personId: person.id } } as never)}
+            style={[styles.askCta, { borderColor: colors.line }]}
+          >
+            <Ionicons name="chatbubble-ellipses-outline" size={17} color={colors.accent} />
+            <Text style={[styles.askCtaText, { color: colors.accent }]}>Ask about {person.name}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <SegmentedControl
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "overview", label: "Overview" },
+          { value: "knowledge", label: "Knowledge" },
+          { value: "map", label: "Map" },
+        ]}
+      />
+
+      {tab === "knowledge" ? (
+        <PersonKnowledge personId={person.id} personName={displayName} commitments={commitments} onChanged={() => void load()} />
+      ) : tab === "map" ? (
+        <PersonGraph personId={person.id} personName={displayName} />
+      ) : (
+        <>
       {brief && (brief.iOwe.length || brief.theyOwe.length || brief.unresolved.length) ? (
         <>
           <SectionHeader title={`Last time with ${brief.personName}`} />
@@ -160,10 +417,23 @@ export default function PersonHomeScreen() {
             key={item.id}
             style={[index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.sm, marginTop: spacing.sm }]}
           >
-            <Text style={[styles.promiseDirection, { color: colors.accent }]}>
-              {item.direction === "i_owe" ? "You promised" : item.direction === "they_owe" ? "They promised" : "Commitment"}
-            </Text>
-            <Text style={[styles.promiseText, { color: colors.ink }]}>{item.text}</Text>
+            <View style={styles.promiseHead}>
+              <PromiseCheck
+                done={promiseDone.isDone(item.id)}
+                label={item.text}
+                onPress={() => void (promiseDone.isDone(item.id) ? promiseDone.undo(item.id) : promiseDone.complete(item.id, item.status))}
+              />
+              <View style={styles.promiseCopy}>
+                <Text style={[styles.promiseDirection, { color: colors.accent }]}>
+                  {item.direction === "i_owe" ? "You promised" : item.direction === "they_owe" ? "They promised" : "Commitment"}
+                </Text>
+                <Text style={[styles.promiseText, { color: promiseDone.isDone(item.id) ? colors.faint : colors.ink }, promiseDone.isDone(item.id) && styles.doneText]}>{item.text}</Text>
+                {promiseDone.isDone(item.id) ? null : <ReminderLabel remindAt={item.remindAt} />}
+              </View>
+              {promiseDone.isDone(item.id)
+                ? <UndoButton onPress={() => void promiseDone.undo(item.id)} />
+                : <ReminderBell remindAt={item.remindAt} onPress={() => setReminderFor({ id: item.id, text: item.text, remindAt: item.remindAt })} />}
+            </View>
             <PlayableEvidence
               recordingUri={item.recordingUri}
               quote={item.quote}
@@ -177,29 +447,7 @@ export default function PersonHomeScreen() {
         )}
       </SoftCard>
 
-      <SectionHeader title="Remembered facts" />
-      <SoftCard>
-        {memories.length ? memories.map((item, index) => (
-          <View
-            key={item.id}
-            style={[index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: spacing.sm, marginTop: spacing.sm }]}
-          >
-            <Text style={[styles.factKind, { color: colors.faint }]}>
-              {item.kind} · {item.memoryClass === "user_confirmed" ? "confirmed" : "inferred"}
-            </Text>
-            <Text style={[styles.promiseText, { color: colors.ink }]}>{item.text}</Text>
-            <PlayableEvidence
-              recordingUri={item.recordingUri}
-              quote={item.quote}
-              speakerLabel={item.speakerLabel}
-              startMs={item.startMs}
-              confidence={item.confidence}
-            />
-          </View>
-        )) : (
-          <InlineState icon="bookmark-outline" title="No approved facts yet" body="Approve memory candidates after processing." />
-        )}
-      </SoftCard>
+      <ReminderSheet target={reminderFor} onClose={() => setReminderFor(null)} onSaved={() => void load()} />
 
       <SectionHeader title="Conversation timeline" />
       <SoftCard>
@@ -216,78 +464,91 @@ export default function PersonHomeScreen() {
               <Text style={[styles.timelineDate, { color: colors.muted }]}>{relativeDate(conversation.createdAt)}</Text>
               <Text style={[styles.timelineTitle, { color: colors.ink }]}>{conversation.title}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+            <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
           </Pressable>
         )) : (
           <InlineState icon="chatbubble-outline" title="No conversations yet" />
         )}
       </SoftCard>
 
-      <SectionHeader
-        title="Profile"
-        {...(!editing ? { action: "Edit", onAction: () => setEditing(true) } : {})}
-      />
-      {editing ? (
-        <SoftCard>
-          {([
-            ["Name", "name", "Their name"],
-            ["Relationship", "relationship", "Colleague, friend…"],
-            ["Email", "email", "email@example.com"],
-            ["Phone", "phone", "Phone number"],
-            ["Notes", "notes", "Anything useful to remember"],
-          ] as const).map(([label, key, placeholder]) => (
-            <View key={key} style={styles.field}>
-              <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
-              <TextInput
-                value={form[key]}
-                onChangeText={(value) => setForm((current) => ({ ...current, [key]: value }))}
-                placeholder={placeholder}
-                placeholderTextColor={colors.faint}
-                style={[styles.input, { color: colors.ink, borderColor: colors.line, backgroundColor: colors.surfaceMuted }]}
-                multiline={key === "notes"}
-              />
-            </View>
-          ))}
-          <Pressable
-            onPress={() => void saveProfile()}
-            style={[styles.saveBtn, { backgroundColor: colors.accent }]}
-          >
-            <Text style={styles.saveText}>{saving ? "Saving…" : "Save profile"}</Text>
-          </Pressable>
-        </SoftCard>
-      ) : (
-        <SoftCard>
-          <Text style={[styles.profileLine, { color: colors.ink }]}>
-            {[person.email, person.phone].filter(Boolean).join(" · ") || "No contact details yet"}
-          </Text>
-          {person.notes ? (
-            <Text style={[styles.notes, { color: colors.muted }]}>{person.notes}</Text>
-          ) : null}
-        </SoftCard>
+        </>
       )}
     </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  promiseHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xs },
+  promiseCopy: { flex: 1, gap: 2 },
+  doneText: { textDecorationLine: "line-through" },
   content: { padding: spacing.lg, paddingBottom: 48, gap: spacing.sm },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl },
-  heading: { fontSize: typeScale.title1, fontWeight: "800", letterSpacing: -1 },
-  relationship: { fontSize: typeScale.body, marginBottom: spacing.sm },
+  heading: { fontSize: 24, lineHeight: 30, fontWeight: "700", letterSpacing: -0.6 },
+  relationship: { fontSize: 12, lineHeight: 17, marginTop: 2 },
+  profile: { borderWidth: 1, borderRadius: radii.lg, padding: spacing.md },
+  profileTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontSize: 20, fontWeight: "700" },
+  profileCopy: { flex: 1 },
+  editButton: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, height: 34 },
+  editIcon: { width: 34, paddingHorizontal: 0, justifyContent: "center" },
+  editText: { fontSize: 13, fontWeight: "600" },
+  editHint: { fontSize: 10 },
+  details: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.md, paddingTop: spacing.xs },
+  detailRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, paddingVertical: 7 },
+  detailIcon: { marginTop: 2 },
+  detailLabel: { width: 56, fontSize: 12, marginTop: 1 },
+  detailValue: { flex: 1, fontSize: 14, lineHeight: 20 },
+  editWrap: { marginTop: spacing.md },
+  pending: { borderWidth: 1, borderRadius: radii.md, padding: spacing.md, marginTop: spacing.sm, gap: 6 },
+  pendingTitle: { fontSize: 14, fontWeight: "700" },
+  pendingBody: { fontSize: 13, lineHeight: 19 },
+  pendingActions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: 4 },
+  pendingButton: { minHeight: 34, borderRadius: 999, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" },
+  pendingButtonText: { fontSize: 13, fontWeight: "600" },
+  problem: { fontSize: 13, marginTop: spacing.sm },
+  cancelEdit: { alignSelf: "center", padding: spacing.sm, marginTop: 4 },
+  cancelEditText: { fontSize: 13, fontWeight: "600" },
+  ctaRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginVertical: spacing.xs },
   prepCta: {
-    minHeight: 54,
+    flexGrow: 1,
+    // Monospace labels are wide: shrink and wrap on a narrow phone instead of overflowing.
+    flexShrink: 1,
+    maxWidth: "100%",
+    minHeight: 46,
     borderRadius: radii.lg,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.xs,
-    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
   },
-  prepCtaText: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  prepCtaText: { flexShrink: 1, textAlign: "center", fontSize: 14, fontWeight: "800" },
+  askCta: {
+    flexGrow: 1,
+    flexShrink: 1,
+    maxWidth: "100%",
+    minHeight: 46,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  askCtaText: { flexShrink: 1, textAlign: "center", fontSize: 14, fontWeight: "800" },
+  matches: { marginTop: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.md, padding: spacing.sm },
+  matchesTitle: { fontSize: 12, fontWeight: "700", marginBottom: 4 },
+  matchRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  matchCopy: { flex: 1 },
+  matchName: { fontSize: typeScale.body, fontWeight: "700" },
+  matchMeta: { fontSize: 12, marginTop: 1 },
+  matchAction: { fontSize: 14, fontWeight: "800" },
   briefLine: { fontSize: typeScale.body, lineHeight: 23, marginBottom: 6 },
-  promiseDirection: { fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.4 },
+  promiseDirection: { fontSize: 11, fontWeight: "800", letterSpacing: 0.4 },
   promiseText: { fontSize: typeScale.body, fontWeight: "700", lineHeight: 22, marginTop: 4 },
-  factKind: { fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.4 },
+  factKind: { fontSize: 11, fontWeight: "700", letterSpacing: 0.4 },
   timelineRow: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   timelineCopy: { flex: 1 },
   timelineDate: { fontSize: 11, fontWeight: "700" },
@@ -308,7 +569,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  saveText: { color: "#fff", fontWeight: "800" },
+  saveText: { fontWeight: "800" },
   profileLine: { fontSize: typeScale.body, fontWeight: "600" },
   notes: { fontSize: 14, lineHeight: 21, marginTop: spacing.xs },
 });

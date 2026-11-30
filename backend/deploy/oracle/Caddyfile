@@ -1,0 +1,26 @@
+api.tryreweave.app {
+	encode gzip
+	# Recording uploads can be large; the backend enforces its own MAX_UPLOAD_BYTES.
+	request_body {
+		max_size 1GB
+	}
+	reverse_proxy backend:3000 {
+		# AI and processing calls can be slow.
+		transport http {
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+}
+
+# Google signs the meeting bot in through Attendee (SAML SSO). Only the sign-in
+# paths are public; the rest of Attendee stays private.
+bot-sso.tryreweave.app {
+	@sso path /bot_sso/*
+	handle @sso {
+		reverse_proxy attendee-app:8000
+	}
+	handle {
+		respond 404
+	}
+}

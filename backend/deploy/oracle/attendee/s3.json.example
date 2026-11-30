@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "attendee",
+      "credentials": [{ "accessKey": "SAME_AS_AWS_ACCESS_KEY_ID", "secretKey": "SAME_AS_AWS_SECRET_ACCESS_KEY" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

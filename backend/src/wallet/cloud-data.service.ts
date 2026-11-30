@@ -4,14 +4,22 @@ import { supabaseConfig, supabaseHeaders } from "../supabase/supabase-rest.js";
 const CLOUD_DATA_TIMEOUT_MS = 15_000;
 
 /**
- * Removes what cloud sync stored for a user: folders (links cascade) and the
- * optional profile details. The account row and wallet are kept.
+ * Removes what cloud sync stored for a user: memories, folders (links
+ * cascade) and the optional profile details. The account row and wallet are kept.
  */
 @Injectable()
 export class CloudDataService {
   async deleteSyncedData(userId: string): Promise<void> {
     const { url, secret } = supabaseConfig("delete cloud data");
     const id = encodeURIComponent(userId);
+    const memories = await fetch(`${url}/rest/v1/memories?user_id=eq.${id}`, {
+      method: "DELETE",
+      headers: supabaseHeaders(secret, { Prefer: "return=minimal" }),
+      signal: AbortSignal.timeout(CLOUD_DATA_TIMEOUT_MS),
+    });
+    if (!memories.ok) {
+      throw new ServiceUnavailableException(`Could not delete cloud memories (${memories.status})`);
+    }
     const folders = await fetch(`${url}/rest/v1/folders?user_id=eq.${id}`, {
       method: "DELETE",
       headers: supabaseHeaders(secret, { Prefer: "return=minimal" }),

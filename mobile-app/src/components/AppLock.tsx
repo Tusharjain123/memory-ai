@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import { authenticateApp, isBiometricLockEnabled } from "../services/privacy";
 import { useRecordingStore } from "../store/useRecordingStore";
 import { BrandLoader } from "./BrandLoader";
@@ -47,18 +48,18 @@ export function AppLock({ children }: { children: React.ReactNode }) {
     return (
       <View style={[styles.page, { backgroundColor: colors.background }]}>
         <View style={[styles.mark, { backgroundColor: colors.sageSoft }]}>
-          <Ionicons name="lock-closed" size={31} color={colors.sage} />
+          <Ionicons name="lock-closed-outline" size={31} color={colors.sage} />
         </View>
         <Text style={[styles.title, { color: colors.ink }]}>Memory is locked</Text>
         <Text style={[styles.text, { color: colors.muted }]}>Your private second brain is protected on this device.</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Unlock Memory"
-          style={({ pressed }) => [styles.button, { backgroundColor: colors.ink }, pressed && { opacity: 0.75 }]}
+          style={({ pressed }) => [styles.button, { backgroundColor: colors.accent }, pressed && { opacity: 0.75 }]}
           onPress={() => void check()}
         >
-          <Ionicons name="finger-print" size={21} color={colors.background} />
-          <Text style={[styles.buttonText, { color: colors.background }]}>Unlock Memory</Text>
+          <Ionicons name="finger-print-outline" size={21} color={colors.background} />
+          <Text style={[styles.buttonText, { color: colors.onAccent }]}>Unlock Memory</Text>
         </Pressable>
         <Text style={[styles.private, { color: colors.sage }]}>Stored only on this device</Text>
       </View>

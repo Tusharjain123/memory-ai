@@ -39,7 +39,7 @@ export function summarizeTransactions(transactions: WalletTransaction[]): Wallet
       activity.push({
         id: transaction.id,
         kind: "charge",
-        title: kind === "ask" ? "Ask Memory" : kind === "embed" ? "Memory search" : "AI processing",
+        title: kind === "ask" ? "Ask" : kind === "embed" ? "Memory search" : "Processing",
         amount: transaction.amount,
         createdAt: transaction.createdAt,
       });

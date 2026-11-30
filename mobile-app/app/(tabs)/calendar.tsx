@@ -1,18 +1,11 @@
+import { openExternal } from "../../src/utils/openExternal";
+import { appAlert } from "../../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../src/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet } from "../../src/components/BottomSheet";
 import { BrandLoader } from "../../src/components/BrandLoader";
@@ -20,8 +13,8 @@ import { useTabBarClearance } from "../../src/components/FloatingTabBar";
 import { MeetingRow, timeRange } from "../../src/components/MeetingRow";
 import { DayTimeline, HOUR_HEIGHT, timelineHours } from "../../src/components/calendar/DayTimeline";
 import { WeekStrip, type DayMarker } from "../../src/components/calendar/WeekStrip";
-import { CalendarScene } from "../../src/components/illustrations/scenes";
 import type { GoogleMeeting } from "../../src/contracts";
+import { isDesktop } from "../../src/platform/desktop";
 import { connectCalendar, listGoogleMeetings, refreshCalendarStatus } from "../../src/services/googleWorkspace";
 import { useAuthStore } from "../../src/store/useAuthStore";
 import { useMeetingImports } from "../../src/store/useMeetingImports";
@@ -37,6 +30,8 @@ import {
 } from "../../src/utils/calendarGrid";
 import { initialScrollHour } from "../../src/utils/timelineLayout";
 import { fonts, radii, shadows, spacing, typeScale, useAppTheme } from "../../src/theme";
+import { APP_NAME } from "../../src/config/brand";
+import { useMeetingPanel, WithMeetingPanel } from "../../src/components/desktop/MeetingPanel";
 
 type CalendarView = "day" | "month";
 
@@ -67,6 +62,7 @@ function sheetTitle(key: string): string {
 
 export default function CalendarScreen() {
   const router = useRouter();
+  const meetingPanel = useMeetingPanel();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const { colors, isDark } = useAppTheme();
@@ -80,6 +76,8 @@ export default function CalendarScreen() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
+  // Desktop shows progress and errors inline (Alert does nothing there).
+  const [connectNote, setConnectNote] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [view, setView] = useState<CalendarView>("day");
   const [focusKey, setFocusKey] = useState(() => dayKey(new Date()));
@@ -109,7 +107,7 @@ export default function CalendarScreen() {
     }
   }, [refreshImported]);
 
-  // Returning from Google's consent page (memoryai://calendar?google=connected) lands here.
+  // Returning from Google's consent page (reweave://calendar?google=connected) lands here.
   useFocusEffect(useCallback(() => {
     if (useAuthStore.getState().status === "signedIn" && useAuthStore.getState().calendarStatus !== "connected") {
       void refreshCalendarStatus().catch(() => undefined);
@@ -203,18 +201,24 @@ export default function CalendarScreen() {
 
   function openMeeting(meeting: GoogleMeeting): void {
     setSelectedDay(null);
-    router.push(`/meeting/${encodeURIComponent(meeting.eventId)}` as never);
+    // Desktop: opens beside the timeline; phone: the full page as before.
+    if (!meetingPanel.open(meeting.eventId)) router.push(`/meeting/${encodeURIComponent(meeting.eventId)}` as never);
   }
 
   async function connect(): Promise<void> {
     setConnecting(true);
+    setConnectNote(isDesktop() ? "Finish connecting in your browser. This updates on its own." : null);
     try {
       if (await connectCalendar()) {
+        setConnectNote(null);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         await load(cursor.year, cursor.month);
+      } else if (isDesktop()) {
+        setConnectNote("Didn’t hear back from Google. Try again.");
       }
     } catch (cause) {
-      Alert.alert("Couldn’t connect Google Calendar", errorMessage(cause));
+      if (isDesktop()) setConnectNote(`Couldn’t connect Google Calendar: ${errorMessage(cause)}`);
+      else appAlert("Couldn’t connect Google Calendar", errorMessage(cause));
     } finally {
       setConnecting(false);
     }
@@ -228,27 +232,27 @@ export default function CalendarScreen() {
       <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.lg, paddingBottom: clearance }]}>
         <Text accessibilityRole="header" style={[styles.pageTitle, { color: colors.ink }]}>Calendar</Text>
         <View style={styles.hero}>
-          <CalendarScene size={260} />
           <Text style={[styles.heading, { color: colors.ink }]}>
             {expired ? "Reconnect Google Calendar" : "Your meetings, in one place"}
           </Text>
           <Text style={[styles.intro, { color: colors.muted }]}>
-            See your Google Calendar, open meeting details, and turn Meet transcripts into memories you can search and ask about. Read-only; Memory AI never changes your calendar.
+            See your Google Calendar, open meeting details, and turn Meet transcripts into memories you can search and ask about. Read-only; {APP_NAME} never changes your calendar.
           </Text>
         </View>
         {status === "signedIn" ? (
           <Pressable accessibilityRole="button" disabled={connecting} onPress={() => void connect()}
-            style={({ pressed }) => [styles.primary, { backgroundColor: colors.ink }, pressed && { opacity: 0.8 }]}>
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}>
             {connecting ? <ActivityIndicator color={colors.background} /> : <Ionicons name="logo-google" size={19} color={colors.background} />}
-            <Text style={[styles.primaryText, { color: colors.background }]}>{expired ? "Reconnect" : "Connect Calendar & Meet"}</Text>
+            <Text style={[styles.primaryText, { color: colors.onAccent }]}>{expired ? "Reconnect" : "Connect Calendar & Meet"}</Text>
           </Pressable>
         ) : (
           <Pressable accessibilityRole="button" onPress={() => router.push("/cloud" as never)}
-            style={({ pressed }) => [styles.primary, { backgroundColor: colors.ink }, pressed && { opacity: 0.8 }]}>
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}>
             <Ionicons name="logo-google" size={19} color={colors.background} />
-            <Text style={[styles.primaryText, { color: colors.background }]}>Connect Google first</Text>
+            <Text style={[styles.primaryText, { color: colors.onAccent }]}>Connect Google first</Text>
           </Pressable>
         )}
+        {connectNote ? <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.muted }]}>{connectNote}</Text> : null}
         <Text style={[styles.note, { color: colors.faint }]}>
           Meet saves transcripts only on Google Workspace plans with transcription turned on. Transcripts can be imported for 30 days after a meeting.
         </Text>
@@ -259,9 +263,11 @@ export default function CalendarScreen() {
   if (!firstLoadDone) return <BrandLoader label="Loading your calendar" />;
 
   const selectedMeetings = selectedDay ? byDay.get(selectedDay) ?? [] : [];
+  // The "happening now" card carries the logo's rust thread: soft rust card, rust edge.
+  const live = { card: colors.accentSoft, edge: colors.accent, text: colors.ink, secondary: colors.surface };
 
   return (
-    <>
+    <WithMeetingPanel>
       <ScrollView
         ref={scrollRef}
         style={{ backgroundColor: colors.background }}
@@ -274,7 +280,7 @@ export default function CalendarScreen() {
             <Text style={[styles.eyebrow, { color: colors.accent }]}>
               {(view === "day" ? focusDate : new Date(cursor.year, cursor.month, 1))
                 .toLocaleDateString(undefined, view === "day" ? { day: "numeric", month: "long", year: "numeric" } : { year: "numeric" })
-                .toUpperCase()}
+                }
             </Text>
             <Text accessibilityRole="header" style={[styles.pageTitle, { color: colors.ink }]}>
               {view === "day" ? dayTitle(focusDate, now) : new Date(cursor.year, cursor.month, 1).toLocaleDateString(undefined, { month: "long" })}
@@ -308,7 +314,7 @@ export default function CalendarScreen() {
           {(view === "day" ? focusKey !== todayKey : cursor.year !== now.getFullYear() || cursor.month !== now.getMonth()) ? (
             <Pressable accessibilityRole="button" onPress={goToday} hitSlop={8}
               style={({ pressed }) => [styles.todayButton, { borderColor: colors.line, backgroundColor: colors.surface }, pressed && { opacity: 0.7 }]}>
-              <Ionicons name="return-down-back" size={13} color={colors.ink} />
+              <Ionicons name="return-down-back-outline" size={13} color={colors.ink} />
               <Text style={[styles.todayText, { color: colors.ink }]}>Today</Text>
             </Pressable>
           ) : null}
@@ -326,36 +332,36 @@ export default function CalendarScreen() {
             />
 
             {liveNow ? (
-              <View style={[styles.nowCard, { backgroundColor: colors.ink }]}>
+              <View style={[styles.nowCard, { backgroundColor: live.card }, live.edge ? { borderLeftWidth: 3, borderLeftColor: live.edge } : null]}>
                 <View style={styles.nowHead}>
                   <View style={[styles.livePill, { backgroundColor: colors.danger }]}>
-                    <View style={styles.livePillDot} />
-                    <Text style={styles.livePillText}>LIVE</Text>
+                    <View style={[styles.livePillDot, { backgroundColor: colors.onAccent }, { backgroundColor: colors.onAccent }]} />
+                    <Text style={[styles.livePillText, { color: colors.onAccent }, { color: colors.onAccent }]}>Live</Text>
                   </View>
-                  <Text style={[styles.nowTime, { color: colors.background }]}>{timeRange(liveNow)}</Text>
+                  <Text style={[styles.nowTime, { color: live.text }]}>{timeRange(liveNow)}</Text>
                 </View>
-                <Text numberOfLines={2} style={[styles.nowTitle, { color: colors.background }]}>{liveNow.title}</Text>
+                <Text numberOfLines={2} style={[styles.nowTitle, { color: live.text }]}>{liveNow.title}</Text>
                 <View style={styles.nowActions}>
                   {liveNow.meetCode ? (
                     <Pressable
                       accessibilityRole="button"
-                      onPress={() => void Linking.openURL(`https://meet.google.com/${liveNow.meetCode}`)}
+                      onPress={() => void openExternal(`https://meet.google.com/${liveNow.meetCode}`)}
                       style={({ pressed }) => [styles.nowButton, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}
                     >
-                      <Ionicons name="videocam" size={16} color="#FFFFFF" />
-                      <Text style={styles.nowButtonText}>Join</Text>
+                      <Ionicons name="videocam-outline" size={16} color={colors.onAccent} />
+                      <Text style={[styles.nowButtonText, { color: colors.onAccent }, { color: colors.onAccent }]}>Join</Text>
                     </Pressable>
                   ) : null}
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => router.push("/record")}
-                    style={({ pressed }) => [styles.nowButton, { backgroundColor: "rgba(255,255,255,0.14)" }, pressed && { opacity: 0.8 }]}
+                    style={({ pressed }) => [styles.nowButton, { backgroundColor: live.secondary, borderWidth: live.edge ? 1 : 0, borderColor: colors.line }, pressed && { opacity: 0.8 }]}
                   >
-                    <Ionicons name="mic" size={16} color={colors.background} />
-                    <Text style={[styles.nowButtonText, { color: colors.background }]}>Record it</Text>
+                    <Ionicons name="mic-outline" size={16} color={live.text} />
+                    <Text style={[styles.nowButtonText, { color: live.text }]}>Record it</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel="Meeting details" onPress={() => openMeeting(liveNow)} hitSlop={8} style={styles.nowMore}>
-                    <Ionicons name="arrow-forward" size={18} color={colors.background} />
+                    <Ionicons name="arrow-forward-outline" size={18} color={live.text} />
                   </Pressable>
                 </View>
               </View>
@@ -364,7 +370,7 @@ export default function CalendarScreen() {
             {/* Recent transcripts aren't tied to the focused day, so they only show on Today. */}
             {focusKey === todayKey && readyToImport.length ? (
               <>
-                <Text style={[styles.section, { color: colors.muted }]}>TRANSCRIPTS FROM RECENT MEETINGS</Text>
+                <Text style={[styles.section, { color: colors.muted }]}>Transcripts from recent meetings</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.railScroll} contentContainerStyle={styles.rail}>
                   {readyToImport.slice(0, 8).map((meeting) => {
                     const progress = importProgress[meeting.eventId];
@@ -376,7 +382,7 @@ export default function CalendarScreen() {
                         style={({ pressed }) => [styles.railCard, { backgroundColor: colors.surface, borderColor: colors.line }, !isDark && shadows.card, pressed && { opacity: 0.85 }]}
                       >
                         <View style={[styles.railIcon, { backgroundColor: colors.accentSoft }]}>
-                          <Ionicons name="document-text" size={16} color={colors.accent} />
+                          <Ionicons name="document-text-outline" size={16} color={colors.accent} />
                         </View>
                         <Text numberOfLines={2} style={[styles.railTitle, { color: colors.ink }]}>{meeting.title}</Text>
                         <Text style={[styles.railMeta, { color: colors.muted }]}>{shortDate(meeting.start)}</Text>
@@ -385,14 +391,14 @@ export default function CalendarScreen() {
                           accessibilityLabel={`Import ${meeting.title}`}
                           disabled={progress != null}
                           onPress={() => void startImport(meeting)}
-                          style={({ pressed }) => [styles.railButton, { backgroundColor: colors.ink }, pressed && { opacity: 0.8 }]}
+                          style={({ pressed }) => [styles.railButton, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}
                         >
                           {progress != null ? (
-                            <Text style={[styles.railButtonText, { color: colors.background }]}>{Math.round(progress)}%</Text>
+                            <Text style={[styles.railButtonText, { color: colors.onAccent }]}>{Math.round(progress)}%</Text>
                           ) : (
                             <>
-                              <Ionicons name="add" size={15} color={colors.background} />
-                              <Text style={[styles.railButtonText, { color: colors.background }]}>Import</Text>
+                              <Ionicons name="add-outline" size={15} color={colors.background} />
+                              <Text style={[styles.railButtonText, { color: colors.onAccent }]}>Import</Text>
                             </>
                           )}
                         </Pressable>
@@ -419,7 +425,6 @@ export default function CalendarScreen() {
               </View>
             ) : meetings == null ? null : (
               <View style={styles.emptyDay}>
-                <CalendarScene size={200} />
                 <Text style={[styles.emptyTitle, { color: colors.ink }]}>A clear day.</Text>
                 <Text style={[styles.note, { color: colors.muted, marginTop: 4 }]}>
                   Nothing on your calendar. Good time to think out loud.
@@ -437,7 +442,7 @@ export default function CalendarScreen() {
         <View style={card}>
           <View style={styles.monthRow}>
             <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => shiftMonth(-1)} hitSlop={10} style={[styles.navButton, { backgroundColor: colors.surfaceMuted }]}>
-              <Ionicons name="chevron-back" size={18} color={colors.ink} />
+              <Ionicons name="chevron-back-outline" size={18} color={colors.ink} />
             </Pressable>
             <View style={styles.monthCenter}>
               <View style={[styles.dot, { backgroundColor: colors.muted }]} />
@@ -446,7 +451,7 @@ export default function CalendarScreen() {
               <Text style={[styles.legendText, { color: colors.muted }]}>Transcript ready</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => shiftMonth(1)} hitSlop={10} style={[styles.navButton, { backgroundColor: colors.surfaceMuted }]}>
-              <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+              <Ionicons name="chevron-forward-outline" size={18} color={colors.ink} />
             </Pressable>
           </View>
 
@@ -483,7 +488,7 @@ export default function CalendarScreen() {
                       style={[
                         styles.dayNumber,
                         { color: day.inMonth ? colors.ink : colors.faint },
-                        (isToday || isSelected) && { color: isToday ? "#FFFFFF" : colors.background, fontWeight: "800" },
+                        (isToday || isSelected) && { color: isToday ? colors.onAccent : colors.background, fontWeight: "800" },
                       ]}
                     >
                       {day.date.getDate()}
@@ -516,14 +521,14 @@ export default function CalendarScreen() {
 
         {readyToImport.length ? (
           <>
-            <Text style={[styles.section, { color: colors.muted }]}>READY TO IMPORT</Text>
+            <Text style={[styles.section, { color: colors.muted }]}>Ready to import</Text>
             {readyToImport.slice(0, 5).map((meeting) => (
               <MeetingRow key={meeting.eventId} meeting={meeting} onPress={() => openMeeting(meeting)} />
             ))}
           </>
         ) : upcoming.length ? (
           <>
-            <Text style={[styles.section, { color: colors.muted }]}>COMING UP</Text>
+            <Text style={[styles.section, { color: colors.muted }]}>Coming up</Text>
             {upcoming.map((meeting) => (
               <MeetingRow key={meeting.eventId} meeting={meeting} onPress={() => openMeeting(meeting)} />
             ))}
@@ -580,7 +585,7 @@ export default function CalendarScreen() {
           )}
         </ScrollView>
       </BottomSheet>
-    </>
+    </WithMeetingPanel>
   );
 }
 
@@ -588,24 +593,24 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
   flex: { flex: 1 },
   titleRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
-  eyebrow: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginBottom: 2 },
-  pageTitle: { fontFamily: fonts.display, fontSize: 40, lineHeight: 46, letterSpacing: -0.3 },
-  toggle: { flexDirection: "row", borderRadius: radii.pill, padding: 3, marginBottom: 8 },
-  toggleItem: { borderRadius: radii.pill, paddingHorizontal: 14, minHeight: 32, justifyContent: "center" },
+  eyebrow: { fontSize: 11, fontWeight: "800", marginBottom: 2 },
+  pageTitle: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.3 },
+  toggle: { flexDirection: "row", borderRadius: radii.sm, padding: 3, marginBottom: 8 },
+  toggleItem: { borderRadius: radii.sm, paddingHorizontal: 14, minHeight: 32, justifyContent: "center" },
   toggleText: { fontSize: 13, fontWeight: "800" },
   summaryRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: 34, marginBottom: spacing.xs },
   summary: { flex: 1, fontSize: 14 },
-  todayButton: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, minHeight: 32, justifyContent: "center" },
+  todayButton: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: radii.sm, paddingHorizontal: 12, minHeight: 32, justifyContent: "center" },
   nowCard: { borderRadius: radii.lg, padding: spacing.md, marginTop: spacing.sm },
   nowHead: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  livePill: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radii.pill, paddingHorizontal: 8, paddingVertical: 3 },
-  livePillDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#FFFFFF" },
-  livePillText: { color: "#FFFFFF", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radii.sm, paddingHorizontal: 8, paddingVertical: 3 },
+  livePillDot: { width: 6, height: 6, borderRadius: 3, },
+  livePillText: { fontSize: 10, fontWeight: "900" },
   nowTime: { fontSize: 12.5, fontWeight: "700", opacity: 0.75 },
   nowTitle: { fontFamily: fonts.display, fontSize: 26, lineHeight: 30, marginTop: spacing.xs },
   nowActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.md },
-  nowButton: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radii.pill, paddingHorizontal: 14, minHeight: 38 },
-  nowButtonText: { color: "#FFFFFF", fontSize: 13.5, fontWeight: "800" },
+  nowButton: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radii.sm, paddingHorizontal: 14, minHeight: 38 },
+  nowButtonText: { fontSize: 13.5, fontWeight: "800" },
   nowMore: { marginLeft: "auto", width: 38, height: 38, alignItems: "center", justifyContent: "center" },
   railScroll: { marginHorizontal: -spacing.lg },
   rail: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: 4 },
@@ -613,12 +618,12 @@ const styles = StyleSheet.create({
   railIcon: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   railTitle: { fontSize: 14.5, fontWeight: "800", marginTop: spacing.xs, minHeight: 38 },
   railMeta: { fontSize: 12, marginTop: 2 },
-  railButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderRadius: radii.pill, minHeight: 34, marginTop: spacing.sm },
+  railButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, borderRadius: radii.sm, minHeight: 34, marginTop: spacing.sm },
   railButtonText: { fontSize: 13, fontWeight: "800" },
   timelineCard: { marginTop: spacing.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.md },
   emptyDay: { alignItems: "center", paddingTop: spacing.md },
   emptyTitle: { fontFamily: fonts.display, fontSize: 28, marginTop: spacing.xs },
-  emptyButton: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 16, minHeight: 42, marginTop: spacing.md },
+  emptyButton: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: radii.sm, paddingHorizontal: 16, minHeight: 42, marginTop: spacing.md },
   sheetSubRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 },
   openDay: { fontSize: 13, fontWeight: "800" },
   todayText: { fontSize: 13, fontWeight: "800" },
@@ -641,7 +646,7 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3 },
   legend: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: spacing.sm, paddingTop: spacing.sm },
   legendText: { fontSize: 11, fontWeight: "600" },
-  section: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginTop: spacing.md, marginLeft: spacing.xs },
+  section: { fontSize: 11, fontWeight: "800", marginTop: spacing.md, marginLeft: spacing.xs },
   sectionTitle: { fontSize: typeScale.bodyLarge, fontWeight: "800" },
   primary: { minHeight: 54, borderRadius: radii.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, marginTop: spacing.md },
   primaryText: { fontSize: 15, fontWeight: "800" },

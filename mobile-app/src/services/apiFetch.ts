@@ -1,10 +1,11 @@
 import { API_URL } from "../config/api";
+import { desktopAccount, isDesktop } from "../platform/desktop";
 import { getSupabase } from "./supabase";
 
 /** AI work needs an account (it spends wallet credit). */
 export class SignInRequiredError extends Error {
   constructor() {
-    super("Sign in with Google to turn recordings into memories. You'll get 5,000 free tokens.");
+    super("Sign in with Google to turn recordings into memories. New accounts get 5,000 free tokens.");
     this.name = "SignInRequiredError";
   }
 }
@@ -17,7 +18,16 @@ export class InsufficientBalanceError extends Error {
   }
 }
 
+/** The server refused because this is part of Reweave Pro. */
+export class ProRequiredError extends Error {
+  constructor(message: string, readonly feature: string | null) {
+    super(message);
+    this.name = "ProRequiredError";
+  }
+}
+
 export async function accessToken(): Promise<string | null> {
+  if (isDesktop()) return (await desktopAccount())?.accessToken ?? null;
   const supabase = getSupabase();
   if (!supabase) return null;
   const { data } = await supabase.auth.getSession();
@@ -37,7 +47,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
  */
 export async function readApiError(response: Response, fallback: string): Promise<Error> {
   const text = await response.text().catch(() => "");
-  let body: { message?: unknown; code?: string; balanceMicros?: number; requiredMicros?: number } = {};
+  let body: { message?: unknown; code?: string; feature?: string; balanceMicros?: number; requiredMicros?: number } = {};
   try {
     body = JSON.parse(text) as typeof body;
   } catch {
@@ -48,6 +58,7 @@ export async function readApiError(response: Response, fallback: string): Promis
     ? body.message
     : trimmed && !trimmed.startsWith("{") ? trimmed : `${fallback} (${response.status})`;
   if (response.status === 401) return new SignInRequiredError();
+  if (body.code === "pro_required") return new ProRequiredError(message, typeof body.feature === "string" ? body.feature : null);
   if (response.status === 402 || body.code === "insufficient_balance") {
     return new InsufficientBalanceError(message, Number(body.balanceMicros ?? 0), Number(body.requiredMicros ?? 0));
   }

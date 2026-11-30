@@ -4,9 +4,11 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import type { ProcessingJobState, ProcessingPreview } from "../contracts";
+import { PushNotifier } from "../notifications/push-notifier.service.js";
 import { Job, Queue, Worker } from "bullmq";
 import Redis from "ioredis";
 import { stat } from "node:fs/promises";
@@ -26,9 +28,18 @@ import { speakerLabel } from "./speaker-label.js";
 /** Who pays for a job and how much was reserved up front. */
 export type JobBilling = { userId: string; holdMicros: number };
 
-type AudioProcessingJob = {
-  kind?: "audio";
+/** Fields shared by every job kind. */
+type JobCommon = {
   billing?: JobBilling;
+  /**
+   * How long the finished result is kept for pickup. Meeting recordings use a
+   * longer window because nobody may be watching when they finish.
+   */
+  resultTtlMs?: number;
+};
+
+type AudioProcessingJob = JobCommon & {
+  kind?: "audio";
   audioPath: string;
   directory: string;
   mimetype: string;
@@ -40,9 +51,8 @@ type AudioProcessingJob = {
 };
 
 /** Already-transcribed text (e.g. a Google Meet transcript); skips Deepgram. */
-type TranscriptProcessingJob = {
+type TranscriptProcessingJob = JobCommon & {
   kind: "transcript";
-  billing?: JobBilling;
   /** Shown in the wallet history next to the charge. */
   title?: string;
   transcript: DeepgramResult;
@@ -94,6 +104,7 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
     private readonly tempAudio: TempAudioService,
     private readonly results: ProcessingResultStore,
     private readonly wallet: WalletService,
+    @Optional() private readonly notifier?: PushNotifier,
   ) {}
 
   onModuleInit(): void {
@@ -237,8 +248,17 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
       },
     });
     await job.updateProgress(96);
-    await this.results.save(String(job.id), result, RESULT_TTL_MS);
+    await this.results.save(String(job.id), result, job.data.resultTtlMs ?? RESULT_TTL_MS);
     await job.updateProgress(100);
+    // "Memory ready" push to the owner's phones; best effort, never blocks or fails the job.
+    const owner = job.data.billing?.userId;
+    if (owner && this.notifier) {
+      void this.notifier.memoryReady(owner, {
+        jobId: String(job.id),
+        title: result.title,
+        reviewCount: (result.commitments?.length ?? 0) + (result.memoryCandidates?.length ?? 0),
+      });
+    }
     return { stored: true };
   }
 
@@ -266,9 +286,22 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
    * Queue AI work. With a payer, the estimated cost is reserved first (402 when
    * the wallet can't cover it) and settled to the metered cost when the job ends.
    */
-  async enqueue(data: ProcessingJob, payer?: { userId: string }): Promise<string> {
+  async enqueue(
+    data: ProcessingJob,
+    payer?: { userId: string },
+    options: { jobId?: string } = {},
+  ): Promise<string> {
     if (!this.queue) throw new ServiceUnavailableException("Processing queue is unavailable");
-    const jobId = createProcessingJobId();
+    // A caller-chosen id makes retries of the same work idempotent: BullMQ
+    // ignores a second add with the same id and wallet holds are keyed by it.
+    const jobId = options.jobId ?? createProcessingJobId();
+    if (options.jobId) {
+      const existing = await this.queue.getJob(jobId);
+      if (existing) {
+        if (data.kind !== "transcript") await this.tempAudio.remove(data.directory);
+        return String(existing.id);
+      }
+    }
     let billing: JobBilling | undefined;
     try {
       if (payer && billingEnabled()) {
@@ -331,6 +364,32 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
       return { status: "failed", jobId, error };
     }
     if (state === "active") {
+      const progress = typeof job.progress === "number" ? job.progress : 0;
+      return job.data.preview
+        ? { status: "processing", jobId, progress, preview: job.data.preview }
+        : { status: "processing", jobId, progress };
+    }
+    return { status: "queued", jobId };
+  }
+
+  /**
+   * Read-only job state for callers that acknowledge delivery separately
+   * (meeting recordings). Unlike state(), it never deletes the result.
+   */
+  async peekState(jobId: string): Promise<ProcessingJobState> {
+    if (!this.queue) throw new ServiceUnavailableException("Processing queue is unavailable");
+    const job = await this.queue.getJob(jobId);
+    const state = job ? await job.getState() : "missing";
+    if (state === "completed" || state === "missing") {
+      // Completed jobs are cleaned from Redis before their stored result expires.
+      const result = await this.results.peek(jobId);
+      if (result) return { status: "complete", jobId, result };
+      return { status: "failed", jobId, error: "Processing job expired or was not found" };
+    }
+    if (state === "failed") {
+      return { status: "failed", jobId, error: job?.failedReason || "Processing failed" };
+    }
+    if (state === "active" && job) {
       const progress = typeof job.progress === "number" ? job.progress : 0;
       return job.data.preview
         ? { status: "processing", jobId, progress, preview: job.data.preview }

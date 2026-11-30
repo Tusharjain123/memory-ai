@@ -129,6 +129,40 @@ export type AskResponse = {
   citations: string[];
 };
 
+/**
+ * A person's living profile: rewritten by the AI after each new conversation
+ * with them, from the previous profile plus that meeting. Lists are short and
+ * factual so the knowledge base stays readable as meetings pile up.
+ */
+export type PersonProfile = {
+  /** 2–4 sentences: who they are to you and where things stand. */
+  summary: string;
+  /** Stable facts: role, team, background, life events they mentioned. */
+  about: string[];
+  /** How they like to work and communicate. */
+  preferences: string[];
+  /** Subjects that keep coming up across meetings. */
+  topics: string[];
+  /** Ongoing threads to follow up on (not yet resolved). */
+  openThreads: string[];
+};
+
+export type PersonProfileMeeting = {
+  title: string;
+  date: string;
+  summary: string;
+  facts: string[];
+  promises: string[];
+  decisions: string[];
+};
+
+export type PersonProfileRequest = {
+  personName: string;
+  relationship?: string | null | undefined;
+  previous: PersonProfile | null;
+  meeting: PersonProfileMeeting;
+};
+
 export type GoogleConnectionStatus = {
   connected: boolean;
   email: string | null;

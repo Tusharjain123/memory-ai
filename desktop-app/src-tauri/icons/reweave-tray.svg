@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+  <!-- Menu-bar template icon: the R in one colour (macOS tints it). -->
+  <g transform="translate(2 3) scale(0.4)">
+    <path d="M31 78V36C31 24 40 17 53 17C64 17 72 25 72 34.5C72 44 64 51.5 54 51.5H44L37.5 56" fill="none" stroke="#000" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M25.5 79C26.5 63 39 50.5 55 48.5C64 56 69 68 84 79.5C85.5 80.7 84.6 83 82.6 82.7C66 80.5 58 69 52 59C42 61 36.5 68 36 79C35.6 85 25.5 85 25.5 79Z" fill="#000"/>
+  </g>
+</svg>

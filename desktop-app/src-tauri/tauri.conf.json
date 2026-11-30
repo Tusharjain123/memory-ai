@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Reweave",
+  "mainBinaryName": "Reweave",
+  "version": "0.1.0",
+  "identifier": "ai.memory.recorder",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "bash scripts/build-ui.sh"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Reweave",
+        "width": 1200,
+        "height": 760,
+        "minWidth": 960,
+        "minHeight": 600,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: https:",
+        "font-src": "'self' data:",
+        "media-src": "'self' blob: https: http://127.0.0.1:3000 http://localhost:3000",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:3000 http://localhost:3000 https://*.supabase.co https://*.ondigitalocean.app https://*.tryreweave.app"
+      },
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "category": "Productivity",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.png"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "entitlements": "Entitlements.plist",
+      "infoPlist": "Info.plist"
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libpulse0"
+        ]
+      }
+    }
+  }
+}

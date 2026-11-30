@@ -19,7 +19,10 @@ async function bootstrap(): Promise<void> {
     limits: { files: 1, fileSize: 55 * 1024 * 1024 },
   });
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
-  app.enableCors();
+  // The desktop app is a browser origin (tauri://localhost). Default CORS only allows
+  // GET/HEAD/POST, which silently blocked every PUT/PATCH/DELETE from it ("Load failed"),
+  // e.g. deleting the cloud copy. Auth is a bearer token, not cookies.
+  app.enableCors({ methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] });
   await app.listen(Number(process.env.PORT ?? 3000), "0.0.0.0");
 }
 

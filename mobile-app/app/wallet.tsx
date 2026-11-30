@@ -1,9 +1,11 @@
+import { isDesktop } from "../src/platform/desktop";
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createCheckout, getTransactions, runCheckout, summarizeTransactions, verifyPayment, type WalletActivity, type WalletPack } from "../src/services/wallet";
 import { useAuthStore } from "../src/store/useAuthStore";
@@ -14,6 +16,8 @@ import { fonts, radii, shadows, spacing, typeScale, useAppTheme } from "../src/t
 
 const POLL_INTERVAL_MS = 2_000;
 const POLL_LIMIT_MS = 30_000;
+/** Desktop pays in the system browser, which takes longer than the in-app tab. */
+const DESKTOP_POLL_LIMIT_MS = 5 * 60_000;
 
 function activityDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -58,7 +62,11 @@ export default function WalletScreen() {
       return;
     }
     const before = beforeRef.current;
-    const deadline = Date.now() + POLL_LIMIT_MS;
+    const deadline = Date.now() + (isDesktop() ? DESKTOP_POLL_LIMIT_MS : POLL_LIMIT_MS);
+    if (isDesktop()) {
+      setNoticeTone("success");
+      setNotice("Finish paying in your browser. Your tokens appear here once it goes through.");
+    }
     if (paymentId) {
       // Confirm with Dodo through our backend; the webhook may arrive later or not at all.
       await verifyPayment(paymentId).catch(() => undefined);
@@ -98,7 +106,7 @@ export default function WalletScreen() {
       url = await createCheckout(pack.id);
     } catch (cause) {
       setBuying(null);
-      Alert.alert("Couldn't start checkout", cause instanceof Error ? cause.message : "Please try again.");
+      appAlert("Couldn't start checkout", cause instanceof Error ? cause.message : "Please try again.");
       return;
     }
     checkoutOpenRef.current = true;
@@ -119,14 +127,14 @@ export default function WalletScreen() {
           <View style={[styles.bigIcon, { backgroundColor: colors.accentSoft }]}>
             <Ionicons name="wallet-outline" size={28} color={colors.accent} />
           </View>
-          <Text style={[styles.signInTitle, { color: colors.ink }]}>Get 5,000 free tokens</Text>
+          <Text style={[styles.signInTitle, { color: colors.ink }]}>Sign in to use tokens</Text>
           <Text style={[styles.body, { color: colors.muted, textAlign: "center" }]}>
-            Sign in with Google to turn recordings into memories. Tokens pay for transcription and AI, and every new account starts with 5,000.
+            Sign in with Google to turn recordings into memories. Tokens pay for transcription and AI. New accounts get 5,000 free.
           </Text>
           <Pressable accessibilityRole="button" onPress={() => router.push("/cloud" as never)}
-            style={({ pressed }) => [styles.primary, { backgroundColor: colors.ink }, pressed && styles.pressed]}>
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
             <Ionicons name="logo-google" size={18} color={colors.background} />
-            <Text style={[styles.primaryText, { color: colors.background }]}>Continue with Google</Text>
+            <Text style={[styles.primaryText, { color: colors.onAccent }]}>Continue with Google</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -142,38 +150,33 @@ export default function WalletScreen() {
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
       refreshControl={<RefreshControl refreshing={loading && wallet != null} onRefresh={() => void load()} tintColor={colors.accent} />}
     >
-      <LinearGradient
-        colors={isDark ? ["#123D42", "#10213A"] : [colors.ink, "#1D4E8F"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.balanceCard}
-      >
-        <Text style={styles.balanceEyebrow}>YOUR TOKENS</Text>
+      <View style={[styles.balanceCard, { borderColor: colors.line }]}>
+        <Text style={[styles.balanceEyebrow, { color: colors.muted }]}>Your tokens</Text>
         {wallet ? (
           <>
             <View style={styles.balanceRow}>
-              <Text accessibilityRole="header" style={styles.balance}>{tokenCount(wallet.balanceMicros)}</Text>
-              <Text style={styles.balanceUnit}>tokens</Text>
+              <Text accessibilityRole="header" style={[styles.balance, { color: colors.ink }]}>{tokenCount(wallet.balanceMicros)}</Text>
+              <Text style={[styles.balanceUnit, { color: colors.muted }]}>tokens</Text>
             </View>
-            <Text style={styles.balanceMeta}>{minutesLabel(wallet.minutesLeft)}</Text>
+            <Text style={[styles.balanceMeta, { color: colors.muted }]}>{minutesLabel(wallet.minutesLeft)}</Text>
           </>
         ) : error ? (
-          <Text style={styles.balanceMeta}>{error}</Text>
+          <Text style={[styles.balanceMeta, { color: colors.danger }]}>{error}</Text>
         ) : (
-          <ActivityIndicator color="#FFFFFF" style={{ alignSelf: "flex-start", marginVertical: spacing.md }} />
+          <ActivityIndicator color={colors.muted} style={{ alignSelf: "flex-start", marginVertical: spacing.md }} />
         )}
         {wallet?.lowBalance ? (
           <View style={styles.lowPill}>
-            <Ionicons name="alert-circle" size={14} color="#FFFFFF" />
-            <Text style={styles.lowText}>Running low. Top up to keep recording.</Text>
+            <Ionicons name="alert-circle-outline" size={16} color={colors.danger} />
+            <Text style={[styles.lowText, { color: colors.danger }]}>Running low. Top up to keep recording.</Text>
           </View>
         ) : null}
-      </LinearGradient>
+      </View>
 
       {notice ? (
         <View style={[styles.notice, { backgroundColor: noticeTone === "error" ? colors.dangerSoft : noticeTone === "info" ? colors.surfaceMuted : colors.accentSoft }]}>
           <Ionicons
-            name={noticeTone === "error" ? "alert-circle" : noticeTone === "info" ? "time-outline" : "checkmark-circle"}
+            name={noticeTone === "error" ? "alert-circle-outline" : noticeTone === "info" ? "time-outline" : "checkmark-circle-outline"}
             size={18}
             color={noticeTone === "error" ? colors.danger : noticeTone === "info" ? colors.muted : colors.accent}
           />
@@ -181,7 +184,7 @@ export default function WalletScreen() {
         </View>
       ) : null}
 
-      <Text style={[styles.section, { color: colors.muted }]}>TOP UP</Text>
+      <Text style={[styles.section, { color: colors.muted }]}>Top up</Text>
       {wallet && !wallet.paymentsEnabled ? (
         <View style={card}>
           <Text style={[styles.body, { color: colors.muted }]}>Top-ups aren't available yet. Your free tokens keep working in the meantime.</Text>
@@ -206,15 +209,15 @@ export default function WalletScreen() {
               >
                 {best ? (
                   <View style={[styles.bestTag, { backgroundColor: colors.accent }]}>
-                    <Text style={styles.bestText}>MOST TOKENS</Text>
+                    <Text style={[styles.bestText, { color: colors.onAccent }, { color: colors.onAccent }]}>Most tokens</Text>
                   </View>
                 ) : null}
                 <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.packCredit, { color: colors.ink }]}>{tokenCount(pack.creditMicros)}</Text>
                 <Text style={[styles.packLabel, { color: colors.muted }]}>tokens</Text>
-                <View style={[styles.packPrice, { backgroundColor: colors.ink }]}>
+                <View style={[styles.packPrice, { backgroundColor: colors.accent }]}>
                   {buying === pack.id
                     ? <ActivityIndicator size="small" color={colors.background} />
-                    : <Text style={[styles.packPriceText, { color: colors.background }]}>Pay {formatCents(pack.priceCents)}</Text>}
+                    : <Text style={[styles.packPriceText, { color: colors.onAccent }]}>Pay {formatCents(pack.priceCents)}</Text>}
                 </View>
               </Pressable>
             );
@@ -225,13 +228,13 @@ export default function WalletScreen() {
         Tokens pay for transcription and AI on each conversation; you're only charged what it actually uses, rounded up to a whole token. Prices are in USD; checkout may show your local currency plus taxes. Payments are handled securely by Dodo Payments.
       </Text>
 
-      <Text style={[styles.section, { color: colors.muted }]}>ACTIVITY</Text>
+      <Text style={[styles.section, { color: colors.muted }]}>Activity</Text>
       <View style={card}>
         {activity.length ? activity.map((item, index) => (
           <View key={item.id} style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
             <View style={[styles.rowIcon, { backgroundColor: item.kind === "credit" ? colors.accentSoft : colors.surfaceMuted }]}>
               <Ionicons
-                name={item.kind === "credit" ? "add" : item.kind === "pending" ? "hourglass-outline" : "sparkles-outline"}
+                name={item.kind === "credit" ? "add-outline" : item.kind === "pending" ? "hourglass-outline" : "remove-circle-outline"}
                 size={16}
                 color={item.kind === "credit" ? colors.accent : colors.muted}
               />
@@ -263,26 +266,26 @@ const styles = StyleSheet.create({
   bigIcon: { width: 60, height: 60, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   signInTitle: { fontFamily: fonts.display, fontSize: 30, textAlign: "center" },
   body: { fontSize: typeScale.body, lineHeight: 22 },
-  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 52, borderRadius: radii.pill, alignSelf: "stretch", marginTop: spacing.sm },
+  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.xs, minHeight: 52, borderRadius: radii.sm, alignSelf: "stretch", marginTop: spacing.sm },
   primaryText: { fontSize: typeScale.bodyLarge, fontWeight: "800" },
-  balanceCard: { borderRadius: radii.xl, padding: spacing.lg, gap: 2 },
-  balanceEyebrow: { color: "rgba(255,255,255,0.7)", fontSize: 11, fontWeight: "800", letterSpacing: 1.4 },
+  balanceCard: { borderRadius: radii.lg, borderWidth: 1, padding: spacing.lg, gap: 2 },
+  balanceEyebrow: { fontSize: 12, fontWeight: "500" },
   balanceRow: { flexDirection: "row", alignItems: "baseline", gap: spacing.xs },
-  balance: { color: "#FFFFFF", fontFamily: fonts.display, fontSize: 56, lineHeight: 64 },
-  balanceUnit: { color: "rgba(255,255,255,0.75)", fontSize: typeScale.bodyLarge, fontWeight: "700" },
-  balanceMeta: { color: "rgba(255,255,255,0.85)", fontSize: typeScale.body, fontWeight: "600" },
-  lowPill: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: "rgba(224,71,76,0.85)", borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 5, marginTop: spacing.sm },
-  lowText: { color: "#FFFFFF", fontSize: 12.5, fontWeight: "800" },
+  balance: { fontFamily: fonts.display, fontSize: 56, lineHeight: 64 },
+  balanceUnit: { fontSize: typeScale.bodyLarge, fontWeight: "500" },
+  balanceMeta: { fontSize: typeScale.body },
+  lowPill: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
+  lowText: { fontSize: 14, fontWeight: "500" },
   notice: { flexDirection: "row", alignItems: "center", gap: spacing.xs, borderRadius: radii.md, padding: spacing.sm },
   noticeText: { flex: 1, fontSize: 14, fontWeight: "700" },
-  section: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginTop: spacing.md, marginLeft: spacing.xs },
+  section: { fontSize: 11, fontWeight: "800", marginTop: spacing.md, marginLeft: spacing.xs },
   packs: { flexDirection: "row", gap: spacing.xs },
   pack: { flex: 1, borderRadius: radii.lg, borderWidth: 1.5, paddingHorizontal: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: "center" },
-  bestTag: { position: "absolute", top: -9, borderRadius: radii.pill, paddingHorizontal: 8, paddingVertical: 2 },
-  bestText: { color: "#FFFFFF", fontSize: 9, fontWeight: "900", letterSpacing: 0.8 },
+  bestTag: { position: "absolute", top: -9, borderRadius: radii.sm, paddingHorizontal: 8, paddingVertical: 2 },
+  bestText: { fontSize: 9, fontWeight: "900" },
   packCredit: { fontFamily: fonts.display, fontSize: 30 },
   packLabel: { fontSize: 12, fontWeight: "700" },
-  packPrice: { alignSelf: "stretch", minHeight: 36, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", marginTop: spacing.sm },
+  packPrice: { alignSelf: "stretch", minHeight: 36, borderRadius: radii.sm, alignItems: "center", justifyContent: "center", marginTop: spacing.sm },
   packPriceText: { fontSize: 13.5, fontWeight: "800" },
   footnote: { fontSize: 12, lineHeight: 17, marginHorizontal: spacing.xs },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 11 },

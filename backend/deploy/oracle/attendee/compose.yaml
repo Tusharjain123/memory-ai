@@ -1,0 +1,91 @@
+# Attendee (the meeting bot) on the Oracle ARM server, next to the backend.
+# Private: no published ports. The backend reaches it at http://attendee-app:8000
+# over the shared "reweave" network; recordings stay in local S3 (SeaweedFS).
+#
+# On the server (~/reweave/attendee):
+#   docker network create reweave            # once
+#   docker build -f src/Dockerfile.arm64 -t reweave-attendee:arm64 src
+#   docker compose up -d
+# Secrets: ./attendee.env and ./s3.json exist only on the server (see the .example files).
+x-attendee: &attendee
+  image: reweave-attendee:arm64
+  env_file: ./attendee.env
+  environment:
+    DJANGO_SETTINGS_MODULE: attendee.settings.production
+    POSTGRES_HOST: postgres
+    REDIS_URL: redis://redis:6379/5
+  restart: always
+  networks: [reweave]
+  depends_on: [postgres, redis, seaweedfs]
+
+services:
+  attendee-app:
+    <<: *attendee
+    entrypoint: []
+    command: ["sh", "-c", "python manage.py migrate --noinput && gunicorn attendee.wsgi -b 0.0.0.0:8000 --workers 2 --timeout 120"]
+    expose: ["8000"]
+
+  # Runs the bots (one Chromium each). Chrome needs a large /dev/shm.
+  attendee-worker:
+    <<: *attendee
+    # Bots now run on the x86 server (../bot-worker): Chromium on ARM crashes once signed
+    # in to Google. Kept only as a fallback: docker compose --profile arm-worker up -d
+    profiles: ["arm-worker"]
+    command: ["celery", "-A", "attendee", "worker", "-l", "INFO", "--concurrency", "4"]
+    environment:
+      DJANGO_SETTINGS_MODULE: attendee.settings.production
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/5
+      ENABLE_CHROME_SANDBOX: "false"
+      # Chromium 156 blocks the meeting page from reaching the bot on localhost
+      # (Local Network Access); without this the bot can't see who's in the call,
+      # so it never notices it's alone. Needs the CHROME_EXTRA_ARGS patch in Attendee.
+      CHROME_EXTRA_ARGS: "--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets,BlockInsecurePrivateNetworkRequests"
+      # Meet randomly serves a variant without <audio> elements; Attendee would reload
+      # and retry, and rapid retries get the bot blocked ("You can't join this video
+      # call"). We record the mixed call audio from the bot's output, so join anyway.
+      VERIFY_EXPECTED_AUDIO_CONFIGURATION_FOR_GOOGLE_MEET_BOT: "false"
+    shm_size: "2gb"
+
+  attendee-scheduler:
+    <<: *attendee
+    entrypoint: []
+    command: ["python", "manage.py", "run_scheduler"]
+
+  postgres:
+    image: postgres:15-alpine
+    ports: ["10.0.0.157:5432:5432"]  # private network only: x86 bot worker (10.0.0.108)
+    env_file: ./attendee.env
+    environment:
+      PGDATA: /data/postgres
+    volumes: [attendee-postgres:/data/postgres]
+    restart: always
+    networks: [reweave]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["10.0.0.157:6379:6379"]  # private network only: x86 bot worker (10.0.0.108)
+    volumes: [attendee-redis:/data]
+    restart: always
+    networks: [reweave]
+
+  # S3-compatible storage for recordings. The backend downloads from
+  # http://seaweedfs:8333 (RECORDING_ARTIFACT_INTERNAL_HOSTS=seaweedfs).
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    ports: ["10.0.0.157:8333:8333"]  # private network only: x86 bot worker (10.0.0.108)
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-volume.max=0"]
+    volumes:
+      - attendee-s3:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+    restart: always
+    networks: [reweave]
+
+networks:
+  reweave:
+    external: true
+
+volumes:
+  attendee-postgres:
+  attendee-redis:
+  attendee-s3:

@@ -129,6 +129,40 @@ export type AskResponse = {
   citations: string[];
 };
 
+/**
+ * A person's living profile: rewritten by the AI after each new conversation
+ * with them, from the previous profile plus that meeting. Lists are short and
+ * factual so the knowledge base stays readable as meetings pile up.
+ */
+export type PersonProfile = {
+  /** 2–4 sentences: who they are to you and where things stand. */
+  summary: string;
+  /** Stable facts: role, team, background, life events they mentioned. */
+  about: string[];
+  /** How they like to work and communicate. */
+  preferences: string[];
+  /** Subjects that keep coming up across meetings. */
+  topics: string[];
+  /** Ongoing threads to follow up on (not yet resolved). */
+  openThreads: string[];
+};
+
+export type PersonProfileMeeting = {
+  title: string;
+  date: string;
+  summary: string;
+  facts: string[];
+  promises: string[];
+  decisions: string[];
+};
+
+export type PersonProfileRequest = {
+  personName: string;
+  relationship?: string | null | undefined;
+  previous: PersonProfile | null;
+  meeting: PersonProfileMeeting;
+};
+
 export type GoogleConnectionStatus = {
   connected: boolean;
   email: string | null;
@@ -168,4 +202,86 @@ export type GoogleMeeting = {
   transcriptStatus: GoogleTranscriptStatus;
   /** Google Docs copy of the transcript, when Meet saved one. */
   docUrl: string | null;
+};
+
+// --- Meeting recording (bot / this computer / skip) ---
+
+/** How a meeting gets recorded. "skip" means no automatic capture; joining is unaffected. */
+export type RecordingMethod = "bot" | "desktop" | "skip";
+
+/**
+ * Capture, processing and delivery progress independently: a recording can be
+ * captured while transcription fails, and a result can be ready but not yet
+ * saved on the device.
+ */
+export type RecordingCaptureState =
+  | "scheduled"
+  | "dispatching"
+  | "connecting"
+  | "waiting_admission"
+  | "recording"
+  | "stopping"
+  | "captured"
+  | "failed"
+  | "cancelled";
+
+export type RecordingProcessingState = "not_started" | "queued" | "processing" | "complete" | "failed";
+export type RecordingDeliveryState = "pending" | "acknowledged";
+
+export type RecordingMeetingRef =
+  | { kind: "calendar"; eventId: string }
+  | { kind: "manual"; meetingUrl: string; title?: string | undefined; startAt?: string | undefined; endAt?: string | undefined }
+  /** "Record now" with no meeting (an in-person chat, a call in another app): computer recording only. */
+  | { kind: "adhoc"; title?: string | undefined };
+
+export type RecordingPreferenceView = {
+  occurrenceKey: string;
+  method: RecordingMethod;
+  video: boolean;
+  deviceId: string | null;
+  /** True when no per-meeting choice was made and the account default applies. */
+  inherited: boolean;
+};
+
+export type RecordingSessionView = {
+  id: string;
+  occurrenceKey: string;
+  method: Exclude<RecordingMethod, "skip">;
+  title: string;
+  meetingUrl: string | null;
+  startAt: string;
+  endAt: string | null;
+  video: boolean;
+  deviceId: string | null;
+  /** Desktop sessions only: whether the recording computer has checked in recently. */
+  deviceOnline: boolean | null;
+  /** Only this device should save the result; null means any of the user's devices. */
+  deliverToDeviceId: string | null;
+  capture: { state: RecordingCaptureState; error: string | null; attempt: number; dispatchAt: string };
+  processing: {
+    state: RecordingProcessingState;
+    jobId: string | null;
+    progress: number | null;
+    error: string | null;
+    preview?: ProcessingPreview;
+  };
+  delivery: { state: RecordingDeliveryState };
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecordingDeviceView = {
+  deviceId: string;
+  name: string;
+  platform: string;
+  appVersion: string | null;
+  permissions: { microphone: boolean; systemAudio: boolean; screen: boolean };
+  lastSeenAt: string;
+  online: boolean;
+};
+
+/** What a desktop recorder should do for one assigned session. */
+export type DesktopAssignment = {
+  session: RecordingSessionView;
+  command: "start_at" | "record" | "stop" | "upload";
 };

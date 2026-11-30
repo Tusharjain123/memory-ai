@@ -1,12 +1,16 @@
+import { isDesktop } from "../src/platform/desktop";
+import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useRouter } from "expo-router";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { deleteAllData, isBiometricLockEnabled, setBiometricLockEnabled } from "../src/services/privacy";
 import { SectionHeader } from "../src/components/ui";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
+import { APP_NAME } from "../src/config/brand";
 
 export default function PrivacyScreen() {
   const { colors, isDark } = useAppTheme();
@@ -22,12 +26,12 @@ export default function PrivacyScreen() {
       setLockEnabled(value);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (cause) {
-      Alert.alert("Lock wasn’t changed", cause instanceof Error ? cause.message : "Try again");
+      appAlert("Lock wasn’t changed", cause instanceof Error ? cause.message : "Try again");
     }
   }
 
   function confirmDeleteAll(): void {
-    Alert.alert("Delete everything from this device?", "Every memory, transcript, task, AI index, and recording will be permanently removed.", [
+    appAlert("Delete everything from this device?", "Every memory, transcript, task, search index, and recording will be permanently removed.", [
       { text: "Keep my memories", style: "cancel" },
       {
         text: "Delete everything",
@@ -37,9 +41,9 @@ export default function PrivacyScreen() {
           void deleteAllData()
             .then(() => {
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              Alert.alert("Memory cleared", "All local conversation data has been removed.");
+              appAlert("Memory cleared", "All local conversation data has been removed.");
             })
-            .catch((cause: unknown) => Alert.alert("Couldn’t delete everything", cause instanceof Error ? cause.message : "Try again"))
+            .catch((cause: unknown) => appAlert("Couldn’t delete everything", cause instanceof Error ? cause.message : "Try again"))
             .finally(() => setDeleting(false));
         },
       },
@@ -50,20 +54,20 @@ export default function PrivacyScreen() {
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
         <View style={[styles.shield, { backgroundColor: colors.sageSoft }]}>
-          <Ionicons name="shield-checkmark" size={34} color={colors.sage} />
+          <Ionicons name="shield-checkmark-outline" size={34} color={colors.sage} />
         </View>
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.ink }]}>Private by design</Text>
         <Text style={[styles.intro, { color: colors.muted }]}>Your conversation history lives on this device. Cloud storage is optional and stays off unless you connect Google and turn it on.</Text>
       </View>
 
-      <SectionHeader title="Protection" />
-      <View style={[styles.settingCard, { backgroundColor: colors.surface }, !isDark && shadows.card]}>
+      {isDesktop() ? null : <SectionHeader title="Protection" />}
+      {isDesktop() ? null : <View style={[styles.settingCard, { backgroundColor: colors.surface }, !isDark && shadows.card]}>
         <View style={[styles.settingIcon, { backgroundColor: colors.accentSoft }]}>
-          <Ionicons name="finger-print" size={23} color={colors.accent} />
+          <Ionicons name="finger-print-outline" size={23} color={colors.accent} />
         </View>
         <View style={styles.settingCopy}>
           <Text style={[styles.settingTitle, { color: colors.ink }]}>Biometric lock</Text>
-          <Text style={[styles.settingBody, { color: colors.muted }]}>Require your fingerprint, face, or device passcode when opening Memory.</Text>
+          <Text style={[styles.settingBody, { color: colors.muted }]}>Require your fingerprint, face, or device passcode when opening {APP_NAME}.</Text>
         </View>
         <Switch
           accessibilityLabel="Biometric lock"
@@ -72,7 +76,7 @@ export default function PrivacyScreen() {
           trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
           thumbColor={colors.surfaceElevated}
         />
-      </View>
+      </View>}
 
       {cloud.status !== "unavailable" ? (
         <Pressable
@@ -88,19 +92,19 @@ export default function PrivacyScreen() {
             <Text style={[styles.settingBody, { color: colors.muted }]}>
               {cloud.status !== "signedIn"
                 ? "Off. Connect Google first if you want a cloud backup."
-                : cloud.cloudSyncEnabled ? "On: folders and profile details back up to your account." : "Off: your data stays on this device."}
+                : cloud.cloudSyncEnabled ? "On: memories, folders and profile details sync across your devices. Audio stays on each device." : "Off: your data stays on this device."}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+          <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
         </Pressable>
       ) : null}
 
       <SectionHeader title="How your data moves" />
       <View style={[styles.flowCard, { backgroundColor: colors.surface }, !isDark && shadows.card]}>
         {[
-          { icon: "mic-outline" as const, title: "Recorded here", body: "Audio begins and stays on your device.", tone: colors.accentSoft, iconColor: colors.accent },
-          { icon: "sparkles-outline" as const, title: "Processed temporarily", body: "A secure backend creates the transcript and insights.", tone: colors.surfaceMuted, iconColor: colors.muted },
-          { icon: "phone-portrait-outline" as const, title: "Remembered here", body: "The result returns to local SQLite; server copies expire.", tone: colors.sageSoft, iconColor: colors.sage },
+          { icon: "mic-outline" as const, title: "Recorded on your device", body: "Recordings made on your phone keep their audio on your phone.", tone: colors.accentSoft, iconColor: colors.accent },
+          { icon: "cloud-upload-outline" as const, title: "Transcribed", body: "Audio is sent for transcription, then deleted from our servers.", tone: colors.surfaceMuted, iconColor: colors.muted },
+          { icon: "phone-portrait-outline" as const, title: "Saved on your device", body: "The memory is stored on this device. With cloud sync on, transcripts also sync to your other devices.", tone: colors.sageSoft, iconColor: colors.sage },
         ].map((step, index) => (
           <View key={step.title} style={styles.flowRow}>
             <View style={styles.flowRail}>
@@ -136,7 +140,7 @@ export default function PrivacyScreen() {
         <Ionicons name="trash-outline" size={19} color={colors.danger} />
         <Text style={[styles.deleteText, { color: colors.danger }]}>{deleting ? "Deleting…" : "Delete all local data"}</Text>
       </Pressable>
-      <Text style={[styles.footer, { color: colors.faint }]}>Memory AI · On-device by default · Recordings and transcripts never sync</Text>
+      <Text style={[styles.footer, { color: colors.faint }]}>{APP_NAME} · Cloud sync is off until you turn it on · No bot joins unless you choose one</Text>
     </ScrollView>
   );
 }

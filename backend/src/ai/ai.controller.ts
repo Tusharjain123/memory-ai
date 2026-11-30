@@ -8,6 +8,7 @@ import { billingEnabled, InsufficientCreditsException, WalletService } from "../
 import type {
   AskResponse,
   EmbeddingVectorResponse,
+  PersonProfile,
 } from "../contracts";
 import { z } from "zod";
 import { AiService } from "./ai.service.js";
@@ -25,6 +26,27 @@ const askSchema = z.object({
   ).max(12).optional(),
 });
 const embedSchema = z.object({ text: z.string().trim().min(1).max(5_000) });
+const short = z.string().max(400);
+const profileShape = z.object({
+  summary: z.string().max(1_200),
+  about: z.array(short).max(12),
+  preferences: z.array(short).max(12),
+  topics: z.array(short).max(12),
+  openThreads: z.array(short).max(12),
+});
+const personProfileSchema = z.object({
+  personName: z.string().trim().min(1).max(120),
+  relationship: z.string().max(200).nullish(),
+  previous: profileShape.nullable(),
+  meeting: z.object({
+    title: z.string().max(300),
+    date: z.string().max(40),
+    summary: z.string().max(6_000),
+    facts: z.array(z.string().max(500)).max(30),
+    promises: z.array(z.string().max(500)).max(30),
+    decisions: z.array(z.string().max(500)).max(30),
+  }),
+});
 
 /** Below 10 tokens Ask is refused up front; each call then pays its metered cost. */
 const MIN_ASK_BALANCE_MICROS = 10_000;
@@ -38,7 +60,7 @@ export class AiController {
   ) {}
 
   /** Runs `work` metered and charges its actual cost to the caller's wallet. */
-  private async billed<T>(user: AuthUser, kind: "ask" | "embed", work: () => Promise<T>): Promise<T> {
+  private async billed<T>(user: AuthUser, kind: "ask" | "embed" | "profile", work: () => Promise<T>): Promise<T> {
     if (!billingEnabled()) return work();
     const { credits } = await this.wallet.getBalance(user.id);
     if (credits < MIN_ASK_BALANCE_MICROS) {
@@ -64,5 +86,13 @@ export class AiController {
     const parsed = askSchema.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return this.billed(user, "ask", () => this.ai.ask(parsed.data));
+  }
+
+  /** Merges one new meeting into a person's living profile (charged like Ask). */
+  @Post("person-profile")
+  async personProfile(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<PersonProfile> {
+    const parsed = personProfileSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return this.billed(user, "profile", () => this.ai.updatePersonProfile(parsed.data));
   }
 }

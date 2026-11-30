@@ -18,6 +18,13 @@ describe("resolveApiUrl", () => {
     );
   });
 
+  it("allows plaintext only to this machine in production", () => {
+    expect(resolveApiUrl("http://127.0.0.1:3000/", false)).toBe("http://127.0.0.1:3000");
+    expect(resolveApiUrl("http://localhost:3000", false)).toBe("http://localhost:3000");
+    expect(() => resolveApiUrl("http://127.0.0.1.example.com", false)).toThrow("must use HTTPS");
+    expect(() => resolveApiUrl("http://192.168.1.150:3000", false)).toThrow("must use HTTPS");
+  });
+
   it("normalizes a secure production endpoint", () => {
     expect(resolveApiUrl("https://api.example.com/", false)).toBe(
       "https://api.example.com",

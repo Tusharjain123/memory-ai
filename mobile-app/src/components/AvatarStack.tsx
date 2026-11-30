@@ -1,32 +1,28 @@
-import { StyleSheet, Text, View } from "react-native";
-import { useAppTheme } from "../theme";
+import { StyleSheet, View } from "react-native";
+import { Text } from "./Text";
+import { pastelFor, useAppTheme } from "../theme";
 
 export function personInitials(name: string): string {
   const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-// Stable soft tints so the same person keeps the same colour.
-const TINTS = ["#DDF7F2", "#E3E9FF", "#FFE8D9", "#F3E3FF", "#FFF3C9", "#DFF1FF"];
-const INKS = ["#0B8E7D", "#3A4FB8", "#C2581B", "#7B3FB0", "#9A7400", "#1F6FB2"];
-
-export function avatarColors(seed: string): { background: string; ink: string } {
-  let hash = 0;
-  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  const index = Math.abs(hash) % TINTS.length;
-  return { background: TINTS[index]!, ink: INKS[index]! };
+/** Stable brand tint (rust, olive or ink) so the same person keeps the same colour. */
+export function avatarColors(seed: string, isDark = false): { background: string; ink: string } {
+  const tint = pastelFor(seed, isDark);
+  return { background: tint.soft, ink: tint.ink };
 }
 
 /** Overlapping initials, "+N" when there are more. */
 export function AvatarStack({ names, max = 3, size = 26 }: { names: string[]; max?: number; size?: number }) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   if (!names.length) return null;
   const shown = names.slice(0, max);
   const extra = names.length - shown.length;
   return (
     <View style={styles.row} accessibilityLabel={`${names.length} people`}>
       {shown.map((name, index) => {
-        const tint = avatarColors(name);
+        const tint = avatarColors(name, isDark);
         return (
           <View
             key={`${name}-${index}`}

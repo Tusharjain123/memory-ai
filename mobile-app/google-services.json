@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "820938272935",
+    "project_id": "reweave-93e28",
+    "storage_bucket": "reweave-93e28.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:820938272935:android:ba1f7eeeb623db74f6ab82",
+        "android_client_info": {
+          "package_name": "app.tryreweave"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCn2652jUoiRAy2l8KxYVdFyosE25HpTPs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:820938272935:android:918a0dd2fd5837e8f6ab82",
+        "android_client_info": {
+          "package_name": "app.tryreweave.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCn2652jUoiRAy2l8KxYVdFyosE25HpTPs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

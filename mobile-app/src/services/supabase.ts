@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 import { CLOUD_CONFIG } from "../config/cloud";
+import { desktopAccount, isDesktop } from "../platform/desktop";
 import { createChunkedSecureStorage } from "./secureSessionStorage";
 
 let client: SupabaseClient | null | undefined;
@@ -12,6 +13,13 @@ export function getSupabase(): SupabaseClient | null {
   if (client !== undefined) return client;
   if (!CLOUD_CONFIG) {
     client = null;
+    return client;
+  }
+  if (isDesktop()) {
+    // The desktop shell owns the session and refreshes it; never refresh here too.
+    client = createClient(CLOUD_CONFIG.supabaseUrl, CLOUD_CONFIG.supabasePublishableKey, {
+      accessToken: async () => (await desktopAccount())?.accessToken ?? null,
+    });
     return client;
   }
   const created = createClient(CLOUD_CONFIG.supabaseUrl, CLOUD_CONFIG.supabasePublishableKey, {

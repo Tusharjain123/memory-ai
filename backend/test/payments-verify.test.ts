@@ -7,11 +7,15 @@ vi.mock("../src/payments/dodo.client.js", async (original) => ({
   ...(await original<typeof import("../src/payments/dodo.client.js")>()),
   getPayment: vi.fn(),
 }));
-vi.mock("../src/wallet/packs.js", async (original) => ({
-  ...(await original<typeof import("../src/wallet/packs.js")>()),
-  walletPacks: () => [],
-  findPack: (id: string) => (id === "plus" ? { id: "plus", productId: "pdt_plus", priceCents: 1500, creditMicros: 10_000_000 } : undefined),
-}));
+
+/** One token pack in the catalog: "plus" for $15 (10,000 tokens). */
+const pricing = {
+  catalog: async () => ({
+    source: "table" as const,
+    limits: { free: { folders: 3 }, pro: { folders: null } },
+    items: [{ id: "plus", kind: "token_pack" as const, name: "Plus", interval: null, priceMinor: 1500, currency: "USD", dodoProductId: "pdt_plus", googlePlayProductId: null, active: true, sortOrder: 0, badge: null }],
+  }),
+};
 
 
 const payment = {
@@ -24,7 +28,7 @@ const payment = {
 
 function service() {
   const wallet = { applyTransaction: vi.fn(async () => ({})) };
-  const payments = new PaymentsService(wallet as never);
+  const payments = new PaymentsService(wallet as never, {} as never, pricing as never);
   vi.spyOn(payments as never, "markPayment" as never).mockResolvedValue(undefined as never);
   return { wallet, payments };
 }

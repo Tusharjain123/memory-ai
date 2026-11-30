@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import Svg, { Circle } from "react-native-svg";
 import { fonts, radii, shadows, spacing, typeScale, useAppTheme } from "../theme";
 
@@ -12,14 +13,14 @@ export type ChecklistItem = {
 };
 
 function ProgressRing({ done, total, size = 46 }: { done: number; total: number; size?: number }) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const stroke = 5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={isDark ? "rgba(255,255,255,0.12)" : colors.line} strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={colors.line} strokeWidth={stroke} fill="none" />
         {done > 0 ? <Circle
           cx={size / 2}
           cy={size / 2}
@@ -55,7 +56,7 @@ export function GettingStartedCard({ items, onDismiss }: { items: ChecklistItem[
           </Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Hide getting started" hitSlop={10} onPress={onDismiss}>
-          <Ionicons name="close" size={20} color={colors.faint} />
+          <Ionicons name="close-outline" size={20} color={colors.faint} />
         </Pressable>
       </View>
       <View style={styles.list}>
@@ -70,10 +71,10 @@ export function GettingStartedCard({ items, onDismiss }: { items: ChecklistItem[
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
           >
             <View style={[styles.check, item.done ? { backgroundColor: colors.accent, borderColor: colors.accent } : { borderColor: colors.line }]}>
-              {item.done ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : <Ionicons name={item.icon} size={13} color={colors.muted} />}
+              {item.done ? <Ionicons name="checkmark-outline" size={14} color={colors.onAccent} /> : <Ionicons name={item.icon} size={13} color={colors.muted} />}
             </View>
             <Text style={[styles.rowText, { color: item.done ? colors.faint : colors.ink }, item.done && styles.struck]}>{item.label}</Text>
-            {item.done ? null : <Ionicons name="chevron-forward" size={16} color={colors.faint} />}
+            {item.done ? null : <Ionicons name="chevron-forward-outline" size={16} color={colors.faint} />}
           </Pressable>
         ))}
       </View>

@@ -3,7 +3,7 @@ import { MIGRATION_5, MIGRATION_6, MIGRATION_7, MIGRATION_8, MIGRATION_9, MIGRAT
 
 describe("people profile migration", () => {
   it("adds editable profile fields and stable speaker mappings", () => {
-    expect(SCHEMA_VERSION).toBe(11);
+    expect(SCHEMA_VERSION).toBe(17);
     expect(MIGRATION_5).toContain("ADD COLUMN relationship");
     expect(MIGRATION_5).toContain("ADD COLUMN email");
     expect(MIGRATION_5).toContain("ADD COLUMN phone");

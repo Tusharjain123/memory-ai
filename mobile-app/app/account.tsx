@@ -1,14 +1,22 @@
+import { usePlanTier } from "../src/services/plan";
+import { NotificationSettings } from "../src/components/NotificationSettings";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import * as Haptics from "expo-haptics";
 import { useCallback, type ComponentProps, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useState } from "react";
 import { getUserProfile, type UserProfile } from "../src/db/profile";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useThemeStore, type ThemePreference } from "../src/store/useThemeStore";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
+import { APP_NAME } from "../src/config/brand";
+import { isDesktop } from "../src/platform/desktop";
+import { useDesktopUi } from "../src/components/desktop/desktopUi";
+import { formatKeys, shortcut } from "../src/components/desktop/shortcuts";
+import { AccountSummary } from "../src/components/AccountSummary";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -42,7 +50,7 @@ function SettingsRow({ icon, title, body, value, danger = false, last = false, o
         {body ? <Text style={[styles.rowBody, { color: colors.muted }]}>{body}</Text> : null}
       </View>
       {value ? <Text style={[styles.rowValue, { color: colors.muted }]}>{value}</Text> : null}
-      {onPress ? <Ionicons name="chevron-forward" size={18} color={colors.faint} /> : null}
+      {onPress ? <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} /> : null}
     </>
   );
   const shared = [styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }];
@@ -83,7 +91,7 @@ function ThemeOptionRow({
         <Text style={[styles.rowBody, { color: colors.muted }]}>{option.body}</Text>
       </View>
       <Ionicons
-        name={selected ? "checkmark-circle" : "ellipse-outline"}
+        name={selected ? "checkmark-circle-outline" : "ellipse-outline"}
         size={22}
         color={selected ? colors.accent : colors.faint}
       />
@@ -97,6 +105,7 @@ export default function AccountScreen() {
   const setPreference = useThemeStore((state) => state.setPreference);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const cloud = useAuthStore();
+  const tier = usePlanTier();
   const cloudBody = cloud.status === "signedIn"
     ? `${cloud.email ?? "Connected"} · cloud storage ${cloud.cloudSyncEnabled ? "on" : "off"}`
     : "Optional: back up folders and use credits";
@@ -123,7 +132,10 @@ export default function AccountScreen() {
         <Ionicons name="create-outline" size={21} color={colors.accent} />
       </Pressable>
 
-      <SettingsGroup title="APPEARANCE">
+      {/* Desktop keeps these in the sidebar. */}
+      {isDesktop() ? null : <AccountSummary />}
+
+      <SettingsGroup title="Appearance">
         {THEME_OPTIONS.map((option, index) => (
           <ThemeOptionRow
             key={option.value}
@@ -135,14 +147,32 @@ export default function AccountScreen() {
         ))}
       </SettingsGroup>
 
+      <NotificationSettings />
+
       {cloud.status !== "unavailable" ? (
-        <SettingsGroup title="CLOUD">
+        <SettingsGroup title="Cloud">
+          {cloud.status === "signedIn" ? (
+            <SettingsRow
+              icon="sparkles-outline"
+              title="Your plan"
+              body={tier === "pro" ? "Reweave Pro · sync, meeting bot, unlimited folders" : "Free · upgrade for sync, the meeting bot and more"}
+              onPress={() => router.push("/plan" as never)}
+            />
+          ) : null}
           <SettingsRow
             icon="wallet-outline"
             title="Wallet"
-            body={cloud.status === "signedIn" ? "Tokens, top-ups and usage" : "Sign in to get 5,000 free tokens"}
+            body={cloud.status === "signedIn" ? "Tokens, top-ups and usage" : "Sign in. New accounts get 5,000 free tokens"}
             onPress={() => router.push("/wallet" as never)}
           />
+          {cloud.status === "signedIn" ? (
+            <SettingsRow
+              icon="paper-plane-outline"
+              title="Send bot to a meeting"
+              body="Paste a Google Meet link that isn’t in your calendar"
+              onPress={() => useDesktopUi.getState().setBot(true)}
+            />
+          ) : null}
           {cloud.status === "signedIn" ? (
             <SettingsRow
               icon="videocam-outline"
@@ -163,7 +193,16 @@ export default function AccountScreen() {
         </SettingsGroup>
       ) : null}
 
-      <SettingsGroup title="GENERAL">
+      <SettingsGroup title="General">
+        {isDesktop() ? (
+          <SettingsRow
+            icon="keypad-outline"
+            title="Keyboard shortcuts"
+            body={`Search from anywhere with ${formatKeys(shortcut("quickSearch").keys)}`}
+            value={formatKeys(shortcut("help").keys)}
+            onPress={() => useDesktopUi.getState().setHelp(true)}
+          />
+        ) : null}
         <SettingsRow icon="person-outline" title="Edit profile" body="Name, role, goals and contact details" onPress={() => router.push("/profile")} />
         <SettingsRow icon="folder-outline" title="Folders" body="Group memories by project, person or topic" onPress={() => router.push("/folders" as never)} />
         <SettingsRow icon="people-outline" title="People" body="People remembered from your conversations" onPress={() => router.push("/people")} />
@@ -171,14 +210,14 @@ export default function AccountScreen() {
         <SettingsRow last icon="archive-outline" title="Saved recordings" body="Continue recordings waiting to process" onPress={() => router.push("/pending")} />
       </SettingsGroup>
 
-      <SettingsGroup title="SUPPORT & LEGAL">
-        <SettingsRow icon="chatbubble-ellipses-outline" title="Send feedback" body="Report a problem or suggest what Memory should do next" onPress={() => router.push("/feedback" as never)} />
+      <SettingsGroup title="Support and legal">
+        <SettingsRow icon="chatbubble-ellipses-outline" title="Send feedback" body={`Report a problem or suggest what ${APP_NAME} should do next`} onPress={() => router.push("/feedback" as never)} />
         <SettingsRow icon="document-text-outline" title="Terms of use" onPress={() => router.push("/terms")} />
         <SettingsRow icon="help-circle-outline" title="Help & privacy notes" body="How recording, processing, and storage work" onPress={() => router.push("/settings")} />
-        <SettingsRow last icon="information-circle-outline" title="About Memory AI" body="What Memory does and how it works" value={`v${Constants.expoConfig?.version ?? "0.1.0"}`} onPress={() => router.push("/about")} />
+        <SettingsRow last icon="information-circle-outline" title={`About ${APP_NAME}`} body={`What ${APP_NAME} does and how it works`} value={`v${Constants.expoConfig?.version ?? "0.1.0"}`} onPress={() => router.push("/about")} />
       </SettingsGroup>
 
-      <Text style={[styles.footer, { color: colors.faint }]}>Your profile is optional. Memory AI never requires an account; connecting Google only adds cloud features.</Text>
+      <Text style={[styles.footer, { color: colors.faint }]}>Your profile is optional. {APP_NAME} never requires an account; connecting Google only adds cloud features.</Text>
     </ScrollView>
   );
 }
@@ -192,7 +231,7 @@ const styles = StyleSheet.create({
   name: { fontSize: typeScale.bodyLarge, fontWeight: "800" },
   profileDetail: { fontSize: typeScale.caption, marginTop: 4 },
   groupSection: { marginTop: spacing.xl },
-  groupTitle: { fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginLeft: spacing.xs, marginBottom: spacing.xs },
+  groupTitle: { fontSize: 11, fontWeight: "800", marginLeft: spacing.xs, marginBottom: spacing.xs },
   groupCard: { borderWidth: 1, borderRadius: radii.lg, overflow: "hidden" },
   row: { minHeight: 76, flexDirection: "row", alignItems: "center", gap: spacing.sm, marginHorizontal: spacing.md, paddingVertical: spacing.sm },
   rowIcon: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center" },

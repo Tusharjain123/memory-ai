@@ -1,3 +1,4 @@
+import { NotificationsModule } from "./notifications/notifications.module.js";
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { HealthController } from "./health.controller.js";
@@ -8,6 +9,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { WalletModule } from "./wallet/wallet.module.js";
 import { GoogleModule } from "./google/google.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
+import { MeetingsModule } from "./meetings/meetings.module.js";
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { PaymentsModule } from "./payments/payments.module.js";
     WalletModule,
     GoogleModule,
     PaymentsModule,
+    MeetingsModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
 })

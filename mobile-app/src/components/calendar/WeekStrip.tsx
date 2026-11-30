@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useRef } from "react";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../Text";
 import type { GridDay } from "../../utils/calendarGrid";
 import { radii, useAppTheme } from "../../theme";
 
@@ -27,7 +28,7 @@ export function WeekStrip({
   onSelect: (day: GridDay) => void;
   onShiftWeek: (delta: number) => void;
 }) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const shift = useRef(new Animated.Value(0)).current;
   const onShiftRef = useRef(onShiftWeek);
   onShiftRef.current = onShiftWeek;
@@ -69,30 +70,20 @@ export function WeekStrip({
             }}
             style={({ pressed }) => [
               styles.day,
-              selected
-                ? { backgroundColor: colors.ink }
-                : { backgroundColor: isDark ? colors.surface : colors.surface, borderColor: today ? colors.accent : colors.line, borderWidth: today ? 1.5 : StyleSheet.hairlineWidth },
-              pressed && !selected && { opacity: 0.7 },
+              selected && !today && { backgroundColor: colors.surfaceMuted },
+              pressed && { opacity: 0.7 },
             ]}
           >
-            <Text style={[styles.weekday, { color: selected ? colors.background : colors.muted }, selected && { opacity: 0.75 }]}>
+            <Text style={[styles.weekday, { color: colors.faint }]}>
               {day.date.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 3)}
             </Text>
-            <Text style={[styles.date, { color: selected ? colors.background : today ? colors.accent : colors.ink }]}>
-              {day.date.getDate()}
-            </Text>
-            <View
-              style={[
-                styles.dot,
-                {
-                  backgroundColor: marker === "ready"
-                    ? colors.accent
-                    : marker === "meeting"
-                      ? (selected ? colors.background : colors.muted)
-                      : "transparent",
-                },
-              ]}
-            />
+            {/* Today sits in an emerald circle; a selected day gets a quiet fill. */}
+            <View style={[styles.circle, today && { backgroundColor: colors.accent }]}>
+              <Text style={[styles.date, { color: today ? colors.onAccent : colors.ink }]}>
+                {day.date.getDate()}
+              </Text>
+            </View>
+            <View style={[styles.dot, { backgroundColor: marker ? colors.faint : "transparent" }]} />
           </Pressable>
         );
       })}
@@ -101,9 +92,10 @@ export function WeekStrip({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 6 },
-  day: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: radii.md, gap: 3 },
-  weekday: { fontSize: 11, fontWeight: "700" },
-  date: { fontSize: 18, fontWeight: "800" },
-  dot: { width: 5, height: 5, borderRadius: 3 },
+  row: { flexDirection: "row", gap: 4 },
+  day: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: radii.sm, gap: 4 },
+  weekday: { fontSize: 12, fontWeight: "500" },
+  circle: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  date: { fontSize: 16, fontWeight: "600" },
+  dot: { width: 4, height: 4, borderRadius: 2 },
 });

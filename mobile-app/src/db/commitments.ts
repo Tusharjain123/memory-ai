@@ -6,6 +6,8 @@ import type {
   MemoryClass,
 } from "../contracts";
 import { getDatabase } from "./database";
+import { refreshKnowledgeForRow } from "./knowledge";
+import { displayNameSql, displayPersonName } from "./personName";
 
 export type CommitmentRecord = {
   id: string;
@@ -27,6 +29,8 @@ export type CommitmentRecord = {
   startMs: number | null;
   speakerLabel: string | null;
   expiresAt: string | null;
+  /** When to remind (synced to every device); null when none is set. */
+  remindAt: string | null;
   recordingUri: string | null;
   createdAt: string;
   updatedAt: string;
@@ -54,6 +58,7 @@ type CommitmentRow = {
   start_ms: number | null;
   speaker_label: string | null;
   expires_at: string | null;
+  remind_at: string | null;
   recording_uri: string | null;
   created_at: string;
   updated_at: string;
@@ -80,6 +85,7 @@ function mapRow(row: CommitmentRow): CommitmentRecord {
     startMs: row.start_ms,
     speakerLabel: row.speaker_label,
     expiresAt: row.expires_at,
+    remindAt: row.remind_at,
     recordingUri: row.recording_uri,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -88,9 +94,9 @@ function mapRow(row: CommitmentRow): CommitmentRecord {
 
 const SELECT_COMMITMENT = `
 SELECT cm.id,cm.conversation_id,c.title conversation_title,cm.text,cm.direction,
-       cm.owner_person_id,op.name owner_name,cm.counterparty_person_id,cp.name counterparty_name,
+       cm.owner_person_id,${displayNameSql("op")} owner_name,cm.counterparty_person_id,${displayNameSql("cp")} counterparty_name,
        cm.due_at,cm.confidence,cm.status,cm.memory_class,cm.approval_status,
-       cm.segment_id,cm.quote,cm.start_ms,cm.speaker_label,cm.expires_at,
+       cm.segment_id,cm.quote,cm.start_ms,cm.speaker_label,cm.expires_at,cm.remind_at,
        c.recording_uri,cm.created_at,cm.updated_at
 FROM commitments cm
 JOIN conversations c ON c.id = cm.conversation_id
@@ -204,9 +210,99 @@ export async function setCommitmentStatus(
     new Date().toISOString(),
     id,
   );
+  await refreshKnowledgeForRow("commitments", id);
+  emitCommitmentsChanged();
+}
+
+/**
+ * Sets or clears a promise's reminder. Clearing "already shown" lets a new
+ * time ring again on this device. Completing a promise keeps its reminder
+ * value (so Undo restores it); only open promises ever ring.
+ */
+export async function setCommitmentReminder(id: string, remindAt: string | null): Promise<void> {
+  if (remindAt !== null && Number.isNaN(Date.parse(remindAt))) throw new Error("Invalid reminder time");
+  const database = await getDatabase();
+  await database.runAsync(
+    "UPDATE commitments SET remind_at=?, reminded_at=NULL, updated_at=? WHERE id=?",
+    remindAt === null ? null : new Date(remindAt).toISOString(),
+    new Date().toISOString(),
+    id,
+  );
+  await refreshKnowledgeForRow("commitments", id);
+  emitCommitmentsChanged();
+}
+
+export type ReminderRecord = {
+  id: string;
+  conversationId: string;
+  text: string;
+  remindAt: string;
+  remindedAt: string | null;
+  personName: string | null;
+  direction: CommitmentDirection;
+};
+
+/** Open, kept promises that have a reminder, soonest first. */
+export async function listReminders(): Promise<ReminderRecord[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<{
+    id: string; conversation_id: string; text: string; remind_at: string; reminded_at: string | null;
+    direction: CommitmentDirection; owner_name: string | null; counterparty_name: string | null;
+  }>(
+    `SELECT cm.id, cm.conversation_id, cm.text, cm.remind_at, cm.reminded_at, cm.direction,
+            ${displayNameSql("op")} owner_name, ${displayNameSql("cp")} counterparty_name
+     FROM commitments cm
+     LEFT JOIN people op ON op.id = cm.owner_person_id
+     LEFT JOIN people cp ON cp.id = cm.counterparty_person_id
+     WHERE cm.remind_at IS NOT NULL
+       AND cm.status IN ('proposed','confirmed')
+       AND cm.approval_status IN ('approved','corrected')
+     ORDER BY cm.remind_at`,
+  );
+  return rows.map((row) => {
+    const owedByMe = row.direction === "i_owe" || row.direction === "mutual";
+    return {
+      id: row.id,
+      conversationId: row.conversation_id,
+      text: row.text,
+      remindAt: row.remind_at,
+      remindedAt: row.reminded_at,
+      direction: row.direction,
+      personName: owedByMe ? row.counterparty_name : row.owner_name,
+    };
+  });
+}
+
+/** This device showed the reminder (never synced). */
+export async function markReminderShown(id: string, at = new Date()): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync("UPDATE commitments SET reminded_at=? WHERE id=?", at.toISOString(), id);
+}
+
+const commitmentListeners = new Set<() => void>();
+
+/** Promise status or reminder changed on this device (sync and reminders listen). */
+export function onCommitmentsChanged(listener: () => void): () => void {
+  commitmentListeners.add(listener);
+  return () => { commitmentListeners.delete(listener); };
+}
+
+function emitCommitmentsChanged(): void {
+  for (const listener of commitmentListeners) {
+    try { listener(); } catch { /* a broken listener must not stop the others */ }
+  }
 }
 
 export async function setCommitmentApproval(
+  id: string,
+  approvalStatus: ApprovalStatus,
+  patch?: { text?: string; expiresAt?: string | null },
+): Promise<void> {
+  await writeCommitmentApproval(id, approvalStatus, patch);
+  await refreshKnowledgeForRow("commitments", id);
+}
+
+async function writeCommitmentApproval(
   id: string,
   approvalStatus: ApprovalStatus,
   patch?: { text?: string; expiresAt?: string | null },
@@ -297,7 +393,7 @@ export async function getFollowUpBrief(personId: string): Promise<FollowUpBrief 
     new Date().toISOString(),
   );
   return {
-    personName: person.is_placeholder ? person.name.split(" · ")[0] ?? person.name : person.name,
+    personName: displayPersonName(person.name, person.is_placeholder),
     lastConversationTitle: last?.title ?? null,
     lastConversationAt: last?.created_at ?? null,
     iOwe: commitments

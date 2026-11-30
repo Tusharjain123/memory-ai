@@ -1,5 +1,4 @@
 import { getDatabase } from "./database";
-import { cosineSimilarity } from "../search/similarity";
 
 export type DashboardAnalytics = {
   totalConversations: number;
@@ -22,6 +21,12 @@ export type SearchMemory = {
   speakerLabel?: string | null;
   recordingUri?: string | null;
   confidence?: string | null;
+  /** passage | summary | commitment | memory | decision, from the knowledge index. */
+  docType?: string;
+  /** "pending" = AI-extracted and not yet reviewed by the user. */
+  status?: "confirmed" | "pending";
+  /** When the conversation happened (ISO). */
+  occurredAt?: string;
 };
 
 export type PersonMemory = {
@@ -30,14 +35,6 @@ export type PersonMemory = {
   conversationCount: number;
   lastInteractionAt: string;
   topics: string[];
-};
-
-type EmbeddingRow = {
-  source_id: string;
-  conversation_id: string;
-  title: string;
-  text: string;
-  vector_json: string;
 };
 
 export async function getDashboardAnalytics(): Promise<DashboardAnalytics> {
@@ -112,121 +109,4 @@ export async function listPeople(): Promise<PersonMemory[]> {
     people.set(row.id, current);
   }
   return [...people.values()];
-}
-
-export async function semanticSearch(
-  queryVector: number[],
-  queryModel: string,
-  limit = 12,
-  conversationId?: string,
-): Promise<SearchMemory[]> {
-  const database = await getDatabase();
-  const rows = await database.getAllAsync<EmbeddingRow>(
-    `SELECT e.source_id,e.conversation_id,e.text,e.vector_json,c.title
-     FROM embeddings e JOIN conversations c ON c.id=e.conversation_id
-     WHERE e.model=?
-     ${conversationId ? "AND e.conversation_id=?" : ""}`,
-    queryModel,
-    ...(conversationId ? [conversationId] : []),
-  );
-  return rows
-    .map((row) => ({
-      id: row.source_id,
-      conversationId: row.conversation_id,
-      title: row.title,
-      text: row.text,
-      score: cosineSimilarity(queryVector, JSON.parse(row.vector_json) as number[]),
-    }))
-    .sort((left, right) => right.score - left.score)
-    .slice(0, limit);
-}
-
-export async function keywordSearch(query: string, limit = 20): Promise<SearchMemory[]> {
-  const database = await getDatabase();
-  const term = `%${query.trim()}%`;
-  const [segments, commitments, memories] = await Promise.all([
-    database.getAllAsync<{
-      id: string; conversation_id: string; title: string; text: string;
-    }>(
-      `SELECT s.id,s.conversation_id,c.title,s.clean_text text
-       FROM transcript_segments s JOIN conversations c ON c.id=s.conversation_id
-       WHERE s.clean_text LIKE ? OR c.title LIKE ? OR c.summary LIKE ?
-       ORDER BY c.created_at DESC LIMIT ?`,
-      term, term, term, limit,
-    ),
-    database.getAllAsync<{
-      id: string; conversation_id: string; title: string; text: string;
-      quote: string | null; start_ms: number | null; speaker_label: string | null;
-      recording_uri: string | null; confidence: string;
-    }>(
-      `SELECT cm.id,cm.conversation_id,c.title,
-              ('Commitment: ' || cm.text) text,
-              cm.quote, cm.start_ms, cm.speaker_label, c.recording_uri, cm.confidence
-       FROM commitments cm JOIN conversations c ON c.id=cm.conversation_id
-       WHERE cm.approval_status IN ('approved','corrected')
-         AND (cm.text LIKE ? OR IFNULL(cm.quote,'') LIKE ?)
-       ORDER BY cm.updated_at DESC LIMIT ?`,
-      term, term, Math.ceil(limit / 2),
-    ),
-    database.getAllAsync<{
-      id: string; conversation_id: string; title: string; text: string;
-      quote: string | null; start_ms: number | null; speaker_label: string | null;
-      recording_uri: string | null; confidence: string;
-    }>(
-      `SELECT pm.id,pm.conversation_id,c.title,
-              ('Remembered: ' || pm.text) text,
-              pm.quote, pm.start_ms, pm.speaker_label, c.recording_uri, pm.confidence
-       FROM person_memories pm JOIN conversations c ON c.id=pm.conversation_id
-       WHERE pm.approval_status IN ('approved','corrected')
-         AND (pm.text LIKE ? OR IFNULL(pm.quote,'') LIKE ?)
-       ORDER BY pm.updated_at DESC LIMIT ?`,
-      term, term, Math.ceil(limit / 2),
-    ),
-  ]);
-  return [
-    ...commitments.map((row) => ({
-      id: row.id,
-      conversationId: row.conversation_id,
-      title: row.title,
-      text: row.text,
-      score: 1.2,
-      quote: row.quote,
-      startMs: row.start_ms,
-      speakerLabel: row.speaker_label,
-      recordingUri: row.recording_uri,
-      confidence: row.confidence,
-    })),
-    ...memories.map((row) => ({
-      id: row.id,
-      conversationId: row.conversation_id,
-      title: row.title,
-      text: row.text,
-      score: 1.1,
-      quote: row.quote,
-      startMs: row.start_ms,
-      speakerLabel: row.speaker_label,
-      recordingUri: row.recording_uri,
-      confidence: row.confidence,
-    })),
-    ...segments.map((row) => ({
-      id: row.id,
-      conversationId: row.conversation_id,
-      title: row.title,
-      text: row.text,
-      score: 1,
-    })),
-  ].slice(0, limit);
-}
-
-export async function getConversationContext(conversationId: string): Promise<SearchMemory[]> {
-  const database = await getDatabase();
-  const rows = await database.getAllAsync<{
-    id: string; conversation_id: string; title: string; text: string;
-  }>(
-    `SELECT s.id,s.conversation_id,c.title,s.clean_text text
-     FROM transcript_segments s JOIN conversations c ON c.id=s.conversation_id
-     WHERE s.conversation_id=? ORDER BY s.start_ms LIMIT 30`,
-    conversationId,
-  );
-  return rows.map((row) => ({ ...row, conversationId: row.conversation_id, score: 1 }));
 }

@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "memory-ai.db";
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 17;
 
 export const MIGRATION_1 = `
 PRAGMA journal_mode = WAL;
@@ -345,4 +345,194 @@ ALTER TABLE pending_recordings ADD COLUMN calendar_event_json TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_conversations_external_id
 ON conversations(external_id) WHERE external_id IS NOT NULL;
+`;
+
+/**
+ * Person identity + knowledge graph.
+ *
+ * - `people` is rebuilt without UNIQUE(name): two different people can share a
+ *   name, so a name match only suggests identity. Must run with foreign keys
+ *   OFF, otherwise DROP TABLE people would cascade-delete their links.
+ * - `person_aliases` keeps old names after renames/merges so search still finds them.
+ * - `knowledge_docs` + `knowledge_fts` are the searchable evidence (passages,
+ *   summaries, commitments, facts, decisions); `knowledge_edges` is the graph
+ *   linking people, meetings, evidence and topics. Both are derived data,
+ *   rebuilt per conversation by src/db/knowledge.ts.
+ * - `knowledge_index_state` makes indexing durable: anything not `ready` at the
+ *   current version is (re)indexed on the next run, including after a crash.
+ */
+export const MIGRATION_12 = `
+CREATE TABLE people_v12 (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  last_interaction_at TEXT NOT NULL,
+  relationship TEXT,
+  email TEXT,
+  phone TEXT,
+  notes TEXT,
+  updated_at TEXT NOT NULL DEFAULT '',
+  is_placeholder INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT INTO people_v12
+  (id,name,last_interaction_at,relationship,email,phone,notes,updated_at,is_placeholder)
+SELECT id,name,last_interaction_at,relationship,email,phone,notes,updated_at,is_placeholder
+FROM people;
+
+DROP TABLE people;
+ALTER TABLE people_v12 RENAME TO people;
+
+CREATE INDEX IF NOT EXISTS idx_people_name ON people(name COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS person_aliases (
+  person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  alias TEXT NOT NULL COLLATE NOCASE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (person_id, alias)
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_aliases_alias ON person_aliases(alias COLLATE NOCASE);
+
+CREATE TABLE IF NOT EXISTS knowledge_docs (
+  id TEXT PRIMARY KEY NOT NULL,
+  conversation_id TEXT NOT NULL,
+  doc_type TEXT NOT NULL,
+  status TEXT NOT NULL,
+  title TEXT NOT NULL,
+  text TEXT NOT NULL,
+  ordinal INTEGER NOT NULL DEFAULT 0,
+  segment_ids_json TEXT NOT NULL DEFAULT '[]',
+  start_ms INTEGER,
+  speaker_label TEXT,
+  quote TEXT,
+  confidence TEXT,
+  occurred_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_knowledge_docs_conversation
+  ON knowledge_docs(conversation_id, doc_type, ordinal);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+  doc_id UNINDEXED,
+  conversation_id UNINDEXED,
+  title,
+  people,
+  body,
+  tokenize = 'unicode61 remove_diacritics 2',
+  prefix = '3'
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_edges (
+  conversation_id TEXT NOT NULL,
+  src_type TEXT NOT NULL,
+  src_id TEXT NOT NULL,
+  relation TEXT NOT NULL,
+  dst_type TEXT NOT NULL,
+  dst_id TEXT NOT NULL,
+  PRIMARY KEY (src_type, src_id, relation, dst_type, dst_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_knowledge_edges_dst
+  ON knowledge_edges(dst_type, dst_id, relation);
+CREATE INDEX IF NOT EXISTS idx_knowledge_edges_conversation
+  ON knowledge_edges(conversation_id);
+
+CREATE TABLE IF NOT EXISTS knowledge_index_state (
+  conversation_id TEXT PRIMARY KEY NOT NULL,
+  version INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  error TEXT,
+  updated_at TEXT NOT NULL
+);
+
+ALTER TABLE ask_turns ADD COLUMN scope_json TEXT;
+`;
+
+/**
+ * Memory sync bookkeeping (cloud sync on): the content hash each memory had
+ * when it last matched the cloud, so edits are found by comparison instead of
+ * dirty flags on every table. A row whose memory is gone is a pending delete.
+ */
+export const MIGRATION_13 = `
+CREATE TABLE IF NOT EXISTS memory_sync (
+  conversation_id TEXT PRIMARY KEY NOT NULL,
+  hash TEXT NOT NULL,
+  synced_at TEXT NOT NULL
+);
+`;
+
+/**
+ * Ask chats (on this device only): each global Ask question belongs to a chat,
+ * so "New chat" starts fresh and older chats stay in the history. Questions
+ * asked before chats existed are kept together as one "Earlier questions"
+ * chat. Per-memory questions (conversation_id set) are unchanged.
+ */
+export const MIGRATION_14 = `
+CREATE TABLE IF NOT EXISTS ask_chats (
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ask_chats_updated
+  ON ask_chats(updated_at);
+
+ALTER TABLE ask_turns ADD COLUMN chat_id TEXT REFERENCES ask_chats(id) ON DELETE CASCADE;
+
+CREATE INDEX IF NOT EXISTS idx_ask_turns_chat
+  ON ask_turns(chat_id, created_at);
+
+INSERT OR IGNORE INTO ask_chats (id, title, created_at, updated_at)
+  SELECT 'earlier-questions', 'Earlier questions', MIN(created_at), MAX(updated_at)
+  FROM ask_turns
+  WHERE conversation_id IS NULL
+  GROUP BY conversation_id;
+
+UPDATE ask_turns SET chat_id = 'earlier-questions'
+  WHERE conversation_id IS NULL AND chat_id IS NULL;
+`;
+
+/**
+ * Your own notes about a person (their knowledge base), on this device only.
+ * Unlike person_memories they don't come from a recording, so there is no
+ * conversation. They're also indexed for Ask (see db/personNotes).
+ */
+export const MIGRATION_15 = `
+CREATE TABLE IF NOT EXISTS person_notes (
+  id TEXT PRIMARY KEY NOT NULL,
+  person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'note',
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_notes_person
+  ON person_notes(person_id, updated_at);
+`;
+
+/**
+ * Each person's living profile (their knowledge base), rewritten by the AI as
+ * new conversations with them arrive. covered_json lists the conversations
+ * already folded in, so each meeting is merged exactly once.
+ */
+export const MIGRATION_16 = `
+CREATE TABLE IF NOT EXISTS person_profiles (
+  person_id TEXT PRIMARY KEY NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  profile_json TEXT NOT NULL,
+  covered_json TEXT NOT NULL DEFAULT '[]',
+  updated_at TEXT NOT NULL
+);
+`;
+
+/**
+ * Promise reminders. remind_at travels with the memory (synced, so every
+ * device reminds); reminded_at is this device's "already shown" mark and
+ * never leaves the device (memoryBundles LOCAL_COLUMNS).
+ */
+export const MIGRATION_17 = `
+ALTER TABLE commitments ADD COLUMN remind_at TEXT;
+ALTER TABLE commitments ADD COLUMN reminded_at TEXT;
+CREATE INDEX IF NOT EXISTS idx_commitments_remind ON commitments(remind_at);
 `;
