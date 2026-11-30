@@ -1,9 +1,11 @@
 // Web (desktop app) builds swap phone-only native modules for small web
 // versions; Android/iOS resolve exactly as before.
 const path = require("path");
-const { getDefaultConfig } = require("expo/metro-config");
+// Sentry's Expo config wraps Expo's default one and gives every bundle a debug
+// ID, so release stack traces can be matched to their uploaded source maps.
+const { getSentryExpoConfig } = require("@sentry/react-native/metro");
 
-const config = getDefaultConfig(__dirname);
+const config = getSentryExpoConfig(__dirname);
 const webShims = {
   "expo-sqlite": "src/platform/web/sqlite.ts",
   "expo-secure-store": "src/platform/web/secureStore.ts",

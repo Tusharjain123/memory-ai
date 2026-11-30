@@ -40,6 +40,8 @@ import {
 import { relativeDate } from "../src/utils/format";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { APP_NAME } from "../src/config/brand";
+import { track } from "../src/services/telemetry";
+import { latencyBucket } from "../src/services/telemetryEvents";
 
 const SUGGESTIONS: Array<{ icon: keyof typeof Ionicons.glyphMap; text: string }> = [
   { icon: "checkmark-done-outline", text: "What have I promised?" },
@@ -89,6 +91,17 @@ function recentQuestionsFromTurns(turns: AskTurn[]): string[] {
     .map((turn) => turn.question)
     .filter((question, index, items) => items.indexOf(question) === index)
     .slice(0, 4);
+}
+
+/** The same memory can come back twice (e.g. keyword and graph search); show each source once. */
+function uniqueSources<T extends { conversationId: string; id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.conversationId}:${item.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /**
@@ -184,6 +197,8 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
   async function ask(value = question, existingTurnId?: string, turnScope: AskScope = scope): Promise<void> {
     const clean = value.trim();
     if (!clean || loading) return;
+    track("ask_submitted", { scoped: isScoped(turnScope) });
+    const askedAt = Date.now();
     void Haptics.selectionAsync();
     setQuestion("");
     setLoading(true);
@@ -227,7 +242,8 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
       );
       const found = await retrieveMemories(clean, turnScope);
       const response = await askGlobalWithContext(clean, found, history, turnScope);
-      const memories = found.filter((item) => !isSyntheticMemory(item));
+      const memories = uniqueSources(found.filter((item) => !isSyntheticMemory(item)));
+      track("ask_answered", { found: response.citations.length > 0, sources: memories.length, latency: latencyBucket(Date.now() - askedAt) });
       await completeAskTurn(turnId, {
         answer: response.answer,
         citations: response.citations,
@@ -401,12 +417,12 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
                   <View style={styles.sourcesBlock}>
                     <SectionHeader title="Sources" />
                     <View style={{ gap: 10 }}>
-                      {turn.memories.slice(0, 6).map((item) => (
+                      {uniqueSources(turn.memories).slice(0, 6).map((item) => (
                         <View key={`${turn.id}:${item.conversationId}:${item.id}`}>
                           <Pressable
                             accessibilityRole="link"
                             accessibilityLabel={`Open source ${item.title}`}
-                            onPress={() => router.push(`/conversation/${item.conversationId}`)}
+                            onPress={() => { track("source_opened"); router.push(`/conversation/${item.conversationId}`); }}
                             style={({ pressed }) => [
                               styles.sourceCard,
                               { backgroundColor: colors.surface, width: "100%" },

@@ -9,6 +9,8 @@ import { BOT_NAME } from "../../services/recordingBot";
 import { useAuthStore } from "../../store/useAuthStore";
 import { radii, spacing, useAppTheme } from "../../theme";
 import { Text, TextInput } from "../Text";
+import { track } from "../../services/telemetry";
+import { durationBucket } from "../../services/telemetryEvents";
 
 /**
  * Desktop Record: no bot by default. "On this device" listens through this
@@ -105,6 +107,9 @@ export function DesktopRecordScreen() {
   const [error, setError] = useState<string | null>(null);
   const silentSince = useRef<number | null>(null);
   const [silent, setSilent] = useState(false);
+  // Last recording length seen (undefined until the first poll, which is only a baseline),
+  // to report when a desktop recording starts and ends.
+  const recordingMs = useRef<number | null | undefined>(undefined);
 
   // Recorder status every second; meetings and the last recording less often.
   useEffect(() => {
@@ -113,6 +118,10 @@ export function DesktopRecordScreen() {
       if (!alive) return;
       setStatus(next);
       const rec = next.agent?.recording;
+      // Started or stopped since the last poll (covers the menu bar and scheduled recordings too).
+      if (rec && recordingMs.current === null) track("recording_started", { source: "desktop" });
+      if (!rec && typeof recordingMs.current === "number") track("recording_finished", { source: "desktop", duration: durationBucket(recordingMs.current) });
+      recordingMs.current = rec ? rec.durationMs : null;
       // No call audio for 10 seconds: say so (the far side may not be heard).
       if (rec && !rec.paused && rec.meetingLevel < 0.005) {
         silentSince.current ??= Date.now();
@@ -155,10 +164,13 @@ export function DesktopRecordScreen() {
     if (busy) return;
     setBusy(key);
     setError(null);
+    const bot = key.startsWith("bot:") || key === "link-bot";
     try {
       await work();
+      if (bot) track("bot_sent", { ok: true });
       void desktopInvoke<Session | null>("last_recording").then(setLast).catch(() => undefined);
     } catch (cause) {
+      if (bot) track("bot_sent", { ok: false });
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(null);

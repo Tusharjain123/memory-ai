@@ -30,6 +30,9 @@ import { AskChatsPane } from "../src/components/desktop/AskChatsPane";
 import { CommandPalette } from "../src/components/desktop/CommandPalette";
 import { ShortcutsSheet } from "../src/components/desktop/ShortcutsSheet";
 import { SendBotDialog } from "../src/components/SendBotDialog";
+import { identifyUser, initTelemetry, track } from "../src/services/telemetry";
+import { initCrashReporting, withCrashReporting } from "../src/services/crashReporting";
+import { useAuthStore } from "../src/store/useAuthStore";
 import { useDesktopShortcuts } from "../src/components/desktop/useDesktopShortcuts";
 import { installDesktopFonts } from "../src/platform/desktopFonts";
 import { bindFolderSync } from "../src/services/folderSync";
@@ -40,11 +43,13 @@ import { processKnowledgeQueue } from "../src/db/knowledge";
 import { APP_NAME } from "../src/config/brand";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Before anything renders, so startup crashes are reported too.
+initCrashReporting();
 
 /** Desktop: screens opened from a list pane don't need a back arrow; the list is beside them. */
 const paneDetail = isDesktop() ? { headerBackVisible: false, headerLeft: () => null } : {};
 
-export default function RootLayout() {
+function RootLayout() {
   const { colors, isDark } = useAppTheme();
   // Reweave type (IBM Plex Mono, Sora for the wordmark); if it fails we fall back to the system font.
   // The desktop registers the same names from woff2 instead (platform/desktopFonts).
@@ -70,6 +75,28 @@ export default function RootLayout() {
   }, [hydrateTheme]);
 
   useEffect(() => bindProcessingAppState(), []);
+
+  // Usage metrics (opt-in; nothing is sent without consent and a configured key).
+  useEffect(() => {
+    void initTelemetry().then(() => {
+      track("app_opened", { cold: true });
+      const auth = useAuthStore.getState();
+      void identifyUser(auth.status === "signedIn" ? auth.userId : null);
+    });
+    const unsubscribe = useAuthStore.subscribe((state, prev) => {
+      // Only real transitions; hydrating a saved session (loading → signedIn) isn't a sign-in.
+      if (prev.status === "signedOut" && state.status === "signedIn") track("signed_in");
+      if (prev.status === "signedIn" && state.status === "signedOut") track("signed_out");
+      if (state.userId !== prev.userId) void identifyUser(state.status === "signedIn" ? state.userId : null);
+    });
+    const foreground = AppState.addEventListener("change", (state) => {
+      if (state === "active") track("app_opened", { cold: false });
+    });
+    return () => {
+      unsubscribe();
+      foreground.remove();
+    };
+  }, []);
 
   // Backfill/repair the search knowledge index (existing memories after an
   // update, or anything interrupted by a crash). Runs in the background.
@@ -216,3 +243,5 @@ function desktopPaneFor(pathname: string): DesktopPane {
   if (/^\/(people|person)(\/|$)/.test(pathname)) return "people";
   return null;
 }
+
+export default withCrashReporting(RootLayout);

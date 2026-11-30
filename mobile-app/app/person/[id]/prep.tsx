@@ -9,6 +9,7 @@ import {
 import { InlineState, SoftCard } from "../../../src/components/ui";
 import { dueLabel, relativeDate } from "../../../src/utils/format";
 import { radii, spacing, typeScale, useAppTheme } from "../../../src/theme";
+import { track } from "../../../src/services/telemetry";
 
 export default function PersonPrepScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,6 +19,7 @@ export default function PersonPrepScreen() {
 
   useFocusEffect(useCallback(() => {
     if (!id) return;
+    track("brief_opened");
     void getPersonPrepBrief(id).then(setBrief);
   }, [id]));
 

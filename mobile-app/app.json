@@ -72,6 +72,15 @@
             "backgroundColor": "#1C1A17"
           }
         }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://de.sentry.io/",
+          "project": "reweave-app",
+          "organization": "reweave",
+          "note": "Source maps upload with SENTRY_AUTH_TOKEN (an EAS sensitive env var; never commit it)."
+        }
       ]
     ],
     "experiments": {

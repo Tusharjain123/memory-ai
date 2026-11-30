@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { InsufficientBalanceError, SignInRequiredError } from "../services/apiFetch";
 import type { GoogleMeeting } from "../contracts";
 import { importedMeetings, importMeeting } from "../services/googleWorkspace";
+import { track } from "../services/telemetry";
 
 type MeetingImportsState = {
   /** eventId → progress 0–100 while importing. */
@@ -34,6 +35,7 @@ export const useMeetingImports = create<MeetingImportsState>((set, get) => ({
     setProgress(1);
     try {
       const conversationId = await importMeeting(meeting, { onProgress: setProgress });
+      track("memory_ready", { source: "meet_import", count: 1 });
       set((state) => {
         const { [meeting.eventId]: _done, ...rest } = state.progress;
         return { progress: rest, imported: { ...state.imported, [meeting.eventId]: conversationId } };

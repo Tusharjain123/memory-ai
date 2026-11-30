@@ -13,6 +13,7 @@ import { useWalletStore } from "../src/store/useWalletStore";
 import type { CheckoutOutcome } from "../src/utils/checkoutReturn";
 import { formatCents, formatTokens, minutesLabel, tokenCount } from "../src/utils/money";
 import { fonts, radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
+import { track } from "../src/services/telemetry";
 
 const POLL_INTERVAL_MS = 2_000;
 const POLL_LIMIT_MS = 30_000;
@@ -97,6 +98,7 @@ export default function WalletScreen() {
 
   async function buy(pack: WalletPack): Promise<void> {
     if (buying) return;
+    track("topup_started", { pack: pack.id });
     void Haptics.selectionAsync();
     setBuying(pack.id);
     setNotice(null);

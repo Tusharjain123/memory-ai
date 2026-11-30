@@ -7,7 +7,9 @@ import {
   type PendingRecording,
 } from "../db/pendingRecordings";
 import { saveConversation } from "../db/conversations";
-import { authorizedFetch } from "./apiFetch";
+import { authorizedFetch, InsufficientBalanceError, SignInRequiredError } from "./apiFetch";
+import { isDesktop } from "../platform/desktop";
+import { track } from "./telemetry";
 import { deliverMeetingRecordings } from "./meetingDelivery";
 import { getDeviceId } from "./deviceId";
 import { scheduleMemorySync } from "./memorySync";
@@ -36,6 +38,8 @@ export function syncMeetingRecordings(): Promise<void> {
     .then((outcome) => {
       for (const failure of outcome.failed) console.warn(`Meeting recording ${failure.sessionId} not saved: ${failure.error}`);
       if (outcome.saved.length > 0) {
+        // Recordings made by the meeting bot or the desktop recorder, delivered here.
+        track("memory_ready", { source: "meeting", count: outcome.saved.length });
         scheduleMemorySync();
         for (const listener of meetingListeners) {
           try {
@@ -144,6 +148,7 @@ async function runPending(item: PendingRecording): Promise<string> {
       item.calendarEvent ? { calendarEvent: item.calendarEvent } : {},
     );
     scheduleMemorySync();
+    track("memory_ready", { source: isDesktop() ? "desktop" : "phone", count: 1 });
     patch(item.id, {
       status: "complete",
       progress: 100,
@@ -157,6 +162,12 @@ async function runPending(item: PendingRecording): Promise<string> {
     return conversationId;
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "Processing is unavailable";
+    // A coarse stage only; the message itself never leaves the device.
+    track("processing_failed", {
+      stage: cause instanceof InsufficientBalanceError ? "balance"
+        : cause instanceof SignInRequiredError ? "signin"
+        : item.processingJobId ? "server" : "upload",
+    });
     await setPendingRecordingError(item.id, message);
     patch(item.id, {
       status: "failed",
