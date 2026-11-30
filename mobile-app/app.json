@@ -72,7 +72,8 @@
             "backgroundColor": "#1C1A17"
           }
         }
-      ]
+      ],
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true

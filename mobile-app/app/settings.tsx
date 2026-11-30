@@ -9,6 +9,7 @@ import { useRouter } from "expo-router";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { deleteAllData, isBiometricLockEnabled, setBiometricLockEnabled } from "../src/services/privacy";
 import { setUsageSharing, telemetryAvailable, useUsageSharing } from "../src/services/telemetry";
+import { crashReportingAvailable, setCrashReports, useCrashReports } from "../src/services/crashReporting";
 import { SectionHeader } from "../src/components/ui";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { APP_NAME } from "../src/config/brand";
@@ -20,6 +21,7 @@ export default function PrivacyScreen() {
   const [lockEnabled, setLockEnabled] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const usageSharing = useUsageSharing((state) => state.consent === "granted");
+  const crashReports = useCrashReports((state) => state.enabled);
   useEffect(() => { void isBiometricLockEnabled().then(setLockEnabled); }, []);
 
   async function toggleLock(value: boolean): Promise<void> {
@@ -116,6 +118,27 @@ export default function PrivacyScreen() {
             accessibilityLabel="Share usage data"
             value={usageSharing}
             onValueChange={(value) => void setUsageSharing(value)}
+            trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
+            thumbColor={colors.surfaceElevated}
+          />
+        </View>
+      ) : null}
+
+      {crashReportingAvailable ? (
+        <View style={[styles.settingCard, styles.cloudCard, { backgroundColor: colors.surface }, !isDark && shadows.card]}>
+          <View style={[styles.settingIcon, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="bug-outline" size={23} color={colors.accent} />
+          </View>
+          <View style={styles.settingCopy}>
+            <Text style={[styles.settingTitle, { color: colors.ink }]}>Send crash reports</Text>
+            <Text style={[styles.settingBody, { color: colors.muted }]}>
+              When the app crashes, send technical details so we can fix it. No recordings, transcripts, questions or names.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Send crash reports"
+            value={crashReports}
+            onValueChange={(value) => void setCrashReports(value)}
             trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
             thumbColor={colors.surfaceElevated}
           />

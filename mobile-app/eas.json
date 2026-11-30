@@ -12,7 +12,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app"
+        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "preview": {
@@ -23,7 +24,8 @@
         "credentialsSource": "remote"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app"
+        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "production": {
@@ -32,7 +34,8 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app"
+        "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       },
       "autoIncrement": true
     }

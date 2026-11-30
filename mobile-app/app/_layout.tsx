@@ -31,6 +31,7 @@ import { CommandPalette } from "../src/components/desktop/CommandPalette";
 import { ShortcutsSheet } from "../src/components/desktop/ShortcutsSheet";
 import { SendBotDialog } from "../src/components/SendBotDialog";
 import { identifyUser, initTelemetry, track } from "../src/services/telemetry";
+import { initCrashReporting, withCrashReporting } from "../src/services/crashReporting";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { useDesktopShortcuts } from "../src/components/desktop/useDesktopShortcuts";
 import { installDesktopFonts } from "../src/platform/desktopFonts";
@@ -42,11 +43,13 @@ import { processKnowledgeQueue } from "../src/db/knowledge";
 import { APP_NAME } from "../src/config/brand";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+// Before anything renders, so startup crashes are reported too.
+initCrashReporting();
 
 /** Desktop: screens opened from a list pane don't need a back arrow; the list is beside them. */
 const paneDetail = isDesktop() ? { headerBackVisible: false, headerLeft: () => null } : {};
 
-export default function RootLayout() {
+function RootLayout() {
   const { colors, isDark } = useAppTheme();
   // Reweave type (IBM Plex Mono, Sora for the wordmark); if it fails we fall back to the system font.
   // The desktop registers the same names from woff2 instead (platform/desktopFonts).
@@ -240,3 +243,5 @@ function desktopPaneFor(pathname: string): DesktopPane {
   if (/^\/(people|person)(\/|$)/.test(pathname)) return "people";
   return null;
 }
+
+export default withCrashReporting(RootLayout);

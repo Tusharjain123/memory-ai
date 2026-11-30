@@ -76,6 +76,14 @@ export default function PrivacyPolicy() {
         request times) for security and troubleshooting. We do not use advertising trackers.
       </p>
 
+      <h3>Crash reports</h3>
+      <p>
+        When the app crashes or hits an unexpected error, it sends a technical report (the error, where in the code
+        it happened, the app version and device type) so we can fix it. Reports never include your recordings,
+        transcripts, questions, memories, account details or IP address, and we don&rsquo;t record what was on your
+        screen. You can turn crash reports off in Settings &rarr; Privacy.
+      </p>
+
       <h3>Usage data (optional, off until you allow it)</h3>
       <p>
         The app asks whether you want to share anonymous usage data, and sends none unless you say yes. If you do,
@@ -108,6 +116,7 @@ export default function PrivacyPolicy() {
         <li><strong>Dodo Payments</strong>: payments and subscriptions.</li>
         <li><strong>Expo and Firebase Cloud Messaging</strong>: delivering push notifications.</li>
         <li><strong>PostHog</strong> (EU region): usage data, only if you allow it in the app.</li>
+        <li><strong>Sentry</strong> (EU region): crash reports, unless you turn them off in the app.</li>
       </ul>
       <p>
         We may also disclose information if required by law, or to protect the rights and safety of our users and

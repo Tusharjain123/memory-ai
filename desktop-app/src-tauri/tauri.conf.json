@@ -29,7 +29,7 @@
         "img-src": "'self' data: blob: https:",
         "font-src": "'self' data:",
         "media-src": "'self' blob: https: http://127.0.0.1:3000 http://localhost:3000",
-        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:3000 http://localhost:3000 https://*.supabase.co https://*.ondigitalocean.app https://*.tryreweave.app https://eu.i.posthog.com https://us.i.posthog.com"
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:3000 http://localhost:3000 https://*.supabase.co https://*.ondigitalocean.app https://*.tryreweave.app https://eu.i.posthog.com https://us.i.posthog.com https://*.ingest.de.sentry.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io"
       },
       "dangerousDisableAssetCspModification": [
         "style-src"
