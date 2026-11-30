@@ -73,7 +73,15 @@
           }
         }
       ],
-      "@sentry/react-native"
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://de.sentry.io/",
+          "project": "reweave-app",
+          "organization": "reweave",
+          "note": "Source maps upload with SENTRY_AUTH_TOKEN (an EAS sensitive env var; never commit it)."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
