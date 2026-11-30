@@ -19,6 +19,7 @@ import { APP_NAME } from "../../src/config/brand";
 import { sendBotFromThisDevice } from "../../src/services/sendBot";
 import { BOT_NAME } from "../../src/services/recordingBot";
 import { useAuthStore } from "../../src/store/useAuthStore";
+import { track } from "../../src/services/telemetry";
 
 type KnownAttendee = { id: string; name: string; conversationCount: number; lastInteractionAt: string; brief: PersonPrepBrief | null };
 
@@ -390,8 +391,10 @@ function SendBotButton({ meetUrl, colors }: { meetUrl: string; colors: AppColors
     setState({ kind: "busy" });
     try {
       await sendBotFromThisDevice(meetUrl);
+      track("bot_sent", { ok: true });
       setState({ kind: "sent" });
     } catch (cause) {
+      track("bot_sent", { ok: false });
       if (cause instanceof ProRequiredError) { setState({ kind: "idle" }); useUpgrade.getState().open("bot"); return; }
       setState({ kind: "error", message: cause instanceof Error ? cause.message : "Couldn’t send the bot. Try again." });
     }

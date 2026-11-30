@@ -8,6 +8,7 @@ import { Text } from "../src/components/Text";
 import { useRouter } from "expo-router";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { deleteAllData, isBiometricLockEnabled, setBiometricLockEnabled } from "../src/services/privacy";
+import { setUsageSharing, telemetryAvailable, useUsageSharing } from "../src/services/telemetry";
 import { SectionHeader } from "../src/components/ui";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { APP_NAME } from "../src/config/brand";
@@ -18,6 +19,7 @@ export default function PrivacyScreen() {
   const cloud = useAuthStore();
   const [lockEnabled, setLockEnabled] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const usageSharing = useUsageSharing((state) => state.consent === "granted");
   useEffect(() => { void isBiometricLockEnabled().then(setLockEnabled); }, []);
 
   async function toggleLock(value: boolean): Promise<void> {
@@ -97,6 +99,27 @@ export default function PrivacyScreen() {
           </View>
           <Ionicons name="chevron-forward-outline" size={18} color={colors.faint} />
         </Pressable>
+      ) : null}
+
+      {telemetryAvailable ? (
+        <View style={[styles.settingCard, styles.cloudCard, { backgroundColor: colors.surface }, !isDark && shadows.card]}>
+          <View style={[styles.settingIcon, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="stats-chart-outline" size={23} color={colors.accent} />
+          </View>
+          <View style={styles.settingCopy}>
+            <Text style={[styles.settingTitle, { color: colors.ink }]}>Share usage data</Text>
+            <Text style={[styles.settingBody, { color: colors.muted }]}>
+              Anonymous counts of what you use, like “a recording finished” or “a question was answered”. Never your recordings, transcripts, questions or names.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Share usage data"
+            value={usageSharing}
+            onValueChange={(value) => void setUsageSharing(value)}
+            trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
+            thumbColor={colors.surfaceElevated}
+          />
+        </View>
       ) : null}
 
       <SectionHeader title="How your data moves" />

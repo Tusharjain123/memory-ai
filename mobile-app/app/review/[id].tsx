@@ -23,6 +23,7 @@ import { EvidenceCard } from "../../src/components/EvidenceCard";
 import { InlineState, SoftCard } from "../../src/components/ui";
 import { useClipPlayer } from "../../src/hooks/useClipPlayer";
 import { radii, spacing, typeScale, useAppTheme } from "../../src/theme";
+import { track } from "../../src/services/telemetry";
 
 type ReviewItem =
   | { type: "commitment"; item: ConversationCommitment }
@@ -84,6 +85,7 @@ export default function MemoryReviewScreen() {
     approvalStatus: "approved" | "rejected" | "corrected" | "sensitive",
     text?: string,
   ): Promise<void> {
+    track("review_item", { action: approvalStatus === "rejected" ? "discarded" : "kept", type: target.type });
     if (target.type === "commitment") {
       await setCommitmentApproval(target.item.id, approvalStatus, text ? { text } : undefined);
     } else if (target.type === "decision") {

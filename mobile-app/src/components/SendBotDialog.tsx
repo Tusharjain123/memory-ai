@@ -14,6 +14,7 @@ import { BottomSheet } from "./BottomSheet";
 import { useDesktopUi } from "./desktop/desktopUi";
 import { DesktopIcon } from "./desktop/icons";
 import { Text, TextInput } from "./Text";
+import { track } from "../services/telemetry";
 
 type Result = { kind: "bot" | "computer"; url: string } | null;
 
@@ -84,8 +85,10 @@ function Body({ onClose, done, setDone }: { onClose: () => void; done: Result; s
     try {
       if (kind === "bot") await sendBotFromThisDevice(parsed.url);
       else await desktopInvoke("record_link", { meetingUrl: parsed.url });
+      if (kind === "bot") track("bot_sent", { ok: true });
       setDone({ kind, url: parsed.url });
     } catch (cause) {
+      if (kind === "bot") track("bot_sent", { ok: false });
       if (cause instanceof ProRequiredError) { onClose(); useUpgrade.getState().open("bot"); return; }
       setError(cause instanceof Error ? cause.message : "Couldn’t start. Try again.");
     } finally {

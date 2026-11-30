@@ -30,6 +30,8 @@ import { AskChatsPane } from "../src/components/desktop/AskChatsPane";
 import { CommandPalette } from "../src/components/desktop/CommandPalette";
 import { ShortcutsSheet } from "../src/components/desktop/ShortcutsSheet";
 import { SendBotDialog } from "../src/components/SendBotDialog";
+import { identifyUser, initTelemetry, track } from "../src/services/telemetry";
+import { useAuthStore } from "../src/store/useAuthStore";
 import { useDesktopShortcuts } from "../src/components/desktop/useDesktopShortcuts";
 import { installDesktopFonts } from "../src/platform/desktopFonts";
 import { bindFolderSync } from "../src/services/folderSync";
@@ -70,6 +72,28 @@ export default function RootLayout() {
   }, [hydrateTheme]);
 
   useEffect(() => bindProcessingAppState(), []);
+
+  // Usage metrics (opt-in; nothing is sent without consent and a configured key).
+  useEffect(() => {
+    void initTelemetry().then(() => {
+      track("app_opened", { cold: true });
+      const auth = useAuthStore.getState();
+      void identifyUser(auth.status === "signedIn" ? auth.userId : null);
+    });
+    const unsubscribe = useAuthStore.subscribe((state, prev) => {
+      // Only real transitions; hydrating a saved session (loading → signedIn) isn't a sign-in.
+      if (prev.status === "signedOut" && state.status === "signedIn") track("signed_in");
+      if (prev.status === "signedIn" && state.status === "signedOut") track("signed_out");
+      if (state.userId !== prev.userId) void identifyUser(state.status === "signedIn" ? state.userId : null);
+    });
+    const foreground = AppState.addEventListener("change", (state) => {
+      if (state === "active") track("app_opened", { cold: false });
+    });
+    return () => {
+      unsubscribe();
+      foreground.remove();
+    };
+  }, []);
 
   // Backfill/repair the search knowledge index (existing memories after an
   // update, or anything interrupted by a crash). Runs in the background.

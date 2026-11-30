@@ -73,7 +73,18 @@ export default function PrivacyPolicy() {
       <p>
         We store a device identifier and device name so recordings and notifications reach the right device, and a
         push notification token if you allow notifications. Our servers keep standard logs (such as IP address and
-        request times) for security and troubleshooting. We do not use advertising or analytics trackers.
+        request times) for security and troubleshooting. We do not use advertising trackers.
+      </p>
+
+      <h3>Usage data (optional, off until you allow it)</h3>
+      <p>
+        The app asks whether you want to share anonymous usage data, and sends none unless you say yes. If you do,
+        it sends counts of what you use, such as &ldquo;a recording finished&rdquo;, &ldquo;a question was
+        answered&rdquo; or &ldquo;cloud sync was turned on&rdquo;, with coarse details like the app version, the
+        platform, a duration range or whether an answer was found. It never sends your recordings, transcripts,
+        questions, answers, memories, or the names, titles or links in them. Usage data is linked to a random
+        identifier, or to a one-way hash of your account id when you are signed in, never to your email. You can
+        turn it off anytime in Settings &rarr; Privacy, and nothing more is sent after that.
       </p>
 
       <h2>How we use your data</h2>
@@ -96,6 +107,7 @@ export default function PrivacyPolicy() {
         <li><strong>Google</strong>: sign-in, and Calendar/Meet access when you connect them.</li>
         <li><strong>Dodo Payments</strong>: payments and subscriptions.</li>
         <li><strong>Expo and Firebase Cloud Messaging</strong>: delivering push notifications.</li>
+        <li><strong>PostHog</strong> (EU region): usage data, only if you allow it in the app.</li>
       </ul>
       <p>
         We may also disclose information if required by law, or to protect the rights and safety of our users and

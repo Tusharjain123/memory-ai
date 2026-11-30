@@ -8,6 +8,7 @@ import { folderLimitReached, planTier } from "../utils/planRules";
 
 export { FREE_FOLDER_LIMIT, folderLimit, folderLimitReached, planOptions, planStatusLine, planTier } from "../utils/planRules";
 import { authorizedFetch, readApiError } from "./apiFetch";
+import { track } from "./telemetry";
 
 /** What each gate is about, so the upgrade sheet can lead with it. */
 export type ProFeature = "sync" | "bot" | "folders";
@@ -30,7 +31,10 @@ type UpgradeState = {
 /** One upgrade sheet for the whole app (mounted in app/_layout.tsx). */
 export const useUpgrade = create<UpgradeState>((set) => ({
   feature: null,
-  open: (feature) => set({ feature }),
+  open: (feature) => {
+    track("paywall_viewed", { reason: feature });
+    set({ feature });
+  },
   close: () => set({ feature: null }),
 }));
 

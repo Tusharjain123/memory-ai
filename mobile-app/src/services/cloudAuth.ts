@@ -15,6 +15,7 @@ import { disconnectCalendar, refreshCalendarStatus } from "./googleWorkspace";
 import { configureGoogle } from "./googleSignin";
 import { getSupabase } from "./supabase";
 import { useWalletStore } from "../store/useWalletStore";
+import { track } from "./telemetry";
 
 let hydrated = false;
 
@@ -141,6 +142,7 @@ export async function enableCloudStorage(): Promise<void> {
   const { error } = await supabase.from("users").update({ cloud_sync_enabled: true }).eq("id", userId);
   if (error) throw new Error(error.message);
   patch({ cloudSyncEnabled: true });
+  track("cloud_sync_toggled", { enabled: true });
   await pushProfileToCloud();
   await markAllFoldersDirty();
   await syncFolders();
@@ -155,6 +157,7 @@ export async function disableCloudStorage(options: { deleteCloudCopy: boolean })
   const supabase = getSupabase();
   const { userId, patch } = useAuthStore.getState();
   if (!supabase || !userId) throw new Error("Connect Google first");
+  track("cloud_sync_toggled", { enabled: false });
   if (options.deleteCloudCopy) {
     const response = await authorizedFetch("/v1/me/cloud-data", { method: "DELETE" });
     if (!response.ok) throw new Error(`Could not delete the cloud copy (${response.status})`);

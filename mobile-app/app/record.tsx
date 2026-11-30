@@ -40,6 +40,8 @@ import { SPEECH_CAPTURE } from "../src/utils/speechRecordingOptions";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { DesktopRecordScreen } from "../src/components/desktop/DesktopRecord";
 import { isDesktop } from "../src/platform/desktop";
+import { track } from "../src/services/telemetry";
+import { durationBucket } from "../src/services/telemetryEvents";
 
 function time(ms: number): string {
   const seconds = Math.floor(ms / 1000);
@@ -237,6 +239,7 @@ function PhoneRecordScreen() {
     // If the wallet can't be checked (offline), don't block recording.
     if (wallet?.lowBalance) {
       setGate("low");
+      track("tokens_low");
       return false;
     }
     return true;
@@ -320,6 +323,7 @@ function PhoneRecordScreen() {
 
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setStatus("recording");
+      track("recording_started", { source: "phone" });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Could not start recording";
       if (recorder.isRecording) {
@@ -365,6 +369,7 @@ function PhoneRecordScreen() {
         calendarEvent,
       );
       pendingId = pending.id;
+      track("recording_finished", { source: "phone", duration: durationBucket(recordedDurationMsRef.current) });
       await startProcessing(savedUri, {
         durationMs: recordedDurationMsRef.current,
         pendingId: pending.id,

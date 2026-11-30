@@ -7,6 +7,7 @@ import { completeOnboarding, isOnboardingComplete, onboardingNeed } from "../../
 import { useAuthStore } from "../../store/useAuthStore";
 import { useAppTheme } from "../../theme";
 import { BrandLoader } from "../BrandLoader";
+import { UsageSharingPrompt } from "../UsageSharingPrompt";
 import { StoryGuide, type StoryFinish } from "./StoryGuide";
 
 /**
@@ -25,7 +26,8 @@ export function OnboardingGate() {
   }, []);
 
   const need = onboardingNeed(completed, status);
-  if (need === "none") return null;
+  // Once onboarding is done, ask (once) about sharing usage data.
+  if (need === "none") return <UsageSharingPrompt ready />;
 
   async function finish({ destination, name }: StoryFinish): Promise<void> {
     if (name) {
