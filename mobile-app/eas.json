@@ -13,7 +13,10 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://60cf99b8bead584054f8e4eb54ac9ed1@o4512521672589312.ingest.de.sentry.io/4512521712369744",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_yW6tL9owbBomYLxiwLFU6GKay797LHoHVzG9Ed9LrQiD",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     },
     "preview": {
@@ -25,7 +28,10 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://60cf99b8bead584054f8e4eb54ac9ed1@o4512521672589312.ingest.de.sentry.io/4512521712369744",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_yW6tL9owbBomYLxiwLFU6GKay797LHoHVzG9Ed9LrQiD",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     },
     "production": {
@@ -35,7 +41,10 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.tryreweave.app",
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://60cf99b8bead584054f8e4eb54ac9ed1@o4512521672589312.ingest.de.sentry.io/4512521712369744",
+        "EXPO_PUBLIC_POSTHOG_KEY": "phc_yW6tL9owbBomYLxiwLFU6GKay797LHoHVzG9Ed9LrQiD",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       },
       "autoIncrement": true
     }

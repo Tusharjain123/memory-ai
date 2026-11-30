@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/react-native";
 import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import type { ComponentType } from "react";
 import { create } from "zustand";
 import { isDesktop } from "../platform/desktop";
@@ -46,7 +47,7 @@ export function initCrashReporting(): void {
       delete event.user;
       delete event.request;
       delete event.extra;
-      event.tags = { ...event.tags, platform: isDesktop() ? "desktop" : (event.tags?.platform ?? "app") };
+      event.tags = { ...event.tags, platform: isDesktop() ? "desktop" : Platform.OS };
       return event;
     },
   });
