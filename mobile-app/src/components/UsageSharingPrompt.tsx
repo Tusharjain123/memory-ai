@@ -31,20 +31,39 @@ export function UsageSharingPrompt({ ready }: { ready: boolean }) {
           <Ionicons name="stats-chart-outline" size={26} color={colors.accent} />
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-          Help improve Reweave?
+          Help us improve Reweave
         </Text>
         <Text style={[styles.text, { color: colors.muted }]}>
-          Share anonymous counts of what you use, like “a recording finished” or “a question was answered”.
+          Can we see which features you use? It shows us what to fix and what to build next.
         </Text>
-        <Text style={[styles.text, { color: colors.muted }]}>
-          Never your recordings, transcripts, questions, answers or the names in them.
-        </Text>
+
+        <View style={[styles.list, { backgroundColor: colors.background, borderColor: colors.line }]}>
+          <View style={styles.row}>
+            <Ionicons name="checkmark-circle-outline" size={20} color={colors.sage} />
+            <View style={styles.rowCopy}>
+              <Text style={[styles.rowTitle, { color: colors.ink }]}>What we’d see</Text>
+              <Text style={[styles.rowBody, { color: colors.muted }]}>
+                Actions like “recording finished” or “question answered”, and the app version.
+              </Text>
+            </View>
+          </View>
+          <View style={[styles.row, styles.rowDivider, { borderTopColor: colors.line }]}>
+            <Ionicons name="lock-closed-outline" size={20} color={colors.accent} />
+            <View style={styles.rowCopy}>
+              <Text style={[styles.rowTitle, { color: colors.ink }]}>What stays private</Text>
+              <Text style={[styles.rowBody, { color: colors.muted }]}>
+                Your recordings, transcripts, questions, answers, and anyone’s names. Never your email.
+              </Text>
+            </View>
+          </View>
+        </View>
+
         <Pressable
           accessibilityRole="button"
           onPress={() => choose(true)}
           style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent }, pressed && styles.pressed]}
         >
-          <Text style={[styles.primaryText, { color: colors.onAccent }]}>Share usage data</Text>
+          <Text style={[styles.primaryText, { color: colors.onAccent }]}>Yes, share</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => choose(false)} style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.6 }]}>
           <Text style={[styles.secondaryText, { color: colors.muted }]}>No thanks</Text>
@@ -66,4 +85,10 @@ const styles = StyleSheet.create({
   secondary: { minHeight: 44, justifyContent: "center" },
   secondaryText: { fontSize: 15, fontWeight: "700" },
   note: { fontSize: typeScale.caption, textAlign: "center" },
+  list: { alignSelf: "stretch", borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.md, marginTop: spacing.sm },
+  row: { flexDirection: "row", gap: spacing.sm, padding: spacing.md },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth },
+  rowCopy: { flex: 1 },
+  rowTitle: { fontSize: 14, fontWeight: "700" },
+  rowBody: { fontSize: 13, lineHeight: 19, marginTop: 2 },
 });

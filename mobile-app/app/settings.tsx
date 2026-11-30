@@ -111,7 +111,7 @@ export default function PrivacyScreen() {
           <View style={styles.settingCopy}>
             <Text style={[styles.settingTitle, { color: colors.ink }]}>Share usage data</Text>
             <Text style={[styles.settingBody, { color: colors.muted }]}>
-              Anonymous counts of what you use, like “a recording finished” or “a question was answered”. Never your recordings, transcripts, questions or names.
+              Lets us see which features you use, like “recording finished” or “question answered”. Never your recordings, transcripts, questions, answers or names.
             </Text>
           </View>
           <Switch
