@@ -153,6 +153,9 @@ export function SiteFooter({ deckUrl }: { deckUrl?: string }) {
           <a href="/blog" className="transition hover:text-ink">
             Blog
           </a>
+          <a href="/privacy" className="transition hover:text-ink">
+            Privacy
+          </a>
           {deckUrl && (
             <a
               href={deckUrl}
