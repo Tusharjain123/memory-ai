@@ -13,6 +13,7 @@ import {
   getSyncedHashes,
   isMemoryBundle,
   listConversationIds,
+  remoteMemoryRow,
   setSyncedHash,
   type MemoryBundle,
 } from "../db/memoryBundles";
@@ -110,14 +111,14 @@ async function push(userId: string): Promise<number> {
     upserts.push({
       id,
       hash,
-      row: { user_id: userId, id, payload: bundle, schema_version: bundle.v, updated_at: now, deleted_at: null },
+      row: remoteMemoryRow(userId, id, bundle, now),
     });
   }
   // Synced before but gone locally: tell the other devices.
   const live = new Set(await listConversationIds(db));
   for (const id of synced.keys()) {
     if (live.has(id)) continue;
-    upserts.push({ id, hash: null, row: { user_id: userId, id, payload: null, updated_at: now, deleted_at: now } });
+    upserts.push({ id, hash: null, row: remoteMemoryRow(userId, id, null, now) });
   }
 
   for (let i = 0; i < upserts.length; i += PUSH_BATCH) {

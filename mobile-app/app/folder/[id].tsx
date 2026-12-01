@@ -1,3 +1,4 @@
+import { appAlert } from "../../src/components/ConfirmDialog";
 import { FolderNameInput } from "../../src/components/FolderNameInput";
 import { AddMemoriesSheet } from "../../src/components/AddMemoriesSheet";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,6 +7,7 @@ import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../src/components/Text";
 import {
+  deleteFolder,
   getFolder,
   getFolderIdsForConversation,
   listFolderConversations,
@@ -41,9 +43,37 @@ export default function FolderScreen() {
     await load();
   }
 
+  function openOptions(target: Folder): void {
+    appAlert(target.name, undefined, [
+      { text: "Rename folder", onPress: () => setRenaming(true) },
+      { text: "Delete folder", style: "destructive", onPress: () => confirmDelete(target) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
+
+  function confirmDelete(target: Folder): void {
+    appAlert(
+      `Delete “${target.name}”?`,
+      "The folder is removed. The memories inside it stay where they are.",
+      [
+        { text: "Keep folder", style: "cancel" },
+        {
+          text: "Delete folder",
+          style: "destructive",
+          onPress: () => {
+            void deleteFolder(target.id).then(() => {
+              if (router.canGoBack()) router.back();
+              else router.replace("/folders" as never);
+            });
+          },
+        },
+      ],
+    );
+  }
+
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: folder?.name ?? "Folder" }} />
+      <Stack.Screen options={{ title: "Folder" }} />
       {folder && renaming ? (
         <FolderNameInput
           initialValue={folder.name}
@@ -58,48 +88,46 @@ export default function FolderScreen() {
         />
       ) : null}
       {folder && !renaming ? (
-        <View style={styles.toolbar}>
-          <Text style={[styles.count, { color: colors.muted }]}>
-            {items.length} {items.length === 1 ? "memory" : "memories"}
-          </Text>
-          <View style={styles.actions}>
+        <View style={[styles.header, { backgroundColor: colors.surface, borderColor: colors.line }, !isDark && shadows.card]}>
+          <View style={[styles.folderIcon, { backgroundColor: colors.accentSoft }]}>
+            <Ionicons name="folder-outline" size={24} color={colors.accent} />
+          </View>
+          <View style={styles.copy}>
+            <Text numberOfLines={2} style={[styles.folderName, { color: colors.ink }]}>{folder.name}</Text>
+            <Text style={[styles.count, { color: colors.muted }]}>
+              {items.length} {items.length === 1 ? "memory" : "memories"}
+            </Text>
+          </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Rename folder ${folder.name}`}
-            onPress={() => setRenaming(true)}
+            accessibilityLabel={`Options for folder ${folder.name}`}
+            hitSlop={8}
+            onPress={() => openOptions(folder)}
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              styles.renameButton,
+              styles.moreButton,
               { borderColor: colors.line },
               (pressed || hovered) && { backgroundColor: colors.surfaceMuted },
             ]}
           >
-            <Ionicons name="create-outline" size={15} color={colors.ink} />
-            <Text style={[styles.addText, { color: colors.ink }]}>Rename</Text>
+            <Ionicons name="ellipsis-horizontal" size={18} color={colors.ink} />
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setAdding(true)}
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              styles.addButton,
-              { backgroundColor: colors.accent },
-              (pressed || hovered) && { opacity: 0.88 },
-            ]}
-          >
-            <Ionicons name="add" size={16} color={colors.onAccent} />
-            <Text style={[styles.addText, { color: colors.onAccent }]}>Add memories</Text>
-          </Pressable>
-          </View>
         </View>
       ) : null}
       {folder === null ? (
         <Text style={[styles.empty, { color: colors.muted }]}>This folder was deleted.</Text>
       ) : items.length === 0 && folder ? (
         <View style={styles.emptyBox}>
-          <Ionicons name="albums-outline" size={32} color={colors.faint} />
+          <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceMuted }]}>
+            <Ionicons name="albums-outline" size={28} color={colors.muted} />
+          </View>
+          <Text style={[styles.emptyTitle, { color: colors.ink }]}>Nothing in “{folder.name}” yet</Text>
           <Text style={[styles.empty, { color: colors.muted }]}>
-            No memories here yet. Use “Add memories” to pick them, starting with the ones that aren’t in any folder.
+            Pick the conversations that belong here. A memory can be in more than one folder.
           </Text>
+          <AddButton onPress={() => setAdding(true)} />
         </View>
+      ) : folder ? (
+        <AddButton onPress={() => setAdding(true)} />
       ) : null}
       {items.map((item) => (
         <Pressable
@@ -138,13 +166,16 @@ export default function FolderScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxxl },
-  toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.xs },
-  count: { fontSize: 13 },
-  actions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  renameButton: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, minHeight: 36 },
-  addButton: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radii.pill, paddingHorizontal: 14, minHeight: 36 },
-  addText: { fontSize: 13, fontWeight: "700" },
-  emptyBox: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xxl },
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderWidth: 1, borderRadius: radii.lg, padding: spacing.md },
+  folderIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  folderName: { fontSize: typeScale.title3, fontWeight: "800" },
+  count: { fontSize: 13, marginTop: 2 },
+  moreButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  addButton: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radii.md, minHeight: 50, marginTop: spacing.xs },
+  addText: { fontSize: typeScale.body, fontWeight: "800" },
+  emptyBox: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xl, paddingHorizontal: spacing.md },
+  emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", marginBottom: spacing.xs },
+  emptyTitle: { fontSize: typeScale.bodyLarge, fontWeight: "800", textAlign: "center" },
   empty: { fontSize: typeScale.body, lineHeight: 21, textAlign: "center", maxWidth: 300 },
   card: { borderWidth: 1, borderRadius: radii.lg, flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md },
   copy: { flex: 1 },
@@ -152,3 +183,21 @@ const styles = StyleSheet.create({
   summary: { fontSize: typeScale.caption, lineHeight: 18, marginTop: 3 },
   meta: { fontSize: 11, marginTop: 6 },
 });
+
+function AddButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.addButton,
+        { backgroundColor: colors.accent },
+        (pressed || hovered) && { opacity: 0.88 },
+      ]}
+    >
+      <Ionicons name="add" size={18} color={colors.onAccent} />
+      <Text style={[styles.addText, { color: colors.onAccent }]}>Add memories</Text>
+    </Pressable>
+  );
+}

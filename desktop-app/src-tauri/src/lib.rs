@@ -737,7 +737,19 @@ pub fn run() {
             // Closing the window hides it; the recorder keeps running in the background.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
-                let _ = window.hide();
+                // Hiding a full-screen window on macOS leaves its Space behind as a
+                // black screen. Leave full screen first, then hide once the exit
+                // animation has finished.
+                if window.is_fullscreen().unwrap_or(false) {
+                    let _ = window.set_fullscreen(false);
+                    let window = window.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(900));
+                        let _ = window.hide();
+                    });
+                } else {
+                    let _ = window.hide();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![

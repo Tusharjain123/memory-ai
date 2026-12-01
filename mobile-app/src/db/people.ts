@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { getDatabase } from "./database";
 import {
   conversationsForPerson,
@@ -323,6 +324,68 @@ export async function mergePeople(sourceId: string, targetId: string): Promise<v
   await reindexPersonNotes(targetId);
 }
 
+/**
+ * Forget a person: who they are and everything learned about them (facts,
+ * notes, AI profile, previous names), while every conversation stays. In each
+ * conversation their speaker becomes an unnamed "Speaker N" again, so it can be
+ * named or linked later; promises stay, just without this name on them.
+ *
+ * Every reference is cleared explicitly (not left to foreign keys), so the
+ * affected memories' bundles stop carrying the person and re-upload on the
+ * next cloud sync.
+ */
+export async function deletePerson(personId: string): Promise<void> {
+  const database = await getDatabase();
+  const person = await database.getFirstAsync<{ id: string; name: string; is_placeholder: number }>(
+    "SELECT id,name,is_placeholder FROM people WHERE id=?",
+    personId,
+  );
+  if (!person) return;
+  const affected = await conversationsForPerson(personId);
+  const mentioned = person.is_placeholder ? [] : await conversationsMentioning([person.name]);
+  const notes = await database.getAllAsync<{ id: string }>("SELECT id FROM person_notes WHERE person_id=?", personId);
+  const now = new Date().toISOString();
+
+  await database.withTransactionAsync(async () => {
+    // Each speaker they were becomes an unnamed placeholder again.
+    const links = await database.getAllAsync<{ conversation_id: string; speaker_label: string }>(
+      "SELECT conversation_id,speaker_label FROM conversation_people WHERE person_id=?",
+      personId,
+    );
+    for (const link of links) {
+      const placeholderId = randomUUID();
+      await database.runAsync(
+        `INSERT INTO people (id,name,last_interaction_at,updated_at,is_placeholder) VALUES (?,?,?,?,1)`,
+        placeholderId, `${link.speaker_label} · ${link.conversation_id}`, now, now,
+      );
+      await database.runAsync(
+        "UPDATE conversation_people SET person_id=? WHERE conversation_id=? AND person_id=?",
+        placeholderId, link.conversation_id, personId,
+      );
+    }
+    await database.runAsync("UPDATE commitments SET owner_person_id=NULL WHERE owner_person_id=?", personId);
+    await database.runAsync("UPDATE commitments SET counterparty_person_id=NULL WHERE counterparty_person_id=?", personId);
+    await database.runAsync("DELETE FROM person_memories WHERE person_id=?", personId);
+
+    // Notes and the AI profile live outside conversations: drop them and their search entries.
+    for (const docId of [...notes.map((note) => note.id), `profile:${personId}`]) {
+      await database.runAsync("DELETE FROM knowledge_fts WHERE doc_id=?", docId);
+      await database.runAsync("DELETE FROM knowledge_edges WHERE src_type='doc' AND src_id=?", docId);
+      await database.runAsync("DELETE FROM knowledge_docs WHERE id=?", docId);
+    }
+    await database.runAsync("DELETE FROM person_notes WHERE person_id=?", personId);
+    await database.runAsync("DELETE FROM person_profiles WHERE person_id=?", personId);
+    await database.runAsync("DELETE FROM person_aliases WHERE person_id=?", personId);
+    await database.runAsync(
+      "DELETE FROM knowledge_edges WHERE (src_type='person' AND src_id=?) OR (dst_type='person' AND dst_id=?)",
+      personId, personId,
+    );
+    await database.runAsync("DELETE FROM people WHERE id=?", personId);
+  });
+  // Rebuild search for every conversation they were in or named in.
+  await refreshKnowledge([...new Set([...affected, ...mentioned])]);
+}
+
 function nullable(value: string): string | null {
   const trimmed = value.trim();
   return trimmed || null;
@@ -357,6 +420,26 @@ function mapKnownPerson(row: KnownPersonRow): KnownPerson {
     lastInteractionAt: row.last_interaction_at,
     conversationCount: row.conversation_count,
   };
+}
+
+/**
+ * A few things an unnamed speaker said in one conversation, so you can tell
+ * who they are before naming or linking them. Prefers real sentences over
+ * "yeah"/"ok", in the order they were said.
+ */
+export async function getSpeakerSample(conversationId: string, speakerLabel: string, limit = 2): Promise<string[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<{ text: string; start_ms: number }>(
+    `SELECT clean_text text, start_ms FROM transcript_segments
+     WHERE conversation_id=? AND speaker_label=? AND length(trim(clean_text)) >= 12
+     ORDER BY length(clean_text) DESC LIMIT ?`,
+    conversationId, speakerLabel, limit * 4,
+  );
+  return rows
+    .slice(0, limit)
+    .sort((a, b) => a.start_ms - b.start_ms)
+    .map((row) => row.text.trim().replace(/\s+/g, " "))
+    .map((text) => (text.length > 90 ? `${text.slice(0, 88).trimEnd()}…` : text));
 }
 
 /** Named people whose name or a previous name (alias) equals `name`, most recent first. */

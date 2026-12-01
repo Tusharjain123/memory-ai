@@ -198,6 +198,8 @@ function DesktopFrame({ children }: { children: React.ReactNode }) {
       <>
         {children}
         <SendBotDialog />
+        {/* Confirmations and choices, styled like the app (appAlert). */}
+        <AlertHost />
       </>
     );
   }
@@ -219,7 +221,7 @@ function DesktopShell({ pathname, children }: { pathname: string; children: Reac
       <CommandPalette />
       <ShortcutsSheet />
       <SendBotDialog />
-      {/* Confirmations and messages (the desktop has no native alerts). */}
+      {/* Confirmations and messages (styled like the app; also on the phone). */}
       <AlertHost />
     </View>
   );

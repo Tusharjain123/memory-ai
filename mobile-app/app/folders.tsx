@@ -41,7 +41,7 @@ export default function FoldersScreen() {
         style: "destructive",
         onPress: () => appAlert(
           `Delete “${folder.name}”?`,
-          "The folder is removed. Memories inside it stay on your device.",
+          "The folder is removed. The memories inside it stay where they are.",
           [
             { text: "Keep folder", style: "cancel" },
             { text: "Delete", style: "destructive", onPress: () => void deleteFolder(folder.id) },

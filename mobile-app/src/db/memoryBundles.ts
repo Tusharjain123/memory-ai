@@ -140,6 +140,22 @@ export function contentHash(value: unknown): string {
   return `${(h2 >>> 0).toString(16).padStart(8, "0")}${(h1 >>> 0).toString(16).padStart(8, "0")}`;
 }
 
+/**
+ * The row uploaded to Supabase `memories` for one conversation: its bundle, or
+ * a deletion marker when `bundle` is null. Both shapes carry every column, so a
+ * batch mixing updates and deletions never sends a column as null.
+ */
+export function remoteMemoryRow(userId: string, id: string, bundle: MemoryBundle | null, now: string) {
+  return {
+    user_id: userId,
+    id,
+    payload: bundle,
+    schema_version: bundle ? bundle.v : BUNDLE_VERSION,
+    updated_at: now,
+    deleted_at: bundle ? null : now,
+  };
+}
+
 export function isMemoryBundle(value: unknown): value is MemoryBundle {
   const bundle = value as Partial<MemoryBundle> | null;
   return Boolean(

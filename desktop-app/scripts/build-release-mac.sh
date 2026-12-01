@@ -22,7 +22,9 @@ export EXPO_PUBLIC_API_URL="$MEMORY_API_URL"
 export EXPO_NO_DOTENV=1
 # The app screens need the cloud settings from mobile-app/.env (Supabase, Google
 # sign-in), but never its local API address: load only these names.
-for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID; do
+# Usage metrics (PostHog) and crash reports (Sentry) are optional; without them
+# the desktop app simply sends neither.
+for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID EXPO_PUBLIC_POSTHOG_KEY EXPO_PUBLIC_POSTHOG_HOST EXPO_PUBLIC_SENTRY_DSN; do
   value="$( (grep -E "^$name=" ../mobile-app/.env 2>/dev/null || true) | tail -1 | cut -d= -f2- | sed -e 's/^["'"'"']//' -e 's/["'"'"']$//')"
   if [ -n "$value" ]; then export "$name=$value"; fi
 done

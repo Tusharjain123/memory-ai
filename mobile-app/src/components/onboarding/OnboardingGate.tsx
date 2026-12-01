@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { EMPTY_PROFILE, getUserProfile, saveUserProfile } from "../../db/profile";
 import { isDesktop } from "../../platform/desktop";
+import { requestNotificationPermission } from "../../services/notifications";
 import { completeOnboarding, isOnboardingComplete, onboardingNeed } from "../../services/onboarding";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useAppTheme } from "../../theme";
@@ -36,6 +37,9 @@ export function OnboardingGate() {
       await saveUserProfile({ ...EMPTY_PROFILE, ...existing, name });
     }
     await completeOnboarding();
+    // Ask for notifications now, while setting up: reminders and meeting alerts
+    // are silently dropped by the system until this is allowed.
+    await requestNotificationPermission().catch(() => false);
     setCompleted(true);
     if (destination === "record") router.push("/record");
   }

@@ -44,6 +44,35 @@ describe("person knowledge base and map", () => {
     database = new NodeSqliteDatabase();
   });
 
+  it("deletes a person but keeps their conversations, with the speaker unnamed again", async () => {
+    const { conversations, people, notes, search, knowledge } = await load();
+    const conversationId = await conversations.saveConversation(
+      meeting("Planning", [["Priya Shah", "Speaker 1"], ["Arjun Rao", "Speaker 2"]], [["Speaker 1", "Hi."], ["Speaker 2", "Hello."]], ["Roadmap"]),
+      null,
+    );
+    await knowledge.processKnowledgeQueue();
+    const priya = await idOf("Priya Shah");
+    const arjun = await idOf("Arjun Rao");
+    const note = await notes.addPersonNote(priya, "Prefers WhatsApp over email", "preference");
+
+    await people.deletePerson(priya);
+
+    expect(await database.getFirstAsync("SELECT id FROM people WHERE id=?", priya)).toBeNull();
+    expect(await database.getFirstAsync("SELECT id FROM person_notes WHERE person_id=?", priya)).toBeNull();
+    // The conversation stays; Priya's speaker is an unnamed placeholder again, Arjun is untouched.
+    expect(await database.getFirstAsync("SELECT id FROM conversations WHERE id=?", conversationId)).not.toBeNull();
+    const speaker1 = await database.getFirstAsync<{ is_placeholder: number }>(
+      `SELECT p.is_placeholder FROM conversation_people cp JOIN people p ON p.id=cp.person_id
+       WHERE cp.conversation_id=? AND cp.speaker_label='Speaker 1'`,
+      conversationId,
+    );
+    expect(speaker1?.is_placeholder).toBe(1);
+    expect(await idOf("Arjun Rao")).toBe(arjun);
+    // Her note no longer shows up in Ask.
+    const found = await search.hybridSearch({ question: "whatsapp over email" });
+    expect(found.some((item) => item.id === note.id)).toBe(false);
+  });
+
   it("adds, edits and deletes your notes, and Ask finds them", async () => {
     const { conversations, notes, search, knowledge } = await load();
     await conversations.saveConversation(meeting("Standup", [["Priya Shah", "Speaker 1"]], [["Speaker 1", "Morning."]], ["Release"]), null);

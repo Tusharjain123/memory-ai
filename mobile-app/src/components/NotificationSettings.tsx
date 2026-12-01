@@ -2,7 +2,7 @@ import { openSystemSettings } from "../utils/openExternal";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState, type ComponentProps } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { isDesktop } from "../platform/desktop";
 import { getNotificationPermission, requestNotificationPermission, type NotificationPermission } from "../services/notifications";
 import { useNotificationPrefs, type NotificationPrefs } from "../store/useNotificationPrefs";
@@ -21,6 +21,15 @@ export function NotificationSettings() {
   useFocusEffect(useCallback(() => {
     void getNotificationPermission().then(setPermission).catch(() => setPermission(null));
   }, []));
+
+  // Android 12+: without "Alarms & reminders" the system may deliver a reminder up
+  // to an hour late (it batches inexact alarms). Newer Android doesn't grant it by default.
+  const needsExactAlarms = Platform.OS === "android" && Number(Platform.Version) >= 31;
+  function openAlarmSettings(): void {
+    void Linking.sendIntent("android.settings.REQUEST_SCHEDULE_EXACT_ALARM")
+      .catch(() => openSystemSettings())
+      .catch(() => undefined);
+  }
 
   async function turnOn(): Promise<void> {
     if (await requestNotificationPermission()) setPermission("granted");
@@ -52,6 +61,20 @@ export function NotificationSettings() {
             </View>
             <Pressable accessibilityRole="button" onPress={() => void turnOn()} hitSlop={8}>
               <Text style={[styles.link, { color: colors.accent }]}>Turn on</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {needsExactAlarms && permission === "granted" ? (
+          <View style={[styles.row, styles.border, { borderBottomColor: colors.line }]}>
+            <Ionicons name="alarm-outline" size={20} color={colors.accent} />
+            <View style={styles.copy}>
+              <Text style={[styles.title, { color: colors.ink }]}>Reminders on time</Text>
+              <Text style={[styles.body, { color: colors.muted }]}>
+                Allow “Alarms & reminders” for Reweave, or Android may deliver reminders and meeting alerts late.
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button" onPress={openAlarmSettings} hitSlop={8}>
+              <Text style={[styles.link, { color: colors.accent }]}>Allow</Text>
             </Pressable>
           </View>
         ) : null}

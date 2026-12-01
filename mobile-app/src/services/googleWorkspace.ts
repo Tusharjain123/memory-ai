@@ -151,6 +151,29 @@ export async function listGoogleMeetings(range?: { from: Date; to: Date }): Prom
   return meetings;
 }
 
+let lastMeetingAlertRefresh = 0;
+const MEETING_ALERT_REFRESH_MS = 5 * 60_000;
+
+/**
+ * Re-plan "meeting starting soon" alerts for the next day from Google
+ * Calendar, without anyone opening Today or Calendar. Runs on launch, resume
+ * and (desktop) on a timer; at most every 5 minutes; quiet when not connected.
+ */
+export async function refreshMeetingAlerts(force = false): Promise<void> {
+  const { status, calendarStatus } = useAuthStore.getState();
+  if (status !== "signedIn" || calendarStatus !== "connected") return;
+  if (!force && Date.now() - lastMeetingAlertRefresh < MEETING_ALERT_REFRESH_MS) return;
+  lastMeetingAlertRefresh = Date.now();
+  const from = new Date(Date.now() - 5 * 60_000);
+  const to = new Date(Date.now() + 26 * 3_600_000);
+  try {
+    await listGoogleMeetings({ from, to }); // schedules the alerts as a side effect
+  } catch (cause) {
+    lastMeetingAlertRefresh = 0;
+    console.warn("Meeting alerts not refreshed:", cause instanceof Error ? cause.message : cause);
+  }
+}
+
 // Last loaded meetings, so the meeting screen can render instantly before refreshing.
 const meetingCache = new Map<string, GoogleMeeting>();
 

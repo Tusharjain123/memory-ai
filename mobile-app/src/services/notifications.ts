@@ -42,6 +42,11 @@ function preparePhone(): Promise<void> {
   return phoneReady;
 }
 
+/** Call at startup: notifications that arrive while the app is open are shown, and Android channels exist. */
+export function prepareNotifications(): void {
+  if (!isDesktop()) void preparePhone();
+}
+
 export async function getNotificationPermission(): Promise<NotificationPermission> {
   if (isDesktop()) {
     const granted = await desktopInvoke<boolean | null>("plugin:notification|is_permission_granted").catch(() => null);

@@ -10,6 +10,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   DuplicatePersonNameError,
   getPerson,
+  deletePerson,
   mergePeople,
   suggestPeople,
   updatePerson,
@@ -27,10 +28,12 @@ import { PlayableEvidence } from "../../src/components/PlayableEvidence";
 import { InlineState, SectionHeader, SegmentedControl, SoftCard } from "../../src/components/ui";
 import { PersonKnowledge } from "../../src/components/person/PersonKnowledge";
 import { PersonGraph } from "../../src/components/person/PersonGraph";
+import { WhoIsThis } from "../../src/components/person/WhoIsThis";
 import { isDesktop } from "../../src/platform/desktop";
 import { pastelFor } from "../../src/theme";
 import { KeyboardScreen } from "../../src/components/KeyboardScreen";
 import { relativeDate } from "../../src/utils/format";
+import { scheduleMemorySync } from "../../src/services/memorySync";
 import { radii, spacing, typeScale, useAppTheme } from "../../src/theme";
 
 export default function PersonHomeScreen() {
@@ -56,8 +59,8 @@ export default function PersonHomeScreen() {
   const [saving, setSaving] = useState(false);
   const [matches, setMatches] = useState<KnownPerson[]>([]);
 
-  // While naming someone, offer people already in Memory so an unnamed
-  // speaker (or a duplicate) joins that person's knowledge instead.
+  // While renaming someone, offer people already in Memory so a duplicate can
+  // join that person's knowledge instead. (Unnamed speakers use WhoIsThis.)
   useEffect(() => {
     const name = form.name.trim();
     if (!editing || !id || name.length < 2 || (person && !person.isPlaceholder && name === person.name)) {
@@ -128,20 +131,23 @@ export default function PersonHomeScreen() {
     );
   }
 
-  async function saveProfile(allowDuplicateName = false): Promise<void> {
-    if (!form.name.trim() || saving) return;
+  async function saveProfile(allowDuplicateName = false, nameOverride?: string): Promise<void> {
+    const values = nameOverride ? { ...form, name: nameOverride } : form;
+    if (!values.name.trim() || saving) return;
+    if (nameOverride) setForm(values); // a duplicate-name retry ("Different person") reuses it
     setSaving(true);
     setProblem(null);
     setPending(null);
     try {
-      await updatePerson(person!.id, form, { allowDuplicateName });
+      await updatePerson(person!.id, values, { allowDuplicateName });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setEditing(false);
       await load();
     } catch (cause) {
       if (cause instanceof DuplicatePersonNameError && cause.matches[0]) {
         const match = cause.matches[0];
-        if (isDesktop()) { setPending({ kind: "duplicate", match }); return; }
+        // The inline confirm lives in the edit form; unnamed speakers use the dialog instead.
+        if (isDesktop() && !person!.isPlaceholder) { setPending({ kind: "duplicate", match }); return; }
         appAlert(
           `Is this the same ${match.name}?`,
           `You already have ${match.name} (${match.conversationCount} conversation${match.conversationCount === 1 ? "" : "s"}). The same person shares one memory; a different person keeps their own.`,
@@ -159,6 +165,40 @@ export default function PersonHomeScreen() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function openOptions(): void {
+    const target = person!;
+    appAlert(target.name, undefined, [
+      ...(isDesktop() ? [] : [{ text: "Edit profile", onPress: () => setEditing(true) }]),
+      { text: "Delete person", style: "destructive" as const, onPress: confirmDelete },
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  }
+
+  function confirmDelete(): void {
+    const target = person!;
+    appAlert(
+      `Delete ${target.name}?`,
+      `Everything Reweave learned about ${target.name} is removed: facts, your notes, their profile and previous names. Your conversations stay, and their speaker becomes unnamed again. Promises stay without their name. This can't be undone.`,
+      [
+        { text: "Keep", style: "cancel" },
+        {
+          text: "Delete person",
+          style: "destructive",
+          onPress: () => {
+            void deletePerson(target.id)
+              .then(() => {
+                scheduleMemorySync();
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                if (router.canGoBack()) router.back();
+                else router.replace("/people" as never);
+              })
+              .catch((cause: unknown) => appAlert("Couldn’t delete", cause instanceof Error ? cause.message : "Try again"));
+          },
+        },
+      ],
+    );
   }
 
   async function mergeInto(target: KnownPerson, confirm = true): Promise<void> {
@@ -179,10 +219,10 @@ export default function PersonHomeScreen() {
       await run();
       return;
     }
-    if (isDesktop()) { setPending({ kind: "merge", match: target }); return; }
+    if (isDesktop() && !person!.isPlaceholder) { setPending({ kind: "merge", match: target }); return; }
     appAlert(
-      `Link to ${target.name}?`,
-      `${displayName}’s conversations, promises and facts will move to ${target.name}.`,
+      `Is ${displayName} ${target.name}?`,
+      `${displayName}’s part of the conversation, and any promises and facts, will join ${target.name}’s memory.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Link", onPress: () => void run() },
@@ -217,22 +257,44 @@ export default function PersonHomeScreen() {
               {" · "}{person.conversations.length} conversation{person.conversations.length === 1 ? "" : "s"}
             </Text>
           </View>
-          {!editing ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={person.isPlaceholder ? "Name this person" : "Edit profile"}
-              onPress={() => setEditing(true)}
-              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editButton, !isDesktop() && !person.isPlaceholder && styles.editIcon, { borderColor: colors.line, backgroundColor: hovered ? colors.surfaceMuted : colors.background }]}
-            >
-              <Ionicons name="create-outline" size={15} color={colors.ink} />
-              {/* Phone: just the pencil, so the name gets the room (a placeholder keeps its label). */}
-              {isDesktop() || person.isPlaceholder ? <Text style={[styles.editText, { color: colors.ink }]}>{person.isPlaceholder ? "Name this person" : "Edit"}</Text> : null}
-              {isDesktop() ? <Text style={[styles.editHint, { color: colors.faint }]}>⌘E</Text> : null}
-            </Pressable>
+          {!editing && !person.isPlaceholder ? (
+            <View style={styles.headerActions}>
+              {/* Desktop keeps a labelled Edit (⌘E); the phone puts Edit and Delete behind ⋯. */}
+              {isDesktop() ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit profile"
+                  onPress={() => setEditing(true)}
+                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editButton, { borderColor: colors.line, backgroundColor: hovered ? colors.surfaceMuted : colors.background }]}
+                >
+                  <Ionicons name="create-outline" size={15} color={colors.ink} />
+                  <Text style={[styles.editText, { color: colors.ink }]}>Edit</Text>
+                  <Text style={[styles.editHint, { color: colors.faint }]}>⌘E</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Options for ${person.name}`}
+                hitSlop={8}
+                onPress={openOptions}
+                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.editButton, styles.editIcon, { borderColor: colors.line, backgroundColor: pressed || hovered ? colors.surfaceMuted : colors.background }]}
+              >
+                <Ionicons name="ellipsis-horizontal" size={16} color={colors.ink} />
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
-        {editing ? (
+        {person.isPlaceholder ? (
+          <WhoIsThis
+            personId={person.id}
+            speakerLabel={displayName}
+            conversation={person.conversations[0] ? { id: person.conversations[0].id, title: person.conversations[0].title } : null}
+            busy={saving}
+            onLink={(target) => void mergeInto(target)}
+            onCreate={(name) => void saveProfile(false, name)}
+          />
+        ) : editing ? (
           <View style={styles.editWrap}>
         <View>
           {([
@@ -255,7 +317,9 @@ export default function PersonHomeScreen() {
               />
               {key === "name" && matches.length ? (
                 <View style={[styles.matches, { borderColor: colors.line }]}>
-                  <Text style={[styles.matchesTitle, { color: colors.muted }]}>Same person as someone you know?</Text>
+                  <Text style={[styles.matchesTitle, { color: colors.muted }]}>
+                    Same person as someone you know?
+                  </Text>
                   {matches.map((match) => (
                     <Pressable
                       key={match.id}
@@ -292,6 +356,18 @@ export default function PersonHomeScreen() {
           >
             <Text style={[styles.saveText, { color: colors.onAccent }, { color: colors.onAccent }]}>{saving ? "Saving…" : "Save profile"}</Text>
           </Pressable>
+          {!person.isPlaceholder ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${person.name}`}
+              disabled={saving}
+              onPress={confirmDelete}
+              style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.6 }]}
+            >
+              <Ionicons name="trash-outline" size={16} color={colors.danger} />
+              <Text style={[styles.deleteText, { color: colors.danger }]}>Delete this person</Text>
+            </Pressable>
+          ) : null}
         </View>
             {pending ? (
               <View style={[styles.pending, { borderColor: colors.line, backgroundColor: colors.background }]}>
@@ -493,6 +569,7 @@ const styles = StyleSheet.create({
   editButton: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, height: 34 },
   editIcon: { width: 34, paddingHorizontal: 0, justifyContent: "center" },
   editText: { fontSize: 13, fontWeight: "600" },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   editHint: { fontSize: 10 },
   details: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.md, paddingTop: spacing.xs },
   detailRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, paddingVertical: 7 },
@@ -538,6 +615,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   askCtaText: { flexShrink: 1, textAlign: "center", fontSize: 14, fontWeight: "800" },
+  deleteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, marginTop: spacing.xs },
+  deleteText: { fontSize: 14, fontWeight: "700" },
   matches: { marginTop: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.md, padding: spacing.sm },
   matchesTitle: { fontSize: 12, fontWeight: "700", marginBottom: 4 },
   matchRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: spacing.sm },

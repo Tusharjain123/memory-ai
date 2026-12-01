@@ -5,6 +5,7 @@ import {
   buildBundle,
   contentHash,
   isMemoryBundle,
+  remoteMemoryRow,
   type BundleDb,
 } from "./memoryBundles";
 import * as schema from "./schema";
@@ -141,5 +142,17 @@ describe("memory bundles", () => {
   it("hashes by content, not key order", () => {
     expect(contentHash({ a: 1, b: [1, { c: 2, d: null }] })).toBe(contentHash({ b: [1, { d: null, c: 2 }], a: 1 }));
     expect(contentHash({ a: 1 })).not.toBe(contentHash({ a: 2 }));
+  });
+});
+
+describe("remoteMemoryRow", () => {
+  it("gives deletions and updates the same columns, so mixed upload batches never send nulls", () => {
+    const bundle = { v: 1 } as Parameters<typeof remoteMemoryRow>[2];
+    const live = remoteMemoryRow("u", "a", bundle, "t");
+    const deleted = remoteMemoryRow("u", "b", null, "t");
+    expect(Object.keys(deleted).sort()).toEqual(Object.keys(live).sort());
+    expect(deleted.schema_version).toBe(1);
+    expect(deleted).toMatchObject({ payload: null, deleted_at: "t" });
+    expect(live).toMatchObject({ deleted_at: null, schema_version: 1 });
   });
 });
