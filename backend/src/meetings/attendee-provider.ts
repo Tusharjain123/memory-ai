@@ -10,6 +10,7 @@ import {
   type BotStatus,
   type CreateBotInput,
 } from "./bot-provider.js";
+import type { SpeakerTurn } from "../processing/speaker-timeline.js";
 
 /**
  * Adapter for a self-hosted Attendee (https://github.com/attendee-labs/attendee).
@@ -333,10 +334,47 @@ export class AttendeeBotProvider implements BotProvider {
     const recording = await this.call("GET", `/api/v1/bots/${id}/recording`);
     if (recording.status === 404) return null;
     if (!recording.ok) throw new Error(`Attendee recording returned ${recording.status}`);
-    const { url } = (await recording.json()) as { url?: string | null };
+    const { url, start_timestamp_ms: startMs } = (await recording.json()) as {
+      url?: string | null;
+      start_timestamp_ms?: number | null;
+    };
     if (!url) return null;
     const isVideo = new URL(url).pathname.toLowerCase().endsWith(".mp4");
-    return { kind: "audio", url, mimetype: isVideo ? "video/mp4" : "audio/mpeg", expiresAt: null };
+    const speakerTurns = typeof startMs === "number" ? await this.speakerTurns(id, startMs) : [];
+    return {
+      kind: "audio",
+      url,
+      mimetype: isVideo ? "video/mp4" : "audio/mpeg",
+      expiresAt: null,
+      ...(speakerTurns.length ? { speakerTurns } : {}),
+    };
+  }
+
+  /**
+   * Who spoke when, from the Meet live captions Attendee keeps for the bot (its default
+   * for Meet), relative to the recording start. Best effort: names are a bonus, so any
+   * failure just means unnamed speakers. Must be read before deleteMedia.
+   */
+  private async speakerTurns(botId: string, recordingStartMs: number): Promise<SpeakerTurn[]> {
+    try {
+      const response = await this.call("GET", `/api/v1/bots/${botId}/transcript`);
+      if (!response.ok) return [];
+      const entries = (await response.json()) as Array<{
+        speaker_name?: string | null;
+        timestamp_ms?: number | null;
+        duration_ms?: number | null;
+      }>;
+      if (!Array.isArray(entries)) return [];
+      return entries.flatMap((entry) => {
+        const name = entry.speaker_name?.trim();
+        if (!name || typeof entry.timestamp_ms !== "number") return [];
+        const startMs = entry.timestamp_ms - recordingStartMs;
+        const endMs = startMs + Math.max(0, entry.duration_ms ?? 0);
+        return endMs > 0 ? [{ name, startMs, endMs }] : [];
+      });
+    } catch {
+      return [];
+    }
   }
 
   async deleteMedia(botId: string): Promise<void> {

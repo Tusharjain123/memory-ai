@@ -24,6 +24,7 @@ import { ProcessingResultStore } from "./processing-result.store.js";
 import { createProcessingJobId } from "./job-capability.js";
 import { describeErrorCause } from "./fetch-with-timeout.js";
 import { speakerLabel } from "./speaker-label.js";
+import { nameSpeakers, type SpeakerTurn } from "./speaker-timeline.js";
 
 /** Who pays for a job and how much was reserved up front. */
 export type JobBilling = { userId: string; holdMicros: number };
@@ -47,6 +48,8 @@ type AudioProcessingJob = JobCommon & {
   durationMs?: number;
   /** Calendar attendees for the recording, used as speaker hints. */
   attendees?: string[];
+  /** Who spoke when (meeting bot captions), used to name diarized speakers. */
+  speakerTurns?: SpeakerTurn[];
   preview?: ProcessingPreview;
 };
 
@@ -197,7 +200,7 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
     try {
       await job.updateProgress(15);
       const attendees = data.attendees ?? [];
-      const transcript = await this.deepgram.transcribe(
+      const diarized = await this.deepgram.transcribe(
         data.audioPath,
         data.mimetype,
         {
@@ -213,6 +216,7 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
           },
         },
       );
+      const transcript = data.speakerTurns?.length ? nameSpeakers(diarized, data.speakerTurns) : diarized;
       return await this.understandAndStore(
         job,
         attendees.length ? { ...transcript, speakerHints: attendees } : transcript,

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DeepgramResult } from "../processing/deepgram.service.js";
+import type { SpeakerTurn } from "../processing/speaker-timeline.js";
 
 /** Normalised bot lifecycle reported by any provider. */
 export type BotStatus =
@@ -23,7 +24,14 @@ export type BotEvent = {
 
 export type BotArtifact =
   | { kind: "transcript"; transcript: DeepgramResult; expiresAt: string | null }
-  | { kind: "audio"; url: string; mimetype: string; expiresAt: string | null };
+  | {
+      kind: "audio";
+      url: string;
+      mimetype: string;
+      expiresAt: string | null;
+      /** Who spoke when (from the platform's captions), to name diarized speakers. */
+      speakerTurns?: SpeakerTurn[];
+    };
 
 export type CreateBotInput = {
   externalKey: string;

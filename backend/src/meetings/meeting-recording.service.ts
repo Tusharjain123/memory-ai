@@ -662,6 +662,7 @@ export class MeetingRecordingService {
             ...(await this.deps.artifacts.downloadAudio(artifact.url, artifact.mimetype)),
             mimetype: artifact.mimetype,
             resultTtlMs: this.config.resultTtlMs,
+            ...(artifact.speakerTurns?.length ? { speakerTurns: artifact.speakerTurns } : {}),
           };
       await this.deps.processing.enqueue(job, { userId: session.userId }, { jobId });
       return session;

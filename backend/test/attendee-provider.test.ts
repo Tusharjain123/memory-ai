@@ -252,6 +252,34 @@ describe("Attendee API calls", () => {
     });
   });
 
+  it("adds caption speaker turns relative to the recording start, best effort", async () => {
+    const { impl } = fakeFetch({
+      "GET /api/v1/bots/bot_1": () => json({ id: "bot_1", state: "ended", recording_state: "complete" }),
+      "GET /api/v1/bots/bot_1/recording": () => json({ url: "https://s3.example.com/b/rec.mp3", start_timestamp_ms: 1_000_000 }),
+      "GET /api/v1/bots/bot_1/transcript": () => json([
+        { speaker_name: "Mansi", timestamp_ms: 1_002_000, duration_ms: 3_000, transcription: { transcript: "Hello" } },
+        { speaker_name: " ", timestamp_ms: 1_006_000, duration_ms: 1_000 },
+        { speaker_name: "Tushar", timestamp_ms: 990_000, duration_ms: 2_000 },
+        { speaker_name: "Tushar", timestamp_ms: 1_010_000, duration_ms: null },
+      ]),
+    });
+    await expect(new AttendeeBotProvider(config, impl).getArtifact("bot_1")).resolves.toMatchObject({
+      kind: "audio",
+      speakerTurns: [
+        { name: "Mansi", startMs: 2_000, endMs: 5_000 },
+        { name: "Tushar", startMs: 10_000, endMs: 10_000 },
+      ],
+    });
+
+    const broken = fakeFetch({
+      "GET /api/v1/bots/bot_1": () => json({ id: "bot_1", state: "ended", recording_state: "complete" }),
+      "GET /api/v1/bots/bot_1/recording": () => json({ url: "https://s3.example.com/b/rec.mp3", start_timestamp_ms: 1 }),
+      "GET /api/v1/bots/bot_1/transcript": () => json({ error: "boom" }, 500),
+    });
+    const artifact = await new AttendeeBotProvider(config, broken.impl).getArtifact("bot_1");
+    expect(artifact).not.toHaveProperty("speakerTurns");
+  });
+
   it("labels mp4 recordings as video and surfaces failed recordings", async () => {
     const mp4 = fakeFetch({
       "GET /api/v1/bots/bot_1": () => json({ id: "bot_1", state: "ended", recording_state: "complete" }),
