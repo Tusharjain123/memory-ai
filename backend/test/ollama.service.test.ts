@@ -329,6 +329,21 @@ describe("OllamaService", () => {
     expect(result.commitments).toHaveLength(1);
   });
 
+  it("fails instead of inventing a memory when the transcript has no speech", async () => {
+    const service = new OllamaService();
+    const understand = vi.spyOn(service, "understand");
+    const polishSegments = vi.spyOn(service, "polishSegments");
+
+    await expect(service.assemble({
+      rawTranscript: "  ",
+      language: "multi",
+      durationMs: 3_235_790,
+      utterances: [{ speaker: 0, startMs: 0, endMs: 1_000, text: " " }],
+    })).rejects.toThrow("No speech detected in the recording");
+    expect(understand).not.toHaveBeenCalled();
+    expect(polishSegments).not.toHaveBeenCalled();
+  });
+
   it("retries undici fetch failed then succeeds", async () => {
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(Object.assign(new TypeError("fetch failed"), {

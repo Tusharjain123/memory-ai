@@ -46,14 +46,31 @@ docker run --rm --platform "linux/$arch" \
   -v reweave-cargo-registry:/usr/local/cargo/registry \
   -e CARGO_TARGET_DIR="/src/target-linux-$arch" \
   -e MEMORY_API_URL -e MEMORY_SUPABASE_URL -e MEMORY_SUPABASE_PUBLISHABLE_KEY \
-  -e APPIMAGE_EXTRACT_AND_RUN=1 -e NO_STRIP=1 -e CI=true \
+  -e APPIMAGE_EXTRACT_AND_RUN=1 -e NO_STRIP=1 -e CI=true -e APP_VERSION="$version" \
   rust:1-bookworm bash -euo pipefail -c '
     apt-get update -qq
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
       libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
       libxdo-dev libssl-dev libpulse-dev libdbus-1-dev pkg-config file patchelf \
       xdg-utils nodejs npm >/dev/null
-    npx -y @tauri-apps/cli@2 build --bundles deb,appimage --config "{\"build\":{\"beforeBuildCommand\":\"\"}}"
+    # Start from empty bundle folders so a failed build never ships old packages.
+    rm -rf "$CARGO_TARGET_DIR/release/bundle"
+    npx -y @tauri-apps/cli@2 build --bundles deb,appimage --config "{\"build\":{\"beforeBuildCommand\":\"\"}}" || true
+    # On an Apple Silicon Mac the container runs under Rosetta/QEMU, which refuse
+    # AppImage tools ("Exec format error") because of the AppImage marker in the
+    # ELF header. Tauri re-downloads the tools each run, so if its AppImage step
+    # failed, blank that marker and run linuxdeploy on the prepared AppDir here.
+    appdir_root="$CARGO_TARGET_DIR/release/bundle/appimage"
+    ls "$CARGO_TARGET_DIR"/release/bundle/deb/*.deb >/dev/null
+    if ! ls "$appdir_root"/*.AppImage >/dev/null 2>&1; then
+      cd "$appdir_root"
+      for tool in tools/linuxdeploy-*.AppImage tools/linuxdeploy-plugin-appimage.AppImage; do
+        printf "\x00\x00\x00" | dd of="$tool" bs=1 seek=8 count=3 conv=notrunc 2>/dev/null
+      done
+      PATH="$appdir_root/tools:$PATH" LDAI_OUTPUT="Reweave_${APP_VERSION}_amd64.AppImage" ARCH=x86_64 \
+        tools/linuxdeploy-*-x86_64.AppImage --appimage-extract-and-run --verbosity 1 \
+        --appdir Reweave.AppDir --plugin gtk --output appimage >/dev/null
+    fi
   '
 
 out="$here/dist-release"

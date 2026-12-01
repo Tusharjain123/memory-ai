@@ -1,4 +1,4 @@
-import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
+import { Injectable, Logger, ServiceUnavailableException, UnprocessableEntityException } from "@nestjs/common";
 import type {
   CommitmentInsight,
   DecisionInsight,
@@ -39,6 +39,13 @@ import {
   buildSegmentLookup,
   formatUtteranceForUnderstanding,
 } from "./evidence-attach.js";
+
+export const NO_SPEECH_MESSAGE = "No speech detected in the recording";
+
+export function hasSpeech(transcript: Pick<DeepgramResult, "utterances" | "rawTranscript">): boolean {
+  return Boolean(transcript.rawTranscript?.trim())
+    || transcript.utterances.some((utterance) => utterance.text.trim());
+}
 
 const OLLAMA_NETWORK_RETRY_ATTEMPTS = 3;
 const STRUCTURED_OUTPUT_ATTEMPTS = 2;
@@ -318,6 +325,11 @@ export class OllamaService {
     transcript: DeepgramResult,
     options: AssembleOptions = {},
   ): Promise<ProcessedConversation> {
+    // With no words the model invents a plausible conversation; fail instead of
+    // saving a fabricated memory (e.g. a meeting bot that recorded silence).
+    if (!hasSpeech(transcript)) {
+      throw new UnprocessableEntityException(NO_SPEECH_MESSAGE);
+    }
     const durationSec = transcript.durationMs / 1000;
     const longTranscript = isLongTranscript(transcript);
     const understandingInput = longTranscript
