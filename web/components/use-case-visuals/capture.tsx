@@ -12,14 +12,38 @@ const LINES = [
 ];
 const TRANSCRIPT_HOLDS = [1400, 1900, 1900, 2000, 1200, 6500];
 
-export function TranscriptVisual({ caption }: { caption: string }) {
+const TRANSCRIPT_LABELS = [
+  "A vendor call in Hindi and English",
+  "Transcribed as it was spoken",
+  "Transcribed as it was spoken",
+  "Transcribed as it was spoken",
+  "…and what was agreed, pulled out",
+  "…and what was agreed, pulled out",
+];
+const TRANSCRIPT_TEXT = {
+  decision: "The package price is final; GST is extra.",
+  promise: "Confirm Friday delivery by this evening.",
+  decisionTag: "Decision",
+  promiseTag: "They promised",
+};
+
+export function TranscriptVisual({
+  caption,
+  labels = TRANSCRIPT_LABELS,
+  text = TRANSCRIPT_TEXT,
+}: {
+  caption: string;
+  /** Six step labels; the Hindi page passes its own. */
+  labels?: string[];
+  text?: typeof TRANSCRIPT_TEXT;
+}) {
   const { step, loop, root } = useStepLoop(TRANSCRIPT_HOLDS);
   return (
     <VisualFrame
       rootRef={root}
       step={step}
       caption={caption}
-      labels={["A vendor call in Hindi and English", "Transcribed as it was spoken", "Transcribed as it was spoken", "Transcribed as it was spoken", "…and what was agreed, pulled out", "…and what was agreed, pulled out"]}
+      labels={labels}
     >
       <div className={cn(card, "overflow-hidden")}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -55,15 +79,15 @@ export function TranscriptVisual({ caption }: { caption: string }) {
 
       <div className="mt-4 space-y-3">
         <div className={appear(step, 4, cn(card, "flex items-center gap-3 border-accent/40 p-3.5 shadow-float"))}>
-          <Tag>Decision</Tag>
-          <p className="text-[12.5px] text-ink">The package price is final; GST is extra.</p>
+          <Tag>{text.decisionTag}</Tag>
+          <p className="text-[12.5px] text-ink">{text.decision}</p>
         </div>
         <div
           className={appear(step, 4, cn(card, "flex items-center gap-3 border-accent/40 p-3.5 shadow-float"))}
           style={{ transitionDelay: step >= 4 ? "180ms" : "0ms" }}
         >
-          <Tag>They promised</Tag>
-          <p className="text-[12.5px] text-ink">Confirm Friday delivery by this evening.</p>
+          <Tag>{text.promiseTag}</Tag>
+          <p className="text-[12.5px] text-ink">{text.promise}</p>
         </div>
       </div>
     </VisualFrame>

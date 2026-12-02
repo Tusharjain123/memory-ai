@@ -9,11 +9,13 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { UseCaseGrid, useCaseIcons } from "@/components/use-case-cards";
 import { WaitlistForm } from "@/components/waitlist-form";
 import { publicSiteSettings } from "@/lib/server-settings";
-import { JsonLd, ogImage, jsonLdForUseCase } from "@/lib/seo";
+import { JsonLd, jsonLdForUseCase } from "@/lib/seo";
 import { heroProof } from "@/lib/site-copy";
 import { displayTitle, lede, reveal, revealChild, sectionTitle, shell } from "@/lib/ui";
-import { audienceInSentence, getUseCase, pageTitle, type UseCase } from "@/lib/use-cases";
+import { audienceInSentence, getUseCase, pageTitle, shareImageFor, type UseCase } from "@/lib/use-cases";
 import { cn } from "@/lib/utils";
+import { hinglishHindi } from "@/lib/use-cases-hi";
+import { siteUrl } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 export const dynamic = "force-dynamic";
@@ -27,9 +29,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: { absolute: title },
     description: useCase.metaDescription,
     keywords: [useCase.keyword, "Reweave", "AI memory", "meeting notes"],
-    alternates: { canonical: url },
-    openGraph: { type: "website", url, title, description: useCase.metaDescription, images: [ogImage] },
-    twitter: { card: "summary_large_image", title, description: useCase.metaDescription, images: [ogImage.url] },
+    alternates: {
+      canonical: url,
+      ...(useCase.slug === hinglishHindi.slug && {
+        languages: { en: `${siteUrl}${url}`, hi: `${siteUrl}${hinglishHindi.path}`, "x-default": `${siteUrl}${url}` },
+      }),
+    },
+    openGraph: { type: "website", url, title, description: useCase.metaDescription, images: [shareImageFor(useCase)] },
+    twitter: { card: "summary_large_image", title, description: useCase.metaDescription, images: [shareImageFor(useCase).url] },
   };
 }
 
@@ -55,7 +62,7 @@ export default async function UseCasePage({ params }: Props) {
           )}
         >
           <div>
-            <nav aria-label="Breadcrumb" className="[animation:ask-in_0.5s_ease-out_both]">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-3 [animation:ask-in_0.5s_ease-out_both]">
               <ol className="flex flex-wrap items-center gap-1.5 text-sm text-faint">
                 <li>
                   <a href="/" className="transition hover:text-ink">
@@ -77,6 +84,16 @@ export default async function UseCasePage({ params }: Props) {
                   {useCase.name}
                 </li>
               </ol>
+              {useCase.slug === hinglishHindi.slug && (
+                <a
+                  href={hinglishHindi.path}
+                  hrefLang="hi"
+                  lang="hi"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-medium text-muted transition hover:border-accent hover:text-accent-ink"
+                >
+                  हिंदी में पढ़ें
+                </a>
+              )}
             </nav>
             <p className="mt-8 inline-flex items-center gap-2.5 text-sm font-medium text-accent-ink [animation:ask-in_0.6s_ease-out_0.1s_both]">
               <span className="grid size-8 place-items-center rounded-lg bg-tint">

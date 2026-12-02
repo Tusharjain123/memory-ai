@@ -62,3 +62,18 @@ test("copy never claims features the apps don't have", () => {
       if (/\b(ios|iphone)\b/i.test(faq.q + faq.a)) assert.match(faq.a, /^Not yet/, `${useCase.slug}: ${faq.q}`);
   }
 });
+
+test("blog posts only link to use cases that exist", async () => {
+  const { posts } = await import("../lib/blog.ts");
+  for (const post of posts)
+    for (const slug of post.useCases ?? []) assert.ok(getUseCase(slug), `${post.slug} → missing ${slug}`);
+});
+
+test("every use case has its share image", async () => {
+  const { existsSync } = await import("node:fs");
+  const { shareImageFor } = await import("../lib/use-cases.ts");
+  for (const useCase of useCases) {
+    const path = new URL(`../public${shareImageFor(useCase).url}`, import.meta.url);
+    assert.ok(existsSync(path), `missing ${path.pathname} (run scripts/og/render.sh)`);
+  }
+});

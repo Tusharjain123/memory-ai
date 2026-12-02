@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const navItems = [
   ["How it works", "#how"],
   ["Privacy", "#privacy"],
+  ["Pricing", "#pricing"],
   ["FAQ", "#faq"],
 ] as const;
 
@@ -153,6 +154,9 @@ export function SiteFooter({ deckUrl }: { deckUrl?: string }) {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <a href="/use-cases" className="transition hover:text-ink">
             Use cases
+          </a>
+          <a href="/how-it-compares" className="transition hover:text-ink">
+            How it compares
           </a>
           <a href="/blog" className="transition hover:text-ink">
             Blog

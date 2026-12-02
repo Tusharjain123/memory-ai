@@ -138,7 +138,7 @@ export const useCases: UseCase[] = [
     ],
     faqs: [
       { q: "Will my client see a bot in our meeting?", a: "No, unless you choose to send one to a Google Meet call. In person, Reweave records from your phone; on a Mac or Linux computer it records your mic and the computer's audio." },
-      { q: "Where are client conversations stored?", a: "On your device. Cloud sync is off until you turn it on, and even then only transcripts and summaries sync, never audio." },
+      { q: "Where are client conversations stored?", a: "On your device. Cloud sync (a Reweave Pro feature) is off until you turn it on, and even then only transcripts and summaries sync, never audio." },
       { q: "Can I keep each client separate?", a: "Yes. Put a client's conversations in a folder, and open the client's person page for a brief before you meet." },
       { q: "Do I need consent to record clients?", a: "Recording laws differ by country and state. Tell people you're recording and follow the rules where you work." },
     ],
@@ -178,7 +178,7 @@ export const useCases: UseCase[] = [
     ],
     faqs: [
       { q: "Does it work for in-person client visits?", a: "Yes. That's what the phone app is built for: record the visit, and Reweave transcribes it and picks out what matters." },
-      { q: "Does it update my CRM?", a: "Not today. Reweave is your memory of the conversations; you can copy or export what you need." },
+      { q: "Does it update my CRM?", a: "Not yet. Reweave is your memory of the conversations; you can copy or export what you need." },
       { q: "Which platforms does it run on?", a: "Android phones, and Mac and Linux computers." },
       { q: "Can it handle Hinglish?", a: "Yes. Conversations that mix Hindi and English are transcribed in the language they were spoken." },
     ],
@@ -240,7 +240,7 @@ export const useCases: UseCase[] = [
     before:
       "You either type notes and half-listen, or invite a bot that everyone notices. On Linux, most note-takers don't run at all. And the meeting notes live on your laptop while the follow-ups happen on your phone.",
     after:
-      "Reweave records your microphone and whatever your computer plays, so nothing joins the call. Turn on sync and the memory shows up on your phone; leave it off and it stays on that computer.",
+      "Reweave records your microphone and whatever your computer plays, so nothing joins the call. Turn on cloud sync (Reweave Pro) and the memory shows up on your phone; leave it off and it stays on that computer.",
     moments: [
       { id: "standup", who: "Standup", where: "Meet", when: "Mon", quote: "Decision: freeze the API until the migration lands.", highlight: "freeze the API until the migration lands", knot: "Decision", icon: "meet" },
       { id: "lead", who: "Tech lead", where: "Call", when: "Tue", quote: "Can you write up the rollback plan by Wednesday?", highlight: "write up the rollback plan by Wednesday", knot: "Promise", icon: "laptop" },
@@ -254,13 +254,13 @@ export const useCases: UseCase[] = [
       { title: "Nothing joins the call", body: "The desktop app records your microphone and the computer's audio, so the participant list stays the same." },
       { title: "Mac and Linux", body: "Native recorder for macOS 13+ and Linux, so the whole team can use the same tool." },
       { title: "Starts with the meeting", body: "Pick a meeting or paste its link and choose “Record on this computer”. The recorder starts and stops on its own, and you can pause any time." },
-      { title: "Your phone has it too", body: "With cloud sync on, transcripts and summaries appear on your phone. With it off, everything stays on that computer." },
+      { title: "Your phone has it too", body: "With cloud sync on (Reweave Pro), transcripts and summaries appear on your phone. With it off, everything stays on that computer." },
     ],
     faqs: [
       { q: "How does Reweave record without a bot?", a: "The desktop app captures your microphone and the audio your computer plays during the meeting. Nothing is added to the call." },
       { q: "Does it work on Linux?", a: "Yes. Reweave's desktop recorder runs on Mac (macOS 13 or later) and Linux." },
       { q: "Does it work with Zoom or Teams?", a: "The desktop recorder captures your computer's audio, so it doesn't depend on the call app. Calendar scheduling and transcript import are built around Google Meet today." },
-      { q: "What syncs to my phone?", a: "If you turn cloud sync on, transcripts and summaries sync between devices. Audio never does." },
+      { q: "What syncs to my phone?", a: "Cloud sync is part of Reweave Pro. With it on, transcripts and summaries sync between devices. Audio never does. On Free, everything stays on the device that recorded it." },
     ],
     related: ["send-notetaker-to-meetings", "one-on-one-meetings", "hinglish-meeting-notes"],
   },
@@ -340,7 +340,7 @@ export const useCases: UseCase[] = [
     faqs: [
       { q: "Can I prepare for a 1:1 with Reweave?", a: "Yes. Open the person's page for a brief with open promises, recent decisions and what's changed since you last spoke." },
       { q: "Is it okay to record 1:1s?", a: "Only with the other person's agreement. Tell them you're recording and why; many managers record only the parts they agree on." },
-      { q: "Where are these conversations stored?", a: "On your device. If you turn on cloud sync, transcripts and summaries (never audio) sync to your other devices." },
+      { q: "Where are these conversations stored?", a: "On your device. If you turn on cloud sync (Reweave Pro), transcripts and summaries (never audio) sync to your other devices." },
       { q: "Do I have to tag or file anything?", a: "No. Reweave works out who was in the conversation and what matters; you just approve what it keeps." },
     ],
     related: ["client-meetings-consultants", "send-notetaker-to-meetings", "networking-in-person-meetings"],
@@ -421,7 +421,7 @@ export const useCases: UseCase[] = [
       { q: "How is this different from my phone's voice recorder?", a: "A recorder saves audio. Reweave transcribes it, finds the ideas and follow-ups, and connects them to your other conversations so you can ask about them later." },
       { q: "Can I record while driving or walking?", a: "Yes, tap record on your phone. Please keep your eyes on the road and use it hands-free where required." },
       { q: "Do voice notes stay private?", a: "Yes. They're stored on your device, and the audio stays on your phone." },
-      { q: "What does it cost?", a: "You start with 5,000 free tokens and top up with prepaid packs. No subscription." },
+      { q: "What does it cost?", a: "Recording and your ideas are free to start, with 5,000 free tokens and prepaid top-ups after that. Reweave Pro adds sync between your phone and computer, and unlimited folders." },
     ],
     related: ["founder-customer-discovery", "networking-in-person-meetings", "one-on-one-meetings"],
   },
@@ -444,4 +444,14 @@ export function audienceInSentence(useCase: UseCase): string {
 export function pageTitle(useCase: UseCase): string {
   const branded = `${useCase.metaTitle} | Reweave`;
   return branded.length <= 65 ? branded : useCase.metaTitle;
+}
+
+/** Share card rendered by scripts/og/render.sh (1200×630). */
+export function shareImageFor(useCase: UseCase) {
+  return {
+    url: `/og/use-cases/${useCase.slug}.png`,
+    width: 1200,
+    height: 630,
+    alt: `${useCase.name}: ${useCase.hook}`,
+  };
 }

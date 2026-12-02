@@ -8,6 +8,7 @@ import { faqs, heroProof, tagline } from "@/lib/site-copy";
 import { SiteFooter, SiteHeader } from "./site-chrome";
 import { SectionHead } from "./section-head";
 import { UseCaseStrip } from "./use-case-cards";
+import { Plans } from "./plans";
 import { useReveal } from "@/lib/use-reveal";
 import {
   displayTitle,
@@ -159,6 +160,16 @@ export function Landing({
             body="Founders, consultants, sales teams, managers. See how Reweave fits the conversations you have every week."
           />
           <UseCaseStrip className="mt-10" />
+        </section>
+
+        {/* ── Plans: what Free covers and what Pro adds ── */}
+        <section id="pricing" className={cn(shell, "scroll-mt-24 py-16 sm:py-20")}>
+          <SectionHead
+            label="Plans"
+            title="Free to start. Pro when you need more."
+            body="Recording, memories and Ask are free. Pro adds sync across your devices, the meeting bot and unlimited folders."
+          />
+          <Plans className="mt-12" />
         </section>
 
         {/* ── FAQ: centred single column ── */}

@@ -2,7 +2,7 @@
    site, so titles, descriptions and structured data never drift apart. */
 import { faqs } from "./site-copy";
 import type { BlogPost } from "./blog";
-import type { UseCase } from "./use-cases";
+import { shareImageFor, type UseCase } from "./use-cases";
 
 export const siteUrl = "https://tryreweave.app";
 export const siteName = "Reweave";
@@ -23,12 +23,31 @@ export const ogImage = {
 
 const logoUrl = `${siteUrl}/icon-512.png`;
 
+/** The founder's public profiles, so search engines connect the brand to a real person. */
+export const founder = {
+  "@type": "Person",
+  "@id": `${siteUrl}/#founder`,
+  name: "Tushar Jain",
+  url: `${siteUrl}/blog`,
+  sameAs: [
+    "https://x.com/tushar_jain_4",
+    "https://medium.com/@tushar_jain_",
+    "https://github.com/Tusharjain123",
+  ],
+};
+
+/** Official Reweave profiles (Product Hunt, LinkedIn page, X account…). Add each one as it goes live. */
+const brandProfiles: string[] = [];
+
 const organization = {
   "@type": "Organization",
   "@id": `${siteUrl}/#organization`,
   name: siteName,
+  alternateName: ["Reweave AI", "Reweave app", "Memory AI"],
   url: siteUrl,
   logo: { "@type": "ImageObject", url: logoUrl, width: 512, height: 512 },
+  founder,
+  ...(brandProfiles.length ? { sameAs: brandProfiles } : {}),
 };
 
 /** Home page: who we are, the site, the app itself, and the FAQ. */
@@ -59,7 +78,7 @@ export function homeJsonLd() {
           "@type": "Offer",
           price: "0",
           priceCurrency: "USD",
-          description: "Starts with 5,000 free tokens; pay as you go after that.",
+          description: "Free to start with 5,000 free tokens and prepaid top-ups. Reweave Pro adds cloud sync, the Google Meet bot and unlimited folders.",
         },
       },
       {
@@ -107,7 +126,7 @@ export function blogPostJsonLd(post: BlogPost) {
         image: `${siteUrl}${post.cover.src}`,
         datePublished: post.date,
         dateModified: post.date,
-        author: { "@type": "Person", name: post.author },
+        author: post.author === founder.name ? founder : { "@type": "Person", name: post.author },
         publisher: organization,
         inLanguage: "en",
       },
@@ -175,6 +194,7 @@ export function jsonLdForUseCase(useCase: UseCase) {
         about: { "@id": `${siteUrl}/#app` },
         audience: { "@type": "Audience", audienceType: useCase.audience },
         keywords: useCase.keyword,
+        primaryImageOfPage: { "@type": "ImageObject", url: `${siteUrl}${shareImageFor(useCase).url}`, width: 1200, height: 630 },
         inLanguage: "en",
         publisher: organization,
       },
@@ -190,6 +210,90 @@ export function jsonLdForUseCase(useCase: UseCase) {
         "@type": "FAQPage",
         "@id": `${url}#faq`,
         mainEntity: useCase.faqs.map((item) => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: { "@type": "Answer", text: item.a },
+        })),
+      },
+    ],
+  };
+}
+
+/** /how-it-compares: the explainer page and its FAQ. */
+export function jsonLdForComparePage({ title, description, faqs }: { title: string; description: string; faqs: { q: string; a: string }[] }) {
+  const url = `${siteUrl}/how-it-compares`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#page`,
+        url,
+        name: title,
+        description,
+        isPartOf: { "@id": `${siteUrl}/#website` },
+        about: { "@id": `${siteUrl}/#app` },
+        inLanguage: "en",
+        publisher: organization,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "How it compares", item: url },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: faqs.map((item) => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: { "@type": "Answer", text: item.a },
+        })),
+      },
+    ],
+  };
+}
+
+/** Hindi edition of a use case: same shape as the English page, marked as Hindi. */
+export function jsonLdForHindiPage(page: {
+  path: string;
+  englishPath: string;
+  title: string;
+  metaDescription: string;
+  name: string;
+  faqs: { q: string; a: string }[];
+}) {
+  const url = `${siteUrl}${page.path}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#page`,
+        url,
+        name: page.title,
+        description: page.metaDescription,
+        inLanguage: "hi",
+        isPartOf: { "@id": `${siteUrl}/#website` },
+        about: { "@id": `${siteUrl}/#app` },
+        workTranslation: { "@id": `${siteUrl}${page.englishPath}#page` },
+        publisher: organization,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "होम", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Use cases", item: `${siteUrl}/use-cases` },
+          { "@type": "ListItem", position: 3, name: page.name, item: url },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        inLanguage: "hi",
+        mainEntity: page.faqs.map((item) => ({
           "@type": "Question",
           name: item.q,
           acceptedAnswer: { "@type": "Answer", text: item.a },

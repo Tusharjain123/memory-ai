@@ -18,6 +18,8 @@ export type BlogPost = {
   cover: { src: string; alt: string; width: number; height: number };
   /** Where the post was first published, if anywhere. */
   originalUrl?: string;
+  /** Use-case slugs (lib/use-cases.ts) shown under the post as related reading. */
+  useCases?: string[];
   body: BlogBlock[];
 };
 
@@ -40,6 +42,7 @@ export const posts: BlogPost[] = [
     },
     originalUrl:
       "https://medium.com/@tushar_jain_/your-brain-was-never-meant-to-be-a-search-engine-f8faf0b769dc",
+    useCases: ["networking-in-person-meetings", "client-meetings-consultants", "founder-customer-discovery"],
     body: [
       { type: "h2", text: "We meet people in two ways. Online and offline." },
       { type: "p", text: "Think about the last time you had an interesting conversation with someone." },

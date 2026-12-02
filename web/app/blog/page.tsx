@@ -49,7 +49,7 @@ export default function BlogIndex() {
                   src={post.cover.src}
                   width={post.cover.width}
                   height={post.cover.height}
-                  alt=""
+                  alt={post.cover.alt}
                   className="aspect-video w-full rounded-[22px] bg-bg object-cover"
                 />
                 <div className="px-2 pb-3 md:px-0 md:pb-0 md:pr-5">

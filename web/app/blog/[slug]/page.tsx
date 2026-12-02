@@ -14,6 +14,9 @@ import {
 import { buttonPrimary, displayTitle, shell } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { JsonLd, blogPostJsonLd } from "@/lib/seo";
+import { RevealInit } from "@/components/reveal-init";
+import { UseCaseGrid } from "@/components/use-case-cards";
+import { getUseCase, type UseCase } from "@/lib/use-cases";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -89,10 +92,12 @@ function Block({ block }: { block: BlogBlock }) {
 export default async function BlogPostPage({ params }: Props) {
   const post = getPost((await params).slug);
   if (!post) notFound();
+  const related = (post.useCases ?? []).map(getUseCase).filter((item): item is UseCase => Boolean(item));
 
   return (
     <>
       <JsonLd data={blogPostJsonLd(post)} />
+      <RevealInit />
       <SiteHeader current="blog" />
       <main id="main">
         <article className="pb-24 pt-12 sm:pb-32 sm:pt-16">
@@ -132,6 +137,15 @@ export default async function BlogPostPage({ params }: Props) {
               <Block key={index} block={block} />
             ))}
           </div>
+          {related.length > 0 && (
+            <section aria-labelledby="post-use-cases" className={cn(shell, "mt-20 max-w-[1040px]")}>
+              <p className="text-sm font-medium text-accent-ink">Where this shows up</p>
+              <h2 id="post-use-cases" className={cn(displayTitle, "mt-2 text-[clamp(1.75rem,3vw,2.25rem)] leading-[1.1]")}>
+                The same problem, in real weeks
+              </h2>
+              <UseCaseGrid useCases={related} headingLevel="h3" className="mt-8" />
+            </section>
+          )}
           <aside
             aria-labelledby="post-cta-title"
             className="mx-auto mt-20 w-[min(760px,calc(100%-48px))] rounded-[28px] border border-line bg-surface px-6 py-10 text-center shadow-card sm:px-10 sm:py-12"

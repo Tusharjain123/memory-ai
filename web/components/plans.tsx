@@ -1,0 +1,78 @@
+import { Bot, Check, Coins, FolderOpen, RefreshCw } from "lucide-react";
+import { withBrand } from "./brand";
+import { reveal, revealChild } from "@/lib/ui";
+import { cn } from "@/lib/utils";
+
+/* Free vs Pro, as the backend enforces it (backend/src/plan, pricing.ts):
+   Pro adds cloud sync, the Google Meet bot and unlimited folders; everything
+   else is on Free. Tokens are separate from both plans. Prices live in the
+   pricing table and can change without a deploy, so none are shown here. */
+
+const FREE = [
+  "Record in person on your phone",
+  "Record calls on Mac and Linux, with no bot",
+  "Memories, people, promises and Ask",
+  "Prep briefs before you meet someone",
+  "Up to 3 folders",
+];
+
+const PRO = [
+  { icon: RefreshCw, title: "Cloud sync on every device", body: "Your phone and computer share one memory. Transcripts and summaries sync; audio never does." },
+  { icon: Bot, title: "Send the meeting bot", body: "Can't make a Google Meet? Send Reweave Notes to record it and read what was decided later." },
+  { icon: FolderOpen, title: "Unlimited folders", body: "A folder for every client, team or project." },
+];
+
+export function Plans({ className }: { className?: string }) {
+  return (
+    <div className={className}>
+      <div data-reveal data-reveal-stagger className="group/reveal mx-auto grid max-w-5xl gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <article className={cn(revealChild, "flex flex-col rounded-3xl border border-line bg-surface p-6 sm:p-8")}>
+          <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">Free</h3>
+          <p className="mt-2 leading-relaxed text-muted">{withBrand("The whole of Reweave on one device. Starts with 5,000 free tokens.")}</p>
+          <ul className="mt-6 space-y-3 leading-relaxed text-ink">
+            {FREE.map((item) => (
+              <li key={item} className="flex gap-3">
+                <Check size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-ink" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </article>
+
+        <article className={cn(revealChild, "relative flex flex-col overflow-hidden rounded-3xl border border-accent/50 bg-surface p-6 shadow-card sm:p-8")}>
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-accent/10 blur-2xl" />
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">Pro</h3>
+            <p className="rounded-full bg-tint px-3 py-1 text-xs font-medium text-accent-ink">Everything in Free, plus</p>
+          </div>
+          <p className="mt-2 leading-relaxed text-muted">For more than one device, and for meetings you can’t attend.</p>
+          <ul className="mt-6 space-y-5">
+            {PRO.map((item) => (
+              <li key={item.title} className="flex gap-4">
+                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent text-on-ink">
+                  <item.icon size={18} aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block font-semibold text-ink">{item.title}</span>
+                  <span className="mt-1 block leading-relaxed text-muted">{item.body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 text-sm text-faint">Upgrade anytime from the app.</p>
+        </article>
+      </div>
+
+      <p
+        data-reveal
+        className={cn(reveal, "mx-auto mt-6 flex max-w-5xl items-start gap-3 rounded-2xl border border-line bg-tint px-5 py-4 text-sm leading-relaxed text-muted")}
+      >
+        <Coins size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-ink" />
+        <span>
+          <span className="font-semibold text-ink">Tokens are separate from your plan.</span> They pay for transcription and AI on Free and
+          Pro alike. Every account starts with 5,000, and you can top up with a prepaid pack whenever you need more.
+        </span>
+      </p>
+    </div>
+  );
+}

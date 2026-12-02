@@ -99,7 +99,7 @@ export const storyThreads: StoryThread[] = [
 export const faqs = [
   {
     q: "Does a bot join my meeting?",
-    a: "Not unless you choose one. In person, Reweave records from your phone. On a computer, it records your microphone and the computer’s audio, so nothing joins the call. For Google Meet you can also import the meeting’s transcript afterwards, or send a bot that joins as a visible participant.",
+    a: "Not unless you choose one. In person, Reweave records from your phone. On a computer, it records your microphone and the computer’s audio, so nothing joins the call. For Google Meet you can also import the meeting’s transcript afterwards, or, on Reweave Pro, send a bot that joins as a visible participant.",
   },
   {
     q: "Which online meetings does it work with?",
@@ -107,11 +107,11 @@ export const faqs = [
   },
   {
     q: "Where do my conversations live?",
-    a: "On your device. Audio and imported transcripts go to cloud services for transcription and AI, and are deleted from our servers as soon as processing finishes. Recordings made on your phone keep their audio on your phone. If you turn on cloud sync, transcripts and summaries (never audio) are stored on our servers so they appear on your other devices.",
+    a: "On your device. Audio and imported transcripts go to cloud services for transcription and AI, and are deleted from our servers as soon as processing finishes. Recordings made on your phone keep their audio on your phone. If you turn on cloud sync (part of Reweave Pro), transcripts and summaries (never audio) are stored on our servers so they appear on your other devices.",
   },
   {
     q: "How much does it cost?",
-    a: "You pay for what you use. Your account starts with 5,000 free tokens, and you can top up with a prepaid pack. No subscription.",
+    a: "Reweave is free to start. Every account gets 5,000 free tokens for transcription and AI, and you can top up with a prepaid pack. Reweave Pro is an optional subscription that adds cloud sync across your devices, the Google Meet bot and unlimited folders (Free has 3). Tokens work the same on both plans.",
   },
 ];
 

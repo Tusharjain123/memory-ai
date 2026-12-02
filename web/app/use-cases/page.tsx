@@ -79,6 +79,12 @@ export default function UseCasesIndex() {
 
         <section aria-label="All use cases" className={cn(shell, "pb-16 sm:pb-24")}>
           <UseCaseGrid useCases={useCases} />
+          <p className="mt-10 text-center text-muted">
+            Wondering how this differs from a meeting notetaker?{" "}
+            <a href="/how-it-compares" className="font-semibold text-accent-ink underline-offset-4 hover:underline">
+              See how Reweave compares
+            </a>
+          </p>
         </section>
 
         <section className={cn(shell, "pb-12 sm:pb-16")}>
