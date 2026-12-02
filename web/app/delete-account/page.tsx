@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   title: "Delete your account",
   description,
   alternates: { canonical: "/delete-account" },
+  /* Required by Google Play and linked from the app, but not something to rank for. */
+  robots: { index: false, follow: true },
   openGraph: { type: "website", url: "/delete-account", title: "Delete your Reweave account", description },
 };
 
