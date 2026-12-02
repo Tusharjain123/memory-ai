@@ -127,8 +127,22 @@ export type WeaveConversation = {
   quote: string;
   highlight: string;
   /** What Reweave ties off from this conversation. */
-  knot: "Promise" | "Date" | "Decision" | "Follow-up" | "Deadline";
+  knot:
+    | "Promise"
+    | "They promised"
+    | "Date"
+    | "Decision"
+    | "Follow-up"
+    | "Deadline"
+    | "Insight"
+    | "Pain point"
+    | "Idea";
+  /** Card icon. Falls back to one picked by id (the home hero's cards). */
+  icon?: MomentIcon;
 };
+
+/** Icon keys for conversation cards; mapped to Lucide icons in the component. */
+export type MomentIcon = "call" | "coffee" | "meet" | "note" | "person" | "users" | "laptop";
 
 export const weaveConversations: WeaveConversation[] = [
   { id: "priya", who: "Priya", where: "Call", when: "Tue", quote: "Can you send me the revised deck before the board meets?", highlight: "send me the revised deck", knot: "Promise" },

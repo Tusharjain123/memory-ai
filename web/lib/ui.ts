@@ -25,3 +25,8 @@ export const lede = "text-lg leading-relaxed text-muted";
 /** Starting state for elements revealed on scroll by useReveal(). */
 export const reveal =
   "transition duration-700 ease-out data-[reveal=pending]:translate-y-5 data-[reveal=pending]:opacity-0";
+
+/** For children of a `data-reveal data-reveal-stagger` list marked `group/reveal`:
+    each child rises in after the list is revealed, with useReveal()'s delays. */
+export const revealChild =
+  "transition duration-700 ease-out group-data-[reveal=pending]/reveal:translate-y-5 group-data-[reveal=pending]/reveal:opacity-0";

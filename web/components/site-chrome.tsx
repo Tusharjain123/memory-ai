@@ -27,7 +27,7 @@ export function SiteHeader({
   current,
 }: {
   onHome?: boolean;
-  current?: "blog";
+  current?: "blog" | "use-cases";
 }) {
   const [open, setOpen] = useState(false);
   /* The bar is see-through at the top so the dots and glow run under it, and
@@ -53,6 +53,7 @@ export function SiteHeader({
   };
   const links = [
     ...navItems.map(([label, hash]) => [label, `${base}${hash}`] as const),
+    ["Use cases", "/use-cases"] as const,
     ["Blog", "/blog"] as const,
   ];
   return (
@@ -81,7 +82,7 @@ export function SiteHeader({
               <a
                 key={href}
                 href={href}
-                aria-current={current === "blog" && href === "/blog" ? "page" : undefined}
+                aria-current={current && href === `/${current}` ? "page" : undefined}
                 className="text-muted transition hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink"
               >
                 {label}
@@ -149,7 +150,10 @@ export function SiteFooter({ deckUrl }: { deckUrl?: string }) {
       >
         <Brand small />
         <p>© {new Date().getFullYear()} <BrandName /> · The stories woven through your conversations.</p>
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <a href="/use-cases" className="transition hover:text-ink">
+            Use cases
+          </a>
           <a href="/blog" className="transition hover:text-ink">
             Blog
           </a>

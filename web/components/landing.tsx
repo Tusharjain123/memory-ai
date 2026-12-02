@@ -6,6 +6,8 @@ import { HeroGather } from "./hero-gather";
 import { HowItWorks } from "./how-it-works";
 import { faqs, heroProof, tagline } from "@/lib/site-copy";
 import { SiteFooter, SiteHeader } from "./site-chrome";
+import { SectionHead } from "./section-head";
+import { UseCaseStrip } from "./use-case-cards";
 import { useReveal } from "@/lib/use-reveal";
 import {
   displayTitle,
@@ -51,26 +53,6 @@ function WovenWord() {
         <circle cx={140} cy={8} r={3} className="fill-accent [animation:ask-in_0.3s_ease-out_1.75s_both]" />
       </svg>
     </em>
-  );
-}
-
-function SectionHead({
-  label,
-  title,
-  body,
-  align = "center",
-}: {
-  label: string;
-  title: React.ReactNode;
-  body?: string;
-  align?: "center" | "start";
-}) {
-  return (
-    <div data-reveal className={cn(reveal, "max-w-3xl", align === "center" ? "mx-auto text-center" : "text-left")}>
-      <p className="text-sm font-medium text-accent-ink">{label}</p>
-      <h2 className={cn(sectionTitle, "mt-3 text-balance")}>{title}</h2>
-      {body && <p className={cn(lede, "mt-4 max-w-xl", align === "center" && "mx-auto")}>{withBrand(body)}</p>}
-    </div>
   );
 }
 
@@ -167,6 +149,16 @@ export function Landing({
               </li>
             ))}
           </ul>
+        </section>
+
+        {/* ── Who it's for: links into every use-case page ── */}
+        <section id="use-cases" className={cn(shell, "scroll-mt-24 py-16 sm:py-20")}>
+          <SectionHead
+            label="Built for"
+            title="Wherever the important things get said"
+            body="Founders, consultants, sales teams, managers. See how Reweave fits the conversations you have every week."
+          />
+          <UseCaseStrip className="mt-10" />
         </section>
 
         {/* ── FAQ: centred single column ── */}

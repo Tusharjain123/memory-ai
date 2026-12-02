@@ -2,6 +2,7 @@
    site, so titles, descriptions and structured data never drift apart. */
 import { faqs } from "./site-copy";
 import type { BlogPost } from "./blog";
+import type { UseCase } from "./use-cases";
 
 export const siteUrl = "https://tryreweave.app";
 export const siteName = "Reweave";
@@ -52,7 +53,7 @@ export function homeJsonLd() {
         url: siteUrl,
         description: siteDescription,
         applicationCategory: "ProductivityApplication",
-        operatingSystem: "iOS, Android",
+        operatingSystem: "Android, macOS, Linux",
         publisher: { "@id": `${siteUrl}/#organization` },
         offers: {
           "@type": "Offer",
@@ -117,6 +118,82 @@ export function blogPostJsonLd(post: BlogPost) {
           { "@type": "ListItem", position: 2, name: "Blog", item: `${siteUrl}/blog` },
           { "@type": "ListItem", position: 3, name: post.title, item: url },
         ],
+      },
+    ],
+  };
+}
+
+/** /use-cases: a collection page listing every use case. */
+export function jsonLdForUseCaseIndex(useCases: UseCase[]) {
+  const url = `${siteUrl}/use-cases`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": `${url}#page`,
+        url,
+        name: "Reweave use cases",
+        description: "Who Reweave is for, and how it fits the conversations they have every week.",
+        isPartOf: { "@id": `${siteUrl}/#website` },
+        about: { "@id": `${siteUrl}/#app` },
+        inLanguage: "en",
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: useCases.map((useCase, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: useCase.name,
+            url: `${siteUrl}/use-cases/${useCase.slug}`,
+          })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Use cases", item: url },
+        ],
+      },
+    ],
+  };
+}
+
+/** One use case: the page, its breadcrumb trail and its FAQ. */
+export function jsonLdForUseCase(useCase: UseCase) {
+  const url = `${siteUrl}/use-cases/${useCase.slug}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#page`,
+        url,
+        name: useCase.title,
+        description: useCase.metaDescription,
+        isPartOf: { "@id": `${siteUrl}/#website` },
+        about: { "@id": `${siteUrl}/#app` },
+        audience: { "@type": "Audience", audienceType: useCase.audience },
+        keywords: useCase.keyword,
+        inLanguage: "en",
+        publisher: organization,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Use cases", item: `${siteUrl}/use-cases` },
+          { "@type": "ListItem", position: 3, name: useCase.name, item: url },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: useCase.faqs.map((item) => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: { "@type": "Answer", text: item.a },
+        })),
       },
     ],
   };

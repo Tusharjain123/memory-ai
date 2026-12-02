@@ -292,6 +292,28 @@
   to { stroke-dashoffset: 0; }
 }
 
+/* ── Use-case cards: the sample quote's key phrase draws its highlight and
+   the knot tag rises in on hover/focus. Resting state is drawn, so touch
+   screens and reduced motion always see the finished card. ── */
+.uc-mark {
+  background-image: linear-gradient(var(--accent-soft), var(--accent-soft));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  transition: background-size 0.7s ease-out;
+}
+.uc-knot {
+  transition: opacity 0.4s ease-out 0.25s, transform 0.4s ease-out 0.25s;
+}
+@media (hover: hover) {
+  .group:not(:hover):not(:focus-visible) .uc-mark {
+    background-size: 0% 100%;
+  }
+  .group:not(:hover):not(:focus-visible) .uc-knot {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
