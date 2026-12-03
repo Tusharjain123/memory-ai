@@ -7,7 +7,7 @@ export type WaitlistSettings = {
 const success = {
   ok: true,
   message:
-    "You're on the list. We'll be in touch when early access is available.",
+    "Thanks! We'll be in touch soon.",
 };
 const unavailable =
   "Signup is temporarily unavailable. Please try again later.";

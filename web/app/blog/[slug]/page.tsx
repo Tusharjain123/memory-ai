@@ -151,11 +151,11 @@ export default async function BlogPostPage({ params }: Props) {
             className="mx-auto mt-20 w-[min(760px,calc(100%-48px))] rounded-[28px] border border-line bg-surface px-6 py-10 text-center shadow-card sm:px-10 sm:py-12"
           >
             <h2 id="post-cta-title" className={cn(displayTitle, "text-[clamp(2rem,4vw,2.75rem)] leading-[1.05]")}>
-              <BrandName /> is opening its <em className="text-accent-ink">waitlist</em>
+              <BrandName /> <em className="text-accent-ink">early access</em> is open
             </h2>
             <p className="mt-3.5 leading-relaxed text-muted">
-              If this is a problem you’ve experienced too, I’d love for you to be
-              part of what we’re building.
+              If this is a problem you’ve experienced too, try it on Android today. It’s free to start, and I’d love
+              to hear what you think.
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-6">
               <a href="/#early-access" className={buttonPrimary}>

@@ -19,20 +19,12 @@ type ModelContext = {
   ) => void | Promise<void>;
 };
 
-/* The page renders this twice — in the hero and again in the closing
-   section. Ids are prefixed per instance so labels and descriptions never
-   point at the other form, and only the hero registers the agent tool. */
-export function WaitlistForm({
-  available,
-  instance = "hero",
-  className,
-}: {
-  available: boolean;
-  instance?: "hero" | "closing";
-  className?: string;
-}) {
-  const id = (name: string) =>
-    instance === "hero" ? name : `${instance}-${name}`;
+/* "Let’s talk": visitors who are interested but not ready to install
+   (or not on Android) leave an email so the founder can reach out. Stored
+   through /api/waitlist. Rendered once per page, beside the early-access
+   steps, and registers the agent tool. */
+export function UpdatesForm({ className }: { className?: string }) {
+  const id = (name: string) => `updates-${name}`;
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [state, setState] = useState<State>("idle");
@@ -42,8 +34,6 @@ export function WaitlistForm({
     async (value: string, trap = ""): Promise<Result> => {
       if (busy.current)
         return { ok: false, message: "A signup is already in progress." };
-      if (!available)
-        return { ok: false, message: "Early-access signup opens soon." };
       if (
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ||
         value.trim().length > 254
@@ -95,10 +85,9 @@ export function WaitlistForm({
         busy.current = false;
       }
     },
-    [available],
+    [],
   );
   useEffect(() => {
-    if (instance !== "hero") return;
     const context = (document as Document & { modelContext?: ModelContext })
       .modelContext;
     if (!context?.registerTool) return;
@@ -107,9 +96,9 @@ export function WaitlistForm({
       void Promise.resolve(
         context.registerTool(
           {
-            name: "join_early_access",
+            name: "contact_founder",
             description:
-              "Save an email address to the Reweave early-access list so the owner can send access updates. This submits contact information; it does not create an account or send an email now.",
+              "Save an email address so the Reweave founder can reach out personally. This submits contact information; it does not create an account or send an email now.",
             inputSchema: {
               type: "object",
               properties: {
@@ -127,11 +116,6 @@ export function WaitlistForm({
                 typeof input.email !== "string"
               )
                 return { ok: false, message: "An email address is required." };
-              if (!available)
-                return {
-                  ok: false,
-                  message: "Early-access signup opens soon.",
-                };
               setEmail(input.email);
               return submit(input.email);
             },
@@ -143,9 +127,12 @@ export function WaitlistForm({
       /* Progressive enhancement only. */
     }
     return () => controller.abort();
-  }, [submit, available, instance]);
+  }, [submit]);
   return (
-    <div id={id("early-access")} className={cn("mx-auto w-full max-w-[520px] scroll-mt-28", className)}>
+    <div id={id("form")} className={cn("w-full max-w-[520px] scroll-mt-28", className)}>
+      <p id={id("signup-note")} className="mb-3 text-sm text-muted">
+        Curious, want a walkthrough, or not on Android yet? Drop your email and I’ll reach out personally. — Tushar, founder
+      </p>
       {state === "success" ? (
         <div
           role="status"
@@ -153,9 +140,9 @@ export function WaitlistForm({
         >
           <CheckCircle2 size={24} className="shrink-0 text-accent-ink" />
           <div>
-            <strong className="block text-ink">You’re on the list.</strong>
+            <strong className="block text-ink">Thanks! I’ll write to you soon.</strong>
             <p className="text-sm text-muted">
-              We’ll be in touch when early access is available.
+              Tell me what you’d use Reweave for when you reply.
             </p>
           </div>
         </div>
@@ -165,7 +152,7 @@ export function WaitlistForm({
             event.preventDefault();
             void submit(email, company);
           }}
-          aria-label="Early-access signup"
+          aria-label="Talk to the founder"
         >
           <label htmlFor={id("waitlist-email")} className="sr-only">
             Email address
@@ -194,7 +181,7 @@ export function WaitlistForm({
               placeholder="Enter email"
               maxLength={254}
               required
-              disabled={!available || state === "pending"}
+              disabled={state === "pending"}
               aria-describedby={`${id("signup-note")} ${id("signup-message")}`}
               aria-invalid={state === "error"}
               value={email}
@@ -209,16 +196,16 @@ export function WaitlistForm({
             />
             <button
               type="submit"
-              disabled={!available || state === "pending"}
+              disabled={state === "pending"}
               className={cn(buttonPrimary, "px-5 py-3 max-[420px]:px-4")}
             >
               {state === "pending" ? (
                 <>
-                  Joining… <LoaderCircle className="animate-spin" size={17} />
+                  Sending… <LoaderCircle className="animate-spin" size={17} />
                 </>
               ) : (
                 <>
-                  Join the waitlist
+                  Let’s talk
                   <ArrowUpRight size={17} className="max-[420px]:hidden" />
                 </>
               )}
@@ -233,11 +220,6 @@ export function WaitlistForm({
           </p>
         </form>
       )}
-      <p id={id("signup-note")} className="mt-1 text-[0.8125rem] text-faint">
-        {!available
-          ? "Early-access signup opens soon."
-          : "For Android, Mac and Linux · 5,000 free tokens to start"}
-      </p>
     </div>
   );
 }

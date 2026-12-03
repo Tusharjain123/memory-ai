@@ -6,8 +6,7 @@ import { RevealInit } from "@/components/reveal-init";
 import { SectionHead } from "@/components/section-head";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { UseCaseGrid } from "@/components/use-case-cards";
-import { WaitlistForm } from "@/components/waitlist-form";
-import { publicSiteSettings } from "@/lib/server-settings";
+import { EarlyAccess } from "@/components/early-access";
 import { JsonLd, jsonLdForComparePage, ogImage } from "@/lib/seo";
 import { displayTitle, lede, reveal, revealChild, sectionTitle, shell } from "@/lib/ui";
 import { getUseCase, type UseCase } from "@/lib/use-cases";
@@ -93,7 +92,6 @@ function Cell({ mark, highlight }: { mark: Mark; highlight: boolean }) {
 }
 
 export default function HowItCompares() {
-  const { signupAvailable } = publicSiteSettings();
   const featured = ["bot-free-meeting-notes-mac-linux", "send-notetaker-to-meetings", "hinglish-meeting-notes"]
     .map(getUseCase)
     .filter((item): item is UseCase => Boolean(item));
@@ -272,7 +270,7 @@ export default function HowItCompares() {
             <h2 className={cn(sectionTitle, "text-balance")}>
               Remember the <em className="text-accent-ink">whole</em> conversation
             </h2>
-            <WaitlistForm available={signupAvailable} className="mx-0" />
+            <EarlyAccess withUpdates className="mx-0" />
           </div>
         </section>
       </main>

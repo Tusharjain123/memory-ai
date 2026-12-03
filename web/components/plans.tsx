@@ -1,12 +1,13 @@
 import { Bot, Check, Coins, FolderOpen, RefreshCw } from "lucide-react";
 import { withBrand } from "./brand";
+import { proPrices, tokenPacks } from "@/lib/pricing";
 import { reveal, revealChild } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 /* Free vs Pro, as the backend enforces it (backend/src/plan, pricing.ts):
    Pro adds cloud sync, the Google Meet bot and unlimited folders; everything
-   else is on Free. Tokens are separate from both plans. Prices live in the
-   pricing table and can change without a deploy, so none are shown here. */
+   else is on Free. Tokens are separate from both plans. The live prices are
+   in the pricing table; the copies shown here come from lib/pricing.ts. */
 
 const FREE = [
   "Record in person on your phone",
@@ -28,6 +29,9 @@ export function Plans({ className }: { className?: string }) {
       <div data-reveal data-reveal-stagger className="group/reveal mx-auto grid max-w-5xl gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <article className={cn(revealChild, "flex flex-col rounded-3xl border border-line bg-surface p-6 sm:p-8")}>
           <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">Free</h3>
+          <p className="mt-3 font-display text-3xl font-semibold tracking-[-0.03em] text-ink">
+            ₹0 <span className="text-base font-normal text-muted">forever</span>
+          </p>
           <p className="mt-2 leading-relaxed text-muted">{withBrand("The whole of Reweave on one device. Starts with 5,000 free tokens.")}</p>
           <ul className="mt-6 space-y-3 leading-relaxed text-ink">
             {FREE.map((item) => (
@@ -45,6 +49,19 @@ export function Plans({ className }: { className?: string }) {
             <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">Pro</h3>
             <p className="rounded-full bg-tint px-3 py-1 text-xs font-medium text-accent-ink">Everything in Free, plus</p>
           </div>
+          {proPrices.length > 0 && (
+            <ul className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1" aria-label="Pro prices">
+              {proPrices.map((item) => (
+                <li key={item.label} className="font-display text-3xl font-semibold tracking-[-0.03em] text-ink">
+                  {item.price}
+                  <span className="text-base font-normal text-muted">
+                    {item.period}
+                    {item.note && <> · {item.note}</>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="mt-2 leading-relaxed text-muted">For more than one device, and for meetings you can’t attend.</p>
           <ul className="mt-6 space-y-5">
             {PRO.map((item) => (
@@ -59,7 +76,9 @@ export function Plans({ className }: { className?: string }) {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-sm text-faint">Upgrade anytime from the app.</p>
+          <p className="mt-6 text-sm text-faint">
+            Upgrade in the app. Cancel anytime; see the <a href="/refund-policy" className="underline underline-offset-4 hover:text-ink">refund policy</a>.
+          </p>
         </article>
       </div>
 
@@ -71,6 +90,11 @@ export function Plans({ className }: { className?: string }) {
         <span>
           <span className="font-semibold text-ink">Tokens are separate from your plan.</span> They pay for transcription and AI on Free and
           Pro alike. Every account starts with 5,000, and you can top up with a prepaid pack whenever you need more.
+          {tokenPacks.length > 0 && (
+            <>
+              {" "}Packs: {tokenPacks.map((pack) => `${pack.tokens} tokens for ${pack.price}`).join(" · ")}.
+            </>
+          )}
         </span>
       </p>
     </div>

@@ -7,8 +7,7 @@ import { RevealInit } from "@/components/reveal-init";
 import { SectionHead } from "@/components/section-head";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { UseCaseGrid, useCaseIcons } from "@/components/use-case-cards";
-import { WaitlistForm } from "@/components/waitlist-form";
-import { publicSiteSettings } from "@/lib/server-settings";
+import { EarlyAccess } from "@/components/early-access";
 import { JsonLd, jsonLdForUseCase } from "@/lib/seo";
 import { heroProof } from "@/lib/site-copy";
 import { displayTitle, lede, reveal, revealChild, sectionTitle, shell } from "@/lib/ui";
@@ -43,7 +42,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function UseCasePage({ params }: Props) {
   const useCase = getUseCase((await params).slug);
   if (!useCase) notFound();
-  const { signupAvailable } = publicSiteSettings();
   const Icon = useCaseIcons[useCase.icon];
   const related = useCase.related.map(getUseCase).filter((item): item is UseCase => Boolean(item));
 
@@ -114,7 +112,7 @@ export default async function UseCasePage({ params }: Props) {
               {withBrand(useCase.lede)}
             </p>
             <div className="mt-8 [animation:ask-in_0.7s_ease-out_0.65s_both]">
-              <WaitlistForm available={signupAvailable} className="mx-0" />
+              <EarlyAccess className="mx-0" />
             </div>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted [animation:ask-in_0.7s_ease-out_0.8s_both]">
               {heroProof.map((item) => (
@@ -235,7 +233,7 @@ export default async function UseCasePage({ params }: Props) {
             <h2 className={cn(sectionTitle, "text-balance")}>
               Pick up the <em className="text-accent-ink">thread</em>
             </h2>
-            <WaitlistForm available={signupAvailable} instance="closing" className="mx-0" />
+            <EarlyAccess instance="closing" withUpdates className="mx-0" />
           </div>
         </section>
       </main>

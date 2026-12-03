@@ -5,8 +5,7 @@ import { RevealInit } from "@/components/reveal-init";
 import { SectionHead } from "@/components/section-head";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { TranscriptVisual } from "@/components/use-case-visuals/capture";
-import { WaitlistForm } from "@/components/waitlist-form";
-import { publicSiteSettings } from "@/lib/server-settings";
+import { EarlyAccess } from "@/components/early-access";
 import { JsonLd, jsonLdForHindiPage, siteUrl } from "@/lib/seo";
 import { displayTitle, lede, reveal, revealChild, sectionTitle, shell } from "@/lib/ui";
 import { hinglishHindi as page } from "@/lib/use-cases-hi";
@@ -29,7 +28,6 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function HinglishHindiPage() {
-  const { signupAvailable } = publicSiteSettings();
   return (
     <>
       <JsonLd data={jsonLdForHindiPage(page)} />
@@ -77,7 +75,7 @@ export default function HinglishHindiPage() {
             </h1>
             <p className={cn(lede, "mt-6 max-w-xl leading-[1.8] [animation:ask-in_0.7s_ease-out_0.5s_both]")}>{withBrand(page.lede)}</p>
             <div className="mt-8 [animation:ask-in_0.7s_ease-out_0.65s_both]" lang="en">
-              <WaitlistForm available={signupAvailable} className="mx-0" />
+              <EarlyAccess className="mx-0" />
             </div>
           </div>
           <TranscriptVisual
@@ -147,7 +145,7 @@ export default function HinglishHindiPage() {
               बातचीत का <em className="text-accent-ink">धागा</em> थामे रखें
             </h2>
             <div lang="en">
-              <WaitlistForm available={signupAvailable} instance="closing" className="mx-0" />
+              <EarlyAccess instance="closing" withUpdates className="mx-0" />
             </div>
           </div>
         </section>

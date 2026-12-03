@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import { BrandName, Wordmark } from "./brand";
 import { buttonPrimary, shell } from "@/lib/ui";
+import { contactEmail, operator } from "@/lib/legal";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -22,7 +23,7 @@ function Brand({ small = false }: { small?: boolean }) {
 }
 
 /* Shared header. On the home page the section links are in-page anchors and
-   "Join early access" focuses the hero email; elsewhere they lead back home. */
+   "Join early access" scrolls to the hero's access steps; elsewhere they lead back home. */
 export function SiteHeader({
   onHome = false,
   current,
@@ -41,17 +42,6 @@ export function SiteHeader({
     return () => window.removeEventListener("scroll", update);
   }, []);
   const base = onHome ? "" : "/";
-  const focusSignup = () => {
-    setOpen(false);
-    if (!onHome) return;
-    window.setTimeout(
-      () =>
-        document
-          .getElementById("waitlist-email")
-          ?.focus({ preventScroll: true }),
-      100,
-    );
-  };
   const links = [
     ...navItems.map(([label, hash]) => [label, `${base}${hash}`] as const),
     ["Use cases", "/use-cases"] as const,
@@ -94,7 +84,6 @@ export function SiteHeader({
             <ThemeToggle />
             <a
               href={`${base}#early-access`}
-              onClick={focusSignup}
               className={cn(buttonPrimary, "hidden px-4 py-2.5 sm:inline-flex")}
             >
               Join early access <ArrowRight size={16} />
@@ -125,7 +114,7 @@ export function SiteHeader({
                 <a
                   key={href}
                   href={href}
-                  onClick={href.endsWith("#early-access") ? focusSignup : () => setOpen(false)}
+                  onClick={() => setOpen(false)}
                   className="flex items-center justify-between border-b border-line py-4 text-lg text-ink"
                 >
                   {label}
@@ -140,30 +129,39 @@ export function SiteHeader({
   );
 }
 
+const footerLinks = [
+  ["Use cases", "/use-cases"],
+  ["How it compares", "/how-it-compares"],
+  ["Blog", "/blog"],
+  ["Pricing", "/#pricing"],
+] as const;
+
+const legalLinks = [
+  ["Terms", "/terms"],
+  ["Refunds", "/refund-policy"],
+  ["Privacy", "/privacy"],
+  ["Delete account", "/delete-account"],
+] as const;
+
+/* The second row is the seller's identity and policies: payment providers and
+   app stores expect them reachable from every page. */
 export function SiteFooter({ deckUrl }: { deckUrl?: string }) {
   return (
-    <footer className="border-t border-line">
+    <footer className="border-t border-line text-sm text-muted">
       <div
         className={cn(
           shell,
-          "flex flex-col items-start gap-6 py-10 text-sm text-muted sm:flex-row sm:items-center sm:justify-between",
+          "flex flex-col items-start gap-6 py-10 sm:flex-row sm:items-center sm:justify-between",
         )}
       >
         <Brand small />
         <p>© {new Date().getFullYear()} <BrandName /> · The stories woven through your conversations.</p>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <a href="/use-cases" className="transition hover:text-ink">
-            Use cases
-          </a>
-          <a href="/how-it-compares" className="transition hover:text-ink">
-            How it compares
-          </a>
-          <a href="/blog" className="transition hover:text-ink">
-            Blog
-          </a>
-          <a href="/privacy" className="transition hover:text-ink">
-            Privacy
-          </a>
+        <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {footerLinks.map(([label, href]) => (
+            <a key={href} href={href} className="transition hover:text-ink">
+              {label}
+            </a>
+          ))}
           {deckUrl && (
             <a
               href={deckUrl}
@@ -174,7 +172,27 @@ export function SiteFooter({ deckUrl }: { deckUrl?: string }) {
               Product deck <ArrowUpRight size={14} />
             </a>
           )}
-        </div>
+        </nav>
+      </div>
+      <div
+        className={cn(
+          shell,
+          "flex flex-col items-start gap-4 border-t border-line py-6 sm:flex-row sm:items-center sm:justify-between",
+        )}
+      >
+        <p>
+          <BrandName /> is operated by {operator.name}, {operator.country}. Support:{" "}
+          <a href={`mailto:${contactEmail}`} className="text-ink underline underline-offset-4 transition hover:text-accent-ink">
+            {contactEmail}
+          </a>
+        </p>
+        <nav aria-label="Legal" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {legalLinks.map(([label, href]) => (
+            <a key={href} href={href} className="transition hover:text-ink">
+              {label}
+            </a>
+          ))}
+        </nav>
       </div>
     </footer>
   );

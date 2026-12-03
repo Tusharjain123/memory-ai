@@ -1,7 +1,7 @@
 "use client";
 import { withBrand } from "./brand";
 import { CircleCheck, Plus, Smartphone, Trash2 } from "lucide-react";
-import { WaitlistForm } from "./waitlist-form";
+import { EarlyAccess } from "./early-access";
 import { HeroGather } from "./hero-gather";
 import { HowItWorks } from "./how-it-works";
 import { faqs, heroProof, tagline } from "@/lib/site-copy";
@@ -57,11 +57,7 @@ function WovenWord() {
   );
 }
 
-export function Landing({
-  signupAvailable,
-}: {
-  signupAvailable: boolean;
-}) {
+export function Landing() {
   useReveal();
 
   return (
@@ -100,7 +96,7 @@ export function Landing({
               {withBrand(tagline.lede)}
             </p>
             <div className="mt-8 [animation:ask-in_0.7s_ease-out_0.85s_both]">
-              <WaitlistForm available={signupAvailable} className="lg:mx-0" />
+              <EarlyAccess align="responsive" className="lg:mx-0" />
             </div>
             <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted [animation:ask-in_0.7s_ease-out_1s_both] lg:justify-start">
               {heroProof.map((item) => (
@@ -201,7 +197,7 @@ export function Landing({
             <h2 className={cn(sectionTitle, "text-balance")}>
               Pick up the <em className="text-accent-ink">thread</em>
             </h2>
-            <WaitlistForm available={signupAvailable} instance="closing" className="mx-0" />
+            <EarlyAccess instance="closing" withUpdates className="mx-0" />
           </div>
         </section>
       </main>

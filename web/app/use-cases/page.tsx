@@ -4,8 +4,7 @@ import { BrandName } from "@/components/brand";
 import { RevealInit } from "@/components/reveal-init";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { UseCaseGrid } from "@/components/use-case-cards";
-import { WaitlistForm } from "@/components/waitlist-form";
-import { publicSiteSettings } from "@/lib/server-settings";
+import { EarlyAccess } from "@/components/early-access";
 import { JsonLd, ogImage, jsonLdForUseCaseIndex } from "@/lib/seo";
 import { displayTitle, lede, reveal, sectionTitle, shell } from "@/lib/ui";
 import { listUseCases } from "@/lib/use-cases";
@@ -33,7 +32,6 @@ const proof = [
 ];
 
 export default function UseCasesIndex() {
-  const { signupAvailable } = publicSiteSettings();
   const useCases = listUseCases();
   return (
     <>
@@ -98,7 +96,7 @@ export default function UseCasesIndex() {
             <h2 className={cn(sectionTitle, "text-balance")}>
               Sounds like your week? <em className="text-accent-ink">Join early</em>
             </h2>
-            <WaitlistForm available={signupAvailable} className="mx-0" />
+            <EarlyAccess withUpdates className="mx-0" />
           </div>
         </section>
       </main>
