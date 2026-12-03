@@ -38,6 +38,12 @@ describe("timeout scaling", () => {
     expect(computeOllamaChatTimeoutMs(10_800)).toBe(1_200_000);
   });
 
+  it("returns integer timeouts for fractional durations", () => {
+    expect(computeOllamaChatTimeoutMs(658.908)).toBe(317_673);
+    expect(Number.isInteger(computeFfmpegTimeoutMs(1234.567))).toBe(true);
+    expect(Number.isInteger(computePollDeadlineMs(1234.567))).toBe(true);
+  });
+
   it("scales mobile poll deadline to 150 minutes for 3-hour audio", () => {
     expect(computePollDeadlineMs()).toBe(30 * 60_000);
     expect(computePollDeadlineMs(600)).toBe(1_380_000);

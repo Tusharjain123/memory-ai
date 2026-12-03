@@ -109,7 +109,7 @@ export function computeFfmpegTimeoutMs(durationSec: number): number {
     1_200_000,
     Math.max(120_000, durationSec * 500 + 30_000),
   );
-  return Math.max(scaled, envFloorMs("FFMPEG_TIMEOUT_MS", 120_000));
+  return Math.ceil(Math.max(scaled, envFloorMs("FFMPEG_TIMEOUT_MS", 120_000)));
 }
 
 /** max(600s, duration*1.5+60s), capped at 9 min; env is a floor. */
@@ -118,7 +118,7 @@ export function computeDeepgramTimeoutMs(durationSec: number): number {
     540_000,
     Math.max(600_000, durationSec * 1_500 + 60_000),
   );
-  return Math.max(scaled, envFloorMs("DEEPGRAM_TIMEOUT_MS", 600_000));
+  return Math.ceil(Math.max(scaled, envFloorMs("DEEPGRAM_TIMEOUT_MS", 600_000)));
 }
 
 /** max(300s, duration*0.3+120s), capped at 20 min; env is a floor. */
@@ -127,7 +127,7 @@ export function computeOllamaChatTimeoutMs(durationSec: number): number {
     1_200_000,
     Math.max(300_000, durationSec * 300 + 120_000),
   );
-  return Math.max(scaled, envFloorMs("OLLAMA_CHAT_TIMEOUT_MS", 300_000));
+  return Math.ceil(Math.max(scaled, envFloorMs("OLLAMA_CHAT_TIMEOUT_MS", 300_000)));
 }
 
 /** max(900s, duration*2+180s), capped at 150 min. */
@@ -135,10 +135,10 @@ export function computePollDeadlineMs(durationSec?: number): number {
   if (!durationSec || durationSec <= 0) {
     return 30 * 60_000;
   }
-  return Math.min(
+  return Math.ceil(Math.min(
     150 * 60_000,
     Math.max(900_000, durationSec * 2_000 + 180_000),
-  );
+  ));
 }
 
 export function chunkThresholdSec(): number {

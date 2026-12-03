@@ -23,6 +23,15 @@ describe("fetchWithTimeout", () => {
     expect(init.dispatcher).toBeInstanceOf(Agent);
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
+
+  it("accepts fractional timeouts derived from audio duration", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchWithTimeout("https://example.com/api", { method: "POST" }, 317_672.4),
+    ).resolves.toBeInstanceOf(Response);
+  });
 });
 
 describe("network error classification", () => {

@@ -9,8 +9,11 @@ export type FetchWithTimeoutInit = RequestInit & {
 export function fetchWithTimeout(
   input: string | URL,
   init: RequestInit,
-  timeoutMs: number,
+  rawTimeoutMs: number,
 ): Promise<Response> {
+  // AbortSignal.timeout and undici timeouts reject non-integers (ERR_OUT_OF_RANGE),
+  // and duration-derived timeouts are often fractional.
+  const timeoutMs = Math.max(1, Math.ceil(rawTimeoutMs));
   const requestInit: FetchWithTimeoutInit = {
     ...init,
     signal: init.signal ?? AbortSignal.timeout(timeoutMs),
