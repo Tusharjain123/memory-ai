@@ -23,7 +23,8 @@ export function EarlyAccess({
   const id = instance === "hero" ? "early-access" : `${instance}-early-access`;
   return (
     <div id={id} className={cn("mx-auto w-full max-w-[520px] scroll-mt-28", className)}>
-      <div className={cn("flex flex-wrap items-center gap-3", align === "responsive" && "justify-center lg:justify-start")}>
+      <div className={cn("relative flex flex-wrap items-center gap-3", align === "responsive" && "justify-center lg:justify-start")}>
+        {instance === "hero" && <ScribbleArrow />}
         <a
           href={testersGroupUrl}
           target="_blank"
@@ -64,5 +65,38 @@ export function EarlyAccess({
       <p className="mt-2 text-[0.8125rem] text-faint">Free on Android · 5,000 free tokens to start</p>
       {withUpdates && <UpdatesForm className="mt-6 border-t border-line pt-6" />}
     </div>
+  );
+}
+
+/* Hand-drawn arrow that leaves the Play button, loops once above the row and
+   lands on "Join early access": joining has to happen before installing.
+   Pixel-placed against the side-by-side, left-aligned button row, so it only
+   shows from xl up, where the buttons always sit on one row. */
+function ScribbleArrow() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 260 56"
+      className="pointer-events-none absolute bottom-[calc(100%-6px)] left-[160px] hidden h-[56px] w-[260px] overflow-visible xl:block"
+    >
+      <path
+        d="M175 52 C180 32 170 14 148 14 C124 14 122 42 138 40 C156 38 148 6 110 6 C68 6 40 22 28 46"
+        pathLength={1}
+        fill="none"
+        strokeDasharray="1"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-accent-ink [animation:loom-draw_1.1s_cubic-bezier(0.65,0,0.35,1)_1.2s_both]"
+      />
+      <path
+        d="M20 35 L28 47 L40 41"
+        fill="none"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-accent-ink [animation:ask-in_0.3s_ease-out_2.2s_both]"
+      />
+    </svg>
   );
 }

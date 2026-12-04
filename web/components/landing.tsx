@@ -95,7 +95,7 @@ export function Landing() {
             <p className={cn(lede, "mx-auto mt-6 max-w-xl [animation:ask-in_0.7s_ease-out_0.7s_both] lg:mx-0")}>
               {withBrand(tagline.lede)}
             </p>
-            <div className="mt-8 [animation:ask-in_0.7s_ease-out_0.85s_both]">
+            <div className="mt-8 xl:mt-14 [animation:ask-in_0.7s_ease-out_0.85s_both]">
               <EarlyAccess align="responsive" className="lg:mx-0" />
             </div>
             <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted [animation:ask-in_0.7s_ease-out_1s_both] lg:justify-start">
