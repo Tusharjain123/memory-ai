@@ -1,5 +1,5 @@
 import { ArrowUpRight, Download } from "lucide-react";
-import { playTestingUrl, testersGroupUrl } from "@/lib/access";
+import { playStoreUrl, playTestingUrl, testersGroupUrl } from "@/lib/access";
 import { buttonGhost, buttonPrimary } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { UpdatesForm } from "./updates-form";
@@ -33,7 +33,7 @@ export function EarlyAccess({
           Join early access <ArrowUpRight size={17} aria-hidden="true" />
         </a>
         <a
-          href={playTestingUrl}
+          href={playStoreUrl}
           target="_blank"
           rel="noopener noreferrer"
           className={cn(buttonGhost, "px-6 py-3.5")}
@@ -49,6 +49,18 @@ export function EarlyAccess({
           <span className="font-semibold text-ink">2.</span> Install Reweave from Google Play with the same account.
         </li>
       </ol>
+      <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted">
+        Play says the app isn&rsquo;t available?{" "}
+        <a
+          href={playTestingUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-ink underline underline-offset-2"
+        >
+          Open the tester page
+        </a>{" "}
+        in Chrome, tap &ldquo;Become a tester&rdquo;, then install.
+      </p>
       <p className="mt-2 text-[0.8125rem] text-faint">Free on Android · 5,000 free tokens to start</p>
       {withUpdates && <UpdatesForm className="mt-6 border-t border-line pt-6" />}
     </div>
