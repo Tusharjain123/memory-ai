@@ -2,6 +2,7 @@
 import { withBrand } from "./brand";
 import { CircleCheck, Plus, Smartphone, Trash2 } from "lucide-react";
 import { EarlyAccess } from "./early-access";
+import { Devices } from "./devices";
 import { HeroGather } from "./hero-gather";
 import { HowItWorks } from "./how-it-works";
 import { faqs, heroProof, tagline } from "@/lib/site-copy";
@@ -109,6 +110,9 @@ export function Landing() {
           </div>
           <HeroGather />
         </section>
+
+        {/* ── Devices: the Android app and the Mac app side by side ── */}
+        <Devices />
 
         {/* ── How it works: steps scroll on the left, a sticky picture follows on the right ── */}
         <section id="how" className={cn(shell, "relative scroll-mt-24 py-16 sm:py-24")}>
