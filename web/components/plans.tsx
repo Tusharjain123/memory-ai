@@ -1,6 +1,6 @@
 import { Bot, Check, Coins, FolderOpen, RefreshCw } from "lucide-react";
 import { withBrand } from "./brand";
-import { proPrices, tokenPacks } from "@/lib/pricing";
+import { freeTokenHours, proPrices, tokenPacks, tokensPerMeetingHour } from "@/lib/pricing";
 import { reveal, revealChild } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +89,8 @@ export function Plans({ className }: { className?: string }) {
         <Coins size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-ink" />
         <span>
           <span className="font-semibold text-ink">Tokens are separate from your plan.</span> They pay for transcription and AI on Free and
-          Pro alike. Every account starts with 5,000, and you can top up with a prepaid pack whenever you need more.
+          Pro alike. An hour-long meeting uses {tokensPerMeetingHour} tokens, so the 5,000 every account starts with cover
+          {" "}{freeTokenHours} hours of conversation. Top up with a prepaid pack whenever you need more.
           {tokenPacks.length > 0 && (
             <>
               {" "}Packs: {tokenPacks.map((pack) => `${pack.tokens} tokens for ${pack.price}`).join(" · ")}.

@@ -111,7 +111,7 @@ export const faqs = [
   },
   {
     q: "How much does it cost?",
-    a: "Reweave is free to start. Every account gets 5,000 free tokens for transcription and AI, and you can top up with a prepaid pack. Reweave Pro is an optional subscription that adds cloud sync across your devices, the Google Meet bot and unlimited folders (Free has 3). Tokens work the same on both plans. Cancel Pro anytime, and see the refund policy for when you can get your money back.",
+    a: "Reweave is free to start. Every account gets 5,000 free tokens for transcription and AI. An hour-long meeting uses about 400 tokens, so that covers about 12 hours of conversation, and you can top up with a prepaid pack. Reweave Pro is an optional subscription that adds cloud sync across your devices, the Google Meet bot and unlimited folders (Free has 3). Tokens work the same on both plans. Cancel Pro anytime, and see the refund policy for when you can get your money back.",
   },
 ];
 

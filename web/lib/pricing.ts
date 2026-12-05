@@ -16,3 +16,10 @@ export const tokenPacks: TokenPack[] = [
   { tokens: "10,000", price: "$15" },
   { tokens: "20,000", price: "$30" },
 ];
+
+/** Rough token use per hour of recorded conversation, rounded up from
+    backend/src/billing/estimate.ts at the default price card (~390 tokens/hour:
+    transcription plus the AI passes). Asking questions later costs a little more. */
+export const tokensPerMeetingHour = "about 400";
+/** Hours of conversation the 5,000 starting tokens cover at that rate. */
+export const freeTokenHours = "about 12";
