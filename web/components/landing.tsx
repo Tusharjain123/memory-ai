@@ -132,32 +132,30 @@ export function Landing() {
           />
         </section>
 
-        {/* ── Privacy: one panel, three promises ── */}
+        {/* ── Privacy ── */}
         <section id="privacy" className={cn(shell, "scroll-mt-24 py-16 sm:py-20")}>
           <SectionHead label="Privacy" title="Your conversations stay yours" />
-          <ul
+          <div
             data-reveal
-            className={cn(
-              reveal,
-              "mt-12 grid divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0",
-            )}
+            className={cn(reveal, "mt-12 overflow-hidden rounded-3xl border border-line bg-surface")}
           >
-            {privacy.map((item) => (
-              <li key={item.title} className="p-6 sm:p-8">
-                <item.icon size={22} aria-hidden="true" className="text-accent-ink" />
-                <h3 className="mt-5 font-semibold text-ink">{item.title}</h3>
-                <p className="mt-2 leading-relaxed text-muted">{withBrand(item.body)}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mx-auto mt-10 max-w-3xl">
-            <h3 className="text-xl font-semibold text-ink">How Reweave uses Google</h3>
-            <p className="mt-3 leading-relaxed text-muted">
-              Reweave turns meetings and conversations into searchable notes. We use Google Sign-In to identify your
-              account. If you connect Google Calendar, Reweave reads upcoming events and Google Meet links so you can
-              find your meetings. If you connect Google Meet, Reweave can import available meeting transcripts and turn
-              them into notes.
-            </p>
+            <ul className="grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
+              {privacy.map((item) => (
+                <li key={item.title} className="p-6 sm:p-8">
+                  <item.icon size={22} aria-hidden="true" className="text-accent-ink" />
+                  <h3 className="mt-5 font-semibold text-ink">{item.title}</h3>
+                  <p className="mt-2 leading-relaxed text-muted">{withBrand(item.body)}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-line p-6 sm:p-8">
+              <h3 className="font-semibold text-ink">How Reweave uses Google</h3>
+              <p className="mt-2 max-w-3xl leading-relaxed text-muted">
+                {withBrand(
+                  "Reweave turns meetings and conversations into searchable notes. We use Google Sign-In to identify your account. If you connect Google Calendar, Reweave reads upcoming events and Google Meet links so you can find your meetings. If you connect Google Meet, Reweave can import available meeting transcripts and turn them into notes.",
+                )}
+              </p>
+            </div>
           </div>
         </section>
 
