@@ -150,6 +150,15 @@ export function Landing() {
               </li>
             ))}
           </ul>
+          <div className="mx-auto mt-10 max-w-3xl">
+            <h3 className="text-xl font-semibold text-ink">How Reweave uses Google</h3>
+            <p className="mt-3 leading-relaxed text-muted">
+              Reweave turns meetings and conversations into searchable notes. We use Google Sign-In to identify your
+              account. If you connect Google Calendar, Reweave reads upcoming events and Google Meet links so you can
+              find your meetings. If you connect Google Meet, Reweave can import available meeting transcripts and turn
+              them into notes.
+            </p>
+          </div>
         </section>
 
         {/* ── Who it's for: links into every use-case page ── */}
