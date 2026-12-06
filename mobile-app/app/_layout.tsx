@@ -167,6 +167,7 @@ function RootLayout() {
             <Stack.Screen name="about" options={{ title: `About ${APP_NAME}` }} />
             <Stack.Screen name="feedback" options={{ title: "Send feedback" }} />
             <Stack.Screen name="cloud" options={{ title: "Cloud & account" }} />
+            <Stack.Screen name="agents" options={{ title: "Connected agents" }} />
             <Stack.Screen name="folders" options={{ ...paneDetail, title: "Folders" }} />
             <Stack.Screen name="folder/[id]" options={{ ...paneDetail, title: "Folder" }} />
             <Stack.Screen name="meeting/[id]" options={{ title: "Meeting" }} />

@@ -17,6 +17,7 @@ export async function requestPermissionsAsync(): Promise<{ status: "denied"; gra
 }
 export async function scheduleNotificationAsync(): Promise<string> { return ""; }
 export async function cancelScheduledNotificationAsync(): Promise<void> {}
+export async function dismissNotificationAsync(): Promise<void> {}
 export async function getAllScheduledNotificationsAsync(): Promise<Array<{ identifier: string }>> { return []; }
 export async function getExpoPushTokenAsync(): Promise<{ data: string }> {
   throw new Error("Push notifications are phone-only");

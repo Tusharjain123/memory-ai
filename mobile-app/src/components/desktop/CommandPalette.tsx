@@ -112,6 +112,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       { id: "a:settings", group: "Go to", icon: "settings", title: "Settings", hint: key("settings"), run: go("/account") },
       { id: "a:wallet", group: "Go to", icon: "plus", title: "Wallet and top up", detail: "Tokens", run: go("/wallet") },
       { id: "a:cloud", group: "Go to", icon: "cloud", title: "Cloud sync and account", run: go("/cloud") },
+      { id: "a:agents", group: "Go to", icon: "cloud", title: "Connected agents", detail: "Claude, Cursor and other MCP clients", run: go("/agents") },
       { id: "a:refresh", group: "Actions", icon: "refresh", title: "Refresh memories", detail: "Sync now", hint: key("refresh"), run: () => { onClose(); if (!runAction("refresh")) router.navigate("/memories" as never); } },
       { id: "a:theme", group: "Actions", icon: "settings", title: isDark ? "Switch to light theme" : "Switch to dark theme", hint: key("theme"), run: () => { onClose(); void setTheme(isDark ? "light" : "dark"); } },
       { id: "a:bug", group: "Actions", icon: "bug", title: "Report a problem", detail: "Help and feedback", hint: key("feedback"), run: () => { onClose(); router.navigate({ pathname: "/feedback", params: { category: "bug" } } as never); } },

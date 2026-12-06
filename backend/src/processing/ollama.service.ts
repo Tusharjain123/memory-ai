@@ -17,6 +17,7 @@ import {
   type SegmentPolish,
 } from "./result.schema.js";
 import { authoritativeSegments } from "./transcript-fidelity.js";
+import { dedupeInsights } from "./dedupe-insights.js";
 import {
   ollamaFetch,
   ollamaStructuredFormat,
@@ -127,6 +128,8 @@ export class OllamaService {
             "Never invent names, owners, dates, decisions, commitments, facts, or spoken words.",
             "Do not repeat or rewrite the transcript; only return the fields in the schema.",
             "Segment IDs and item IDs must be unique strings.",
+            "List each distinct decision, commitment, and memoryCandidate once. A point repeated, confirmed, or revisited later in the meeting is still one item, not one per mention.",
+            "If a detail changed during the meeting (a date, owner, or amount), keep only the final value and quote the utterance where it was settled.",
             "commitments: extract explicit promises between people (what someone said they would do). Prefer spoken promises over generic todos.",
             "direction: i_owe if the user/self speaker promised; they_owe if another person promised; mutual if both; unclear otherwise.",
             "For commitments, decisions, and memoryCandidates: quote must be an exact or near-exact excerpt from a segment; segmentId must be that segment's segment-N id; leave dueAt null when no date was stated; set confidence low/medium/high.",
@@ -379,7 +382,9 @@ export class OllamaService {
           ]),
       ).values(),
     ];
-    const decisions: DecisionInsight[] = understanding.decisions
+    // The same point raised several times in a meeting must show up once.
+    const unique = dedupeInsights(understanding);
+    const decisions: DecisionInsight[] = unique.decisions
       .filter((decision) => decision.text.trim())
       .map((decision, index) => {
         const withEvidence = attachEvidence(decision, segmentsById, segments);
@@ -393,7 +398,7 @@ export class OllamaService {
           speakerLabel: withEvidence.speakerLabel,
         };
       });
-    const commitments: CommitmentInsight[] = understanding.commitments
+    const commitments: CommitmentInsight[] = unique.commitments
       .filter((item) => item.text.trim())
       .map((item, index) => {
         const withEvidence = attachEvidence(item, segmentsById, segments);
@@ -412,7 +417,7 @@ export class OllamaService {
           speakerLabel: withEvidence.speakerLabel,
         };
       });
-    const memoryCandidates: MemoryCandidateInsight[] = understanding.memoryCandidates
+    const memoryCandidates: MemoryCandidateInsight[] = unique.memoryCandidates
       .filter((item) => item.text.trim())
       .map((item, index) => {
         const withEvidence = attachEvidence(item, segmentsById, segments);

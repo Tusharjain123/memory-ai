@@ -7,6 +7,8 @@ export type NotificationPrefs = {
   memoryReady: boolean;
   reviewItems: boolean;
   meetingSoon: boolean;
+  /** Phone: ask "Is the meeting over?" when an in-person recording goes quiet. Never stops it. */
+  quietRecording: boolean;
   /** Minutes before a calendar meeting starts. */
   meetingLeadMin: 2 | 5 | 10;
 };
@@ -16,6 +18,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   memoryReady: true,
   reviewItems: true,
   meetingSoon: true,
+  quietRecording: true,
   meetingLeadMin: 5,
 };
 
@@ -37,6 +40,7 @@ export function parsePrefs(raw: string | null): NotificationPrefs {
     memoryReady: flag("memoryReady"),
     reviewItems: flag("reviewItems"),
     meetingSoon: flag("meetingSoon"),
+    quietRecording: flag("quietRecording"),
     meetingLeadMin: lead === 2 || lead === 5 || lead === 10 ? lead : DEFAULT_NOTIFICATION_PREFS.meetingLeadMin,
   };
 }

@@ -128,6 +128,21 @@ Common changes:
 
 Before each checkout the backend checks that the Dodo product's price, currency and type match the row. A mismatched or malformed row is refused or skipped, and logged. Until `pricing.sql` has run, the old `PRO_PRICE_MINOR` / `DODO_PRO_PRODUCT_ID` / `WALLET_PACKS` settings are used as a fallback.
 
+## Connected agents (MCP)
+
+AI agents (Claude Code, Cursor, any MCP client) can read a user's **cloud-synced** meetings through a read-only MCP server at `POST {PUBLIC_API_URL}/mcp` (Streamable HTTP, stateless, JSON responses).
+
+Setup: apply `supabase/agent_connections.sql` after `memories.sql`.
+
+- **Connecting:** in the app, Settings → Connected agents. Each connection gets its own token (`rwv_agent_…`), shown once; only its SHA-256 hash is stored. The agent sends it as `Authorization: Bearer …`.
+- **Scope per connection:** selected meetings (default) or all synced meetings, and transcript access as a separate opt-in.
+- **Checked on every tool call:** the token is active, Cloud Sync is on, the account is Pro, and the meeting is shared. Revoking, turning sync off or deleting a memory blocks the next call.
+- **Tools:** `search_meetings`, `get_meeting`, `list_commitments`, `get_meeting_transcript` (listed only when transcript access is on). Unknown and unshared meeting ids get the same `not_found` answer. Rejected/sensitive items are never returned. Tool arguments and results are never logged.
+
+App routes (Supabase access token): `GET /v1/me/agents`, `POST /v1/me/agents` (returns the token once), `PATCH /v1/me/agents/:id`, `DELETE /v1/me/agents/:id`.
+
+Example (Claude Code): `claude mcp add --transport http reweave {PUBLIC_API_URL}/mcp --header "Authorization: Bearer rwv_agent_…"`
+
 ## Meeting recording (bot / this computer / skip)
 
 Each meeting occurrence gets one recording choice, kept separate from joining

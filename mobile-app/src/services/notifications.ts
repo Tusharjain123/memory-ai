@@ -7,13 +7,15 @@ import { desktopInvoke, isDesktop } from "../platform/desktop";
  * OS, so they fire with the app closed) and the desktop (Tauri notification
  * plugin: shown now; services/reminders times them while Reweave runs).
  */
-export type NotificationChannel = "reminders" | "updates" | "meetings";
+export type NotificationChannel = "reminders" | "updates" | "meetings" | "recording";
 export type NotificationContent = {
   title: string;
   body: string;
   channel: NotificationChannel;
   /** In-app route opened when the notification is tapped (phone). */
   route?: string;
+  /** Lets a later call replace or dismiss this notification. */
+  id?: string;
 };
 export type NotificationPermission = "granted" | "denied" | "undetermined";
 
@@ -21,6 +23,7 @@ const CHANNELS: Record<NotificationChannel, string> = {
   reminders: "Promise reminders",
   updates: "Memory updates",
   meetings: "Meetings starting soon",
+  recording: "Recording reminders",
 };
 
 let phoneReady: Promise<void> | null = null;
@@ -79,9 +82,16 @@ export async function showNotification(content: NotificationContent): Promise<vo
   }
   await preparePhone();
   await Notifications.scheduleNotificationAsync({
+    ...(content.id ? { identifier: content.id } : {}),
     content: { title: content.title, body: content.body, data: { route: content.route ?? null } },
     trigger: Platform.OS === "android" ? { channelId: content.channel } : null,
   });
+}
+
+/** Phone: removes a shown notification from the tray (e.g. once it no longer applies). */
+export async function dismissNotification(id: string): Promise<void> {
+  if (isDesktop()) return;
+  await Notifications.dismissNotificationAsync(id).catch(() => undefined);
 }
 
 /**

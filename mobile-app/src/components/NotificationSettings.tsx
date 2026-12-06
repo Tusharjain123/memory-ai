@@ -39,10 +39,13 @@ export function NotificationSettings() {
     }
   }
 
-  const toggles: Array<{ key: Exclude<keyof NotificationPrefs, "meetingLeadMin">; icon: IconName; title: string; body: string }> = [
+  type ToggleKey = Exclude<keyof NotificationPrefs, "meetingLeadMin">;
+  const toggles: Array<{ key: ToggleKey; icon: IconName; title: string; body: string }> = [
     { key: "reminders", icon: "notifications-outline", title: "Promise reminders", body: "At the time you set on a promise" },
     { key: "memoryReady", icon: "sparkles-outline", title: "Memory is ready", body: "When a recording or meeting finishes processing" },
     { key: "reviewItems", icon: "checkbox-outline", title: "Items to review", body: "Include new promises and facts waiting for you" },
+    // Phone recordings only; the desktop records online meetings, and the bot leaves on its own.
+    ...(isDesktop() ? [] : [{ key: "quietRecording" as ToggleKey, icon: "mic-off-outline" as IconName, title: "Recording goes quiet", body: "Ask if the meeting is over when no one has spoken for a few minutes. It never stops on its own." }]),
     { key: "meetingSoon", icon: "videocam-outline", title: "Meeting starting soon", body: "From your Google Calendar, with record and bot options" },
   ];
 

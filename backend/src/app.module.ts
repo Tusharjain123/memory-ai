@@ -10,6 +10,7 @@ import { WalletModule } from "./wallet/wallet.module.js";
 import { GoogleModule } from "./google/google.module.js";
 import { PaymentsModule } from "./payments/payments.module.js";
 import { MeetingsModule } from "./meetings/meetings.module.js";
+import { AgentsModule } from "./agents/agents.module.js";
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { MeetingsModule } from "./meetings/meetings.module.js";
     PaymentsModule,
     MeetingsModule,
     NotificationsModule,
+    AgentsModule,
   ],
   controllers: [HealthController],
 })

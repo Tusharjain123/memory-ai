@@ -2,7 +2,7 @@ import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, PermissionsAndroid, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Animated, AppState, Easing, PermissionsAndroid, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../src/components/Text";
 import {
   AudioQuality,
@@ -37,6 +37,9 @@ import {
   nextMuffledDetectorState,
 } from "../src/utils/muffledDetector";
 import { SPEECH_CAPTURE } from "../src/utils/speechRecordingOptions";
+import { createSilenceDetectorState, nextSilenceDetectorState } from "../src/utils/silenceDetector";
+import { dismissNotification, showNotification } from "../src/services/notifications";
+import { useNotificationPrefs } from "../src/store/useNotificationPrefs";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { DesktopRecordScreen } from "../src/components/desktop/DesktopRecord";
 import { isDesktop } from "../src/platform/desktop";
@@ -50,6 +53,8 @@ function time(ms: number): string {
 
 const EMPTY_LEVELS = Array.from({ length: 28 }, () => 0);
 const START_TIMEOUT_MS = 8_000;
+/** One "is the meeting over?" notification at a time; replaced or cleared, never stacked. */
+const QUIET_NOTIFICATION_ID = "recording-quiet";
 
 /** Mono speech preset — better for ASR/diarization than stereo HIGH_QUALITY. */
 const recordingOptions: RecordingOptions = {
@@ -146,6 +151,14 @@ function PhoneRecordScreen() {
   const recordedDurationMsRef = useRef(0);
   const muffledRef = useRef(createMuffledDetectorState());
   const distantRef = useRef(createDistantMicDetectorState());
+  const silenceRef = useRef(createSilenceDetectorState());
+  const [quietPrompt, setQuietPrompt] = useState(false);
+  const quietReminders = useNotificationPrefs((state) => state.prefs.quietRecording);
+
+  function clearQuietPrompt(): void {
+    setQuietPrompt(false);
+    void dismissNotification(QUIET_NOTIFICATION_ID);
+  }
 
   useEffect(() => {
     void (async () => {
@@ -186,7 +199,10 @@ function PhoneRecordScreen() {
     }
   }, [recorderState.durationMillis, status]);
   useEffect(() => {
+    // Pausing keeps the count of reminders; a new recording starts fresh.
+    if (status !== "recording" && status !== "paused") silenceRef.current = createSilenceDetectorState();
     if (status !== "recording") {
+      if (quietPrompt) clearQuietPrompt();
       muffledRef.current = createMuffledDetectorState();
       distantRef.current = createDistantMicDetectorState();
       setMuffledHint(false);
@@ -202,7 +218,25 @@ function PhoneRecordScreen() {
     const distant = nextDistantMicDetectorState(distantRef.current, level);
     distantRef.current = distant;
     setDistantHint(!muffled.muffled && distant.distant);
+    // Only ever a question: the recording keeps going until the person stops it.
+    const silence = nextSilenceDetectorState(silenceRef.current, level, recorderState.durationMillis);
+    silenceRef.current = silence.state;
+    if (silence.remind && quietReminders) {
+      setQuietPrompt(true);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      if (AppState.currentState !== "active") {
+        void showNotification({
+          id: QUIET_NOTIFICATION_ID,
+          channel: "recording",
+          title: "Is the meeting over?",
+          body: "No one has spoken for a few minutes. Reweave is still recording; open it to stop.",
+        });
+      }
+    } else if (quietPrompt && !silence.state.quiet) {
+      clearQuietPrompt();
+    }
   }, [recorderState, status]);
+  useEffect(() => () => void dismissNotification(QUIET_NOTIFICATION_ID), []);
   useEffect(() => () => reset(), [reset]);
   useEffect(() => {
     if (status !== "recording" && status !== "processing") {
@@ -354,6 +388,7 @@ function PhoneRecordScreen() {
 
   async function stop(): Promise<void> {
     let pendingId: string | undefined;
+    clearQuietPrompt();
     try {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setStatus("processing");
@@ -520,15 +555,36 @@ function PhoneRecordScreen() {
                   : "Nothing is sent until you stop"}
         </Text>
         <Waveform levels={levels} active={status === "recording"} color={colors.accent} faint={colors.faint} />
-        {muffledHint && status === "recording" ? (
+        {muffledHint && !quietPrompt && status === "recording" ? (
           <Text style={[styles.muffledHint, { color: colors.muted }]}>
             Hard to hear — is the phone covered or in a pocket?
           </Text>
         ) : null}
-        {distantHint && status === "recording" ? (
+        {distantHint && !quietPrompt && status === "recording" ? (
           <Text style={[styles.muffledHint, { color: colors.muted }]}>
             Hard to hear — move the phone closer for clearer Hindi.
           </Text>
+        ) : null}
+        {quietPrompt && status === "recording" ? (
+          <View accessibilityRole="alert" style={[styles.quietCard, { backgroundColor: colors.surface, borderColor: colors.line }, !isDark && shadows.card]}>
+            <View style={styles.quietHeader}>
+              <Ionicons name="mic-off-outline" size={20} color={colors.accent} />
+              <View style={styles.quietCopy}>
+                <Text style={[styles.quietTitle, { color: colors.ink }]}>Is the meeting over?</Text>
+                <Text style={[styles.quietBody, { color: colors.muted }]}>No one has spoken for a few minutes.</Text>
+              </View>
+            </View>
+            <View style={styles.quietActions}>
+              <Pressable accessibilityRole="button" onPress={clearQuietPrompt}
+                style={({ pressed }) => [styles.quietButton, { borderColor: colors.line }, pressed && { opacity: 0.7 }]}>
+                <Text style={[styles.quietButtonText, { color: colors.ink }]}>Keep recording</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => void stop()}
+                style={({ pressed }) => [styles.quietButton, { backgroundColor: colors.danger, borderColor: colors.danger }, pressed && { opacity: 0.85 }]}>
+                <Text style={[styles.quietButtonText, { color: colors.onAccent }]}>Stop recording</Text>
+              </Pressable>
+            </View>
+          </View>
         ) : null}
       </View>
 
@@ -657,6 +713,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: spacing.sm,
   },
+  quietCard: { width: "100%", borderWidth: 1, borderRadius: radii.lg, padding: spacing.md, gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.md },
+  quietHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  quietCopy: { flex: 1 },
+  quietTitle: { fontSize: 15, fontWeight: "800" },
+  quietBody: { fontSize: 13, lineHeight: 18, marginTop: 2 },
+  quietActions: { flexDirection: "row", gap: spacing.sm },
+  quietButton: { flex: 1, minHeight: 44, borderRadius: radii.md, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm },
+  quietButtonText: { fontSize: 14, fontWeight: "700" },
   processingCard: { borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md, marginBottom: spacing.lg },
   processingRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   processingText: { fontSize: 14, fontWeight: "600" },

@@ -183,6 +183,14 @@ export default function AccountScreen() {
               onPress={() => router.push("/calendar" as never)}
             />
           ) : null}
+          {cloud.status === "signedIn" ? (
+            <SettingsRow
+              icon="git-network-outline"
+              title="Connected agents"
+              body={cloud.cloudSyncEnabled ? "Let Claude, Cursor and other AI agents read shared meetings" : "Turn on Cloud Sync to connect an AI agent"}
+              onPress={() => router.push("/agents" as never)}
+            />
+          ) : null}
           <SettingsRow
             last
             icon={cloud.status === "signedIn" ? "cloud-done-outline" : "logo-google"}
