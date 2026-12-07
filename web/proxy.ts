@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { metadataKeyTarget } from "./lib/metadata-key-path";
 
 /* The site moved from trymemory.app to tryreweave.app. Any request on the
    old domain (or on www.) gets a permanent redirect to the same path and
@@ -17,8 +18,10 @@ export function proxy(request: NextRequest) {
     .trim()
     .toLowerCase()
     .replace(/:\d+$/, "");
-  if (!redirectHosts.has(host)) return NextResponse.next();
-
   const { pathname, search } = request.nextUrl;
-  return NextResponse.redirect(`https://${canonicalHost}${pathname}${search}`, 308);
+  const keyTarget = metadataKeyTarget(pathname);
+
+  if (!redirectHosts.has(host) && !keyTarget) return NextResponse.next();
+
+  return NextResponse.redirect(`https://${canonicalHost}${keyTarget ?? pathname}${search}`, 308);
 }

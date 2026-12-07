@@ -43,7 +43,7 @@ const organization = {
   "@type": "Organization",
   "@id": `${siteUrl}/#organization`,
   name: siteName,
-  alternateName: ["Reweave AI", "Reweave app", "Memory AI"],
+  alternateName: ["Reweave AI", "Reweave app", "tryreweave", "Memory AI"],
   url: siteUrl,
   logo: { "@type": "ImageObject", url: logoUrl, width: 512, height: 512 },
   founder,
@@ -61,6 +61,9 @@ export function homeJsonLd() {
         "@id": `${siteUrl}/#website`,
         url: siteUrl,
         name: siteName,
+        /* People search the domain name too; telling Google it is our name
+           helps it stop correcting "tryreweave" to another spelling. */
+        alternateName: ["tryreweave", "tryreweave.app", "Reweave AI"],
         description: siteDescription,
         publisher: { "@id": `${siteUrl}/#organization` },
         inLanguage: "en",
