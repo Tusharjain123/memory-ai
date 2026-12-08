@@ -174,7 +174,7 @@ export function Landing() {
           <SectionHead
             label="Plans"
             title="Free to start. Pro when you need more."
-            body="Recording, memories and Ask are free. Pro adds sync across your devices, the meeting bot and unlimited folders."
+            body="Recording, memories and Ask are free. Pro adds sync across your devices, the meeting bot, MCP connections and unlimited folders."
           />
           <Plans className="mt-12" />
         </section>

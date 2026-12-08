@@ -155,7 +155,7 @@ export default function AccountScreen() {
             <SettingsRow
               icon="sparkles-outline"
               title="Your plan"
-              body={tier === "pro" ? "Reweave Pro · sync, meeting bot, unlimited folders" : "Free · upgrade for sync, the meeting bot and more"}
+              body={tier === "pro" ? "Reweave Pro · sync, meeting bot, MCP, unlimited folders" : "Free · upgrade for sync, the meeting bot and more"}
               onPress={() => router.push("/plan" as never)}
             />
           ) : null}

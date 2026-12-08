@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { appAlert } from "../src/components/ConfirmDialog";
+import { ProRequiredError } from "../src/services/apiFetch";
 import { Text, TextInput } from "../src/components/Text";
 import { listConversations, type ConversationListItem } from "../src/db/conversations";
 import { isDesktop } from "../src/platform/desktop";
@@ -15,7 +16,7 @@ import {
   type AgentConnection,
   type AgentConnectionsSummary,
 } from "../src/services/agents";
-import { allowPro, usePlanTier } from "../src/services/plan";
+import { allowPro, usePlanTier, useUpgrade } from "../src/services/plan";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { agentSetupSnippets, lastUsedLabel, sharingSummary } from "../src/utils/agentSetup";
@@ -71,6 +72,8 @@ export default function AgentsScreen() {
       await task();
       return true;
     } catch (cause) {
+      // Pro lapsed since the plan was last read: show the upgrade sheet, not an error.
+      if (cause instanceof ProRequiredError) { useUpgrade.getState().open("agents"); return false; }
       if (isDesktop()) setNotice(`${failureTitle}: ${errorMessage(cause)}`);
       else appAlert(failureTitle, errorMessage(cause));
       return false;
@@ -80,7 +83,7 @@ export default function AgentsScreen() {
   }
 
   function startNew(): void {
-    if (!allowPro("sync")) return;
+    if (!allowPro("agents")) return;
     setDraft({ ...NEW_DRAFT, meetingIds: new Set() });
     setMode("new");
   }

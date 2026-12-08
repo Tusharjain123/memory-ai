@@ -81,7 +81,7 @@ export function homeJsonLd() {
           "@type": "Offer",
           price: "0",
           priceCurrency: "USD",
-          description: "Free to start with 5,000 free tokens and prepaid top-ups. Reweave Pro adds cloud sync, the Google Meet bot and unlimited folders.",
+          description: "Free to start with 5,000 free tokens and prepaid top-ups. Reweave Pro adds cloud sync, the Google Meet bot, MCP connections and unlimited folders.",
         },
       },
       {

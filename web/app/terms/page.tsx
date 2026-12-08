@@ -58,8 +58,8 @@ export default function Terms() {
           <strong>Free</strong> includes recording, memories and Ask on one device, plus 5,000 starting tokens.
         </li>
         <li>
-          <strong>Reweave Pro</strong> is an optional subscription that adds cloud sync, the meeting bot and
-          unlimited folders. Current prices are on the <a href="/#pricing">pricing section</a> and in the app before
+          <strong>Reweave Pro</strong> is an optional subscription that adds cloud sync, the meeting bot, MCP
+          connections and unlimited folders. Current prices are on the <a href="/#pricing">pricing section</a> and in the app before
           you pay.
         </li>
         <li>

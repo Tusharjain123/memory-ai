@@ -6,8 +6,8 @@
 export type PlanPrice = { label: string; price: string; period: string; note?: string };
 export type TokenPack = { tokens: string; price: string };
 
-/** Reweave Pro subscription prices, e.g. { label: "Monthly", price: "₹599", period: "/month" }. */
-export const proPrices: PlanPrice[] = [{ label: "Monthly", price: "₹599", period: "/month" }];
+/** Reweave Pro subscription prices, e.g. { label: "Monthly", price: "₹799", period: "/month" }. */
+export const proPrices: PlanPrice[] = [{ label: "Monthly", price: "₹799", period: "/month" }];
 
 /** Prepaid token packs (charged in USD). Tokens follow backend/src/wallet/packs.ts:
     each cent buys 10 × ⅔ tokens, so $6 → 4,000. */

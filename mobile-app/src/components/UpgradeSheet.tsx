@@ -19,6 +19,7 @@ function features(plan: PlanSummary | undefined): Array<{ id: ProFeature; icon: 
   return [
     { id: "sync", icon: "cloud-outline", title: "Cloud sync", body: "Your memories and folders on every device, backed up." },
     { id: "bot", icon: "people-outline", title: "Meeting bot", body: "Send Reweave to a Google Meet to record it for you." },
+    { id: "agents", icon: "git-network-outline", title: "MCP connections", body: "Let Claude, ChatGPT and other AI agents read the meetings you share." },
     {
       id: "folders",
       icon: "folder-outline",
@@ -31,6 +32,7 @@ function features(plan: PlanSummary | undefined): Array<{ id: ProFeature; icon: 
 function lead(feature: ProFeature | "plan", plan: PlanSummary | undefined): string {
   if (feature === "sync") return "Cloud sync is part of Reweave Pro";
   if (feature === "bot") return "The meeting bot is part of Reweave Pro";
+  if (feature === "agents") return "MCP connections are part of Reweave Pro";
   if (feature === "plan") return "Reweave Pro";
   const free = folderLimit(plan, "free");
   const pro = folderLimit(plan, "pro");

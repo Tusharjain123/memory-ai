@@ -11,7 +11,7 @@ import { authorizedFetch, readApiError } from "./apiFetch";
 import { track } from "./telemetry";
 
 /** What each gate is about, so the upgrade sheet can lead with it. */
-export type ProFeature = "sync" | "bot" | "folders";
+export type ProFeature = "sync" | "bot" | "agents" | "folders";
 
 export function usePlanTier(): "pro" | "free" | null {
   return useWalletStore((state) => planTier(state.wallet));

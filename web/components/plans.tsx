@@ -1,11 +1,11 @@
-import { Bot, Check, Coins, FolderOpen, RefreshCw } from "lucide-react";
+import { Bot, Check, Coins, FolderOpen, Plug, RefreshCw } from "lucide-react";
 import { withBrand } from "./brand";
 import { freeTokenHours, proPrices, tokenPacks, tokensPerMeetingHour } from "@/lib/pricing";
 import { reveal, revealChild } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 /* Free vs Pro, as the backend enforces it (backend/src/plan, pricing.ts):
-   Pro adds cloud sync, the Google Meet bot and unlimited folders; everything
+   Pro adds cloud sync, the Google Meet bot, MCP connections and unlimited folders; everything
    else is on Free. Tokens are separate from both plans. The live prices are
    in the pricing table; the copies shown here come from lib/pricing.ts. */
 
@@ -20,6 +20,7 @@ const FREE = [
 const PRO = [
   { icon: RefreshCw, title: "Cloud sync on every device", body: "Your phone and computer share one memory. Transcripts and summaries sync; audio never does." },
   { icon: Bot, title: "Send the meeting bot", body: "Can't make a Google Meet? Send Reweave Notes to record it and read what was decided later." },
+  { icon: Plug, title: "MCP connections", body: "Connect Claude, ChatGPT or another AI agent over MCP to read the meetings you choose to share." },
   { icon: FolderOpen, title: "Unlimited folders", body: "A folder for every client, team or project." },
 ];
 

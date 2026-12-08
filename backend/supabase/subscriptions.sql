@@ -1,4 +1,4 @@
--- Reweave Pro (₹599/month). One subscription row per user, written only by the
+-- Reweave Pro (₹799/month). One subscription row per user, written only by the
 -- backend (secret key) from verified payment-provider webhooks. Run after
 -- users.sql, folders.sql and memories.sql. Safe to run more than once.
 
