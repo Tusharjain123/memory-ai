@@ -2,12 +2,13 @@ import { openSystemSettings } from "../utils/openExternal";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState, type ComponentProps } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { isDesktop } from "../platform/desktop";
 import { getNotificationPermission, requestNotificationPermission, type NotificationPermission } from "../services/notifications";
 import { useNotificationPrefs, type NotificationPrefs } from "../store/useNotificationPrefs";
 import { radii, shadows, spacing, useAppTheme } from "../theme";
 import { Text } from "./Text";
+import { Toggle } from "./Toggle";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -88,15 +89,10 @@ export function NotificationSettings() {
               <Text style={[styles.title, { color: colors.ink }]}>{toggle.title}</Text>
               <Text style={[styles.body, { color: colors.muted }]}>{toggle.body}</Text>
             </View>
-            <Switch
+            <Toggle
               accessibilityLabel={toggle.title}
               value={prefs[toggle.key]}
               onValueChange={(value) => void update({ [toggle.key]: value })}
-              trackColor={{ false: colors.line, true: colors.sage }}
-              // A light knob reads on both the light and dark tracks.
-              thumbColor="#FBF8F1"
-              // Web (desktop) has its own "on" knob colour; keep it on brand.
-              {...({ activeThumbColor: "#FBF8F1" } as object)}
             />
           </View>
         ))}

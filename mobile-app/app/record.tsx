@@ -18,7 +18,7 @@ import { createPendingRecording, setPendingRecordingError } from "../src/db/pend
 import type { ConversationCalendarEvent } from "../src/db/conversations";
 import { currentCalendarEvent } from "../src/services/googleWorkspace";
 import { startProcessing } from "../src/services/processing";
-import { InsufficientBalanceError, SignInRequiredError } from "../src/services/apiFetch";
+import { InsufficientBalanceError, processingErrorKind, SignInRequiredError } from "../src/services/apiFetch";
 import { connectGoogle } from "../src/services/cloudAuth";
 import { BalanceGateSheet, type GateReason } from "../src/components/BalanceGateSheet";
 import { useAuthStore } from "../src/store/useAuthStore";
@@ -419,7 +419,7 @@ function PhoneRecordScreen() {
       router.replace("/pending" as never);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Could not process recording";
-      if (pendingId) await setPendingRecordingError(pendingId, message);
+      if (pendingId) await setPendingRecordingError(pendingId, message, { errorKind: processingErrorKind(cause) });
       if (pendingId && (cause instanceof InsufficientBalanceError || cause instanceof SignInRequiredError)) {
         // The recording is saved; the Pending screen offers top-up / sign-in and a retry.
         allowExitRef.current = true;

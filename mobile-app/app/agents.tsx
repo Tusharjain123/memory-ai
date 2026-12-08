@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { appAlert } from "../src/components/ConfirmDialog";
 import { Text, TextInput } from "../src/components/Text";
 import { listConversations, type ConversationListItem } from "../src/db/conversations";
@@ -22,6 +22,7 @@ import { agentSetupSnippets, lastUsedLabel, sharingSummary } from "../src/utils/
 import { canCopy, copyText } from "../src/utils/clipboard";
 import { relativeDate } from "../src/utils/format";
 import { APP_NAME } from "../src/config/brand";
+import { Toggle } from "../src/components/Toggle";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Please try again.";
@@ -239,13 +240,11 @@ export default function AgentsScreen() {
               <Text style={[styles.label, { color: colors.ink }]}>Transcript access</Text>
               <Text style={[styles.body, { color: colors.muted }]}>Lets the agent quote what people said, not just summaries and commitments.</Text>
             </View>
-            <Switch
+            <Toggle
               accessibilityLabel={`Transcript access for ${connection.name}`}
               value={connection.includeTranscripts}
               disabled={busy}
               onValueChange={(value) => toggleTranscripts(connection, value)}
-              trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-              thumbColor={colors.surfaceElevated}
             />
           </View>
           <View style={[styles.syncRow, { borderTopColor: colors.line }]}>
@@ -323,12 +322,10 @@ function ConnectionForm({ draft, setDraft, meetings, creating, busy, notice, onC
             <Text style={[styles.label, { color: colors.ink }]}>Share all synced meetings</Text>
             <Text style={[styles.body, { color: colors.muted }]}>Includes meetings you record later. Off: only the meetings you pick below.</Text>
           </View>
-          <Switch
+          <Toggle
             accessibilityLabel="Share all synced meetings"
             value={draft.shareAll}
             onValueChange={(shareAll) => setDraft({ ...draft, shareAll })}
-            trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-            thumbColor={colors.surfaceElevated}
           />
         </View>
         <View style={[styles.syncRow, { borderTopColor: colors.line }]}>
@@ -336,12 +333,10 @@ function ConnectionForm({ draft, setDraft, meetings, creating, busy, notice, onC
             <Text style={[styles.label, { color: colors.ink }]}>Transcript access</Text>
             <Text style={[styles.body, { color: colors.muted }]}>Lets the agent read and quote what people said. Off: summaries, decisions and commitments only.</Text>
           </View>
-          <Switch
+          <Toggle
             accessibilityLabel="Transcript access"
             value={draft.includeTranscripts}
             onValueChange={(includeTranscripts) => setDraft({ ...draft, includeTranscripts })}
-            trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-            thumbColor={colors.surfaceElevated}
           />
         </View>
       </View>

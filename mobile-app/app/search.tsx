@@ -133,6 +133,10 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
   // Questions from every chat, for "Recent questions" on an empty chat.
   const [allTurns, setAllTurns] = useState<AskTurn[]>([]);
   const [loading, setLoading] = useState(false);
+  // Set synchronously while ask() runs. Starting a chat changes chatId, which
+  // re-runs the focus reload below; reading the database mid-ask would put the
+  // new question on screen a second time next to the one ask() adds.
+  const asking = useRef(false);
   const handledRoutedQuestion = useRef(false);
   const [scope, setScope] = useState<AskScope>(EMPTY_SCOPE);
   const [indexing, setIndexing] = useState(isKnowledgeIndexing());
@@ -161,6 +165,7 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
   }, [chatId]);
 
   useFocusEffect(useCallback(() => {
+    if (asking.current) return;
     void loadTurns();
   }, [loadTurns]));
 
@@ -196,7 +201,8 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
 
   async function ask(value = question, existingTurnId?: string, turnScope: AskScope = scope): Promise<void> {
     const clean = value.trim();
-    if (!clean || loading) return;
+    if (!clean || loading || asking.current) return;
+    asking.current = true;
     track("ask_submitted", { scoped: isScoped(turnScope) });
     const askedAt = Date.now();
     void Haptics.selectionAsync();
@@ -215,18 +221,16 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
     let turnId = existingTurnId;
     if (!turnId) {
       turnId = await createAskTurn({ question: clean, scope: turnScope, chatId: activeChat });
-      setTurns((current) => [
-        ...current,
-        {
-          id: turnId!,
-          question: clean,
-          answer: null,
-          citations: [],
-          scope: turnScope,
-          error: null,
-          loading: true,
-        },
-      ]);
+      const newTurn: AskTurn = {
+        id: turnId!,
+        question: clean,
+        answer: null,
+        citations: [],
+        scope: turnScope,
+        error: null,
+        loading: true,
+      };
+      setTurns((current) => current.some((turn) => turn.id === newTurn.id) ? current : [...current, newTurn]);
     } else {
       setTurns((current) => current.map((turn) => turn.id === turnId
         ? { ...turn, question: clean, answer: null, citations: [], error: null, loading: true }
@@ -267,6 +271,7 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
         ? { ...turn, error: message, loading: false }
         : turn));
     } finally {
+      asking.current = false;
       setLoading(false);
     }
   }
@@ -497,6 +502,16 @@ export default function AskMemoryScreen({ bottomInset = 0 }: { bottomInset?: num
             value={question}
             onChangeText={setQuestion}
             onSubmitEditing={() => void ask()}
+            // Web and desktop: Enter sends, Shift+Enter adds a line. Enter while an
+            // IME is composing (Hindi, etc.) only confirms the composition.
+            onKeyPress={(event) => {
+              const key = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+              if (Platform.OS !== "web" || key.key !== "Enter" || key.shiftKey || key.isComposing) return;
+              event.preventDefault();
+              void ask();
+            }}
+            // Phones: the keyboard's Send key sends instead of adding a line.
+            submitBehavior="submit"
             returnKeyType="send"
             autoFocus={focus === "1"}
             multiline

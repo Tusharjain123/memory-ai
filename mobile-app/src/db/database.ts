@@ -18,6 +18,7 @@ import {
   MIGRATION_15,
   MIGRATION_16,
   MIGRATION_17,
+  MIGRATION_18,
   SCHEMA_VERSION,
 } from "./schema";
 import { APP_NAME } from "../config/brand";
@@ -134,6 +135,11 @@ async function initializeDatabase(): Promise<SQLite.SQLiteDatabase> {
     await database.execAsync(MIGRATION_17);
     await database.execAsync("PRAGMA user_version = 17");
     version = 17;
+  }
+  if (version < 18) {
+    await database.execAsync(MIGRATION_18);
+    await database.execAsync("PRAGMA user_version = 18");
+    version = 18;
   }
   if (version > SCHEMA_VERSION) {
     throw new Error(`This database was created by a newer version of ${APP_NAME}`);

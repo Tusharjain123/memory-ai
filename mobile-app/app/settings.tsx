@@ -3,7 +3,7 @@ import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../src/components/Text";
 import { useRouter } from "expo-router";
 import { useAuthStore } from "../src/store/useAuthStore";
@@ -13,6 +13,7 @@ import { crashReportingAvailable, setCrashReports, useCrashReports } from "../sr
 import { SectionHeader } from "../src/components/ui";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { APP_NAME } from "../src/config/brand";
+import { Toggle } from "../src/components/Toggle";
 
 export default function PrivacyScreen() {
   const { colors, isDark } = useAppTheme();
@@ -73,12 +74,10 @@ export default function PrivacyScreen() {
           <Text style={[styles.settingTitle, { color: colors.ink }]}>Biometric lock</Text>
           <Text style={[styles.settingBody, { color: colors.muted }]}>Require your fingerprint, face, or device passcode when opening {APP_NAME}.</Text>
         </View>
-        <Switch
+        <Toggle
           accessibilityLabel="Biometric lock"
           value={lockEnabled}
           onValueChange={(value) => void toggleLock(value)}
-          trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-          thumbColor={colors.surfaceElevated}
         />
       </View>}
 
@@ -114,12 +113,10 @@ export default function PrivacyScreen() {
               Lets us see which features you use, like “recording finished” or “question answered”. Never your recordings, transcripts, questions, answers or names.
             </Text>
           </View>
-          <Switch
+          <Toggle
             accessibilityLabel="Share usage data"
             value={usageSharing}
             onValueChange={(value) => void setUsageSharing(value)}
-            trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-            thumbColor={colors.surfaceElevated}
           />
         </View>
       ) : null}
@@ -135,12 +132,10 @@ export default function PrivacyScreen() {
               When the app crashes, send technical details so we can fix it. No recordings, transcripts, questions or names.
             </Text>
           </View>
-          <Switch
+          <Toggle
             accessibilityLabel="Send crash reports"
             value={crashReports}
             onValueChange={(value) => void setCrashReports(value)}
-            trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-            thumbColor={colors.surfaceElevated}
           />
         </View>
       ) : null}

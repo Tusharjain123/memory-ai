@@ -20,7 +20,10 @@ vi.mock("expo-file-system/legacy", () => ({
 
 vi.mock("../db/profile", () => ({ getUserProfile: vi.fn().mockResolvedValue(null) }));
 vi.mock("./apiFetch", () => ({
-  authHeaders: vi.fn().mockResolvedValue({ Authorization: "Bearer test" }),
+  accessToken: vi.fn().mockResolvedValue("test"),
+  refreshAccessToken: vi.fn().mockResolvedValue(null),
+  fetchWithAuth: vi.fn((url: string, init: RequestInit = {}) => fetch(url, init)),
+  SignInRequiredError: class SignInRequiredError extends Error {},
   readApiError: vi.fn(async (response: Response, fallback: string) => new Error(`${fallback} (${response.status})`)),
 }));
 vi.mock("../db/insights", () => ({ listPeople: vi.fn().mockResolvedValue([]) }));
@@ -29,7 +32,7 @@ vi.mock("../db/pendingRecordings", () => ({
   updatePendingUploadState: vi.fn(),
 }));
 
-const { getPendingRecording } = await import("../db/pendingRecordings");
+const { getPendingRecording, updatePendingUploadState } = await import("../db/pendingRecordings");
 const { startProcessing, processRecording, shouldPollExistingJob, shouldReuseUploadSession } = await import("./processing");
 
 describe("startProcessing upload routing", () => {
@@ -149,14 +152,18 @@ describe("failed-job continue", () => {
     vi.clearAllMocks();
   });
 
-  it("polls in-flight jobs and restarts after a failed transcription", () => {
+  it("checks a known job before uploading again, even after an error", () => {
     expect(shouldPollExistingJob({
       processingJobId: "job-1",
       lastError: null,
     })).toBe(true);
     expect(shouldPollExistingJob({
       processingJobId: "job-1",
-      lastError: "Transcription failed (408)",
+      lastError: "Could not check processing",
+    })).toBe(true);
+    expect(shouldPollExistingJob({
+      processingJobId: null,
+      lastError: "Upload part failed",
     })).toBe(false);
     expect(shouldReuseUploadSession({
       processingJobId: "job-1",
@@ -168,7 +175,7 @@ describe("failed-job continue", () => {
     })).toBe(false);
   });
 
-  it("does not poll a failed job and starts a new upload instead", async () => {
+  it("uploads again when the server failed the old job and kept no transcript", async () => {
     vi.mocked(getPendingRecording).mockResolvedValue({
       id: "pending-1",
       recordingUri: "file:///hour.m4a",
@@ -179,6 +186,8 @@ describe("failed-job continue", () => {
       processingJobId: "job-old",
       durationMs: 3_600_000,
       calendarEvent: null,
+      errorKind: null,
+      resume: null,
     });
     getInfoAsync.mockResolvedValue({ exists: true, size: 1_024 });
 
@@ -204,7 +213,11 @@ describe("failed-job continue", () => {
       if (url.includes("/process/status")) {
         const body = JSON.parse(String(init?.body ?? "{}")) as { jobId?: string };
         if (body.jobId === "job-old") {
-          throw new Error("polled the failed job");
+          return new Response(JSON.stringify({
+            status: "failed",
+            jobId: "job-old",
+            error: "Transcription failed (408)",
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
         }
         return new Response(JSON.stringify({
           status: "complete",
@@ -231,9 +244,10 @@ describe("failed-job continue", () => {
 
     expect(result.title).toBe("Standup");
     const urls = fetchMock.mock.calls.map((call) => String(call[0]));
-    expect(urls[0]).toContain("/v1/conversations/process");
-    expect(urls.some((url) => url.includes("/upload/"))).toBe(false);
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ jobId: "job-new" });
+    expect(urls[0]).toContain("/process/status");
+    expect(urls[1]).toMatch(/\/v1\/conversations\/process$/);
+    expect(urls.some((url) => url.includes("/upload/") || url.includes("/resume"))).toBe(false);
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({ jobId: "job-new" });
   });
 
   it("reports queued jobs as 15% instead of staying at 0%", async () => {
@@ -247,6 +261,8 @@ describe("failed-job continue", () => {
       processingJobId: "job-live",
       durationMs: 4_200_000,
       calendarEvent: null,
+      errorKind: null,
+      resume: null,
     });
 
     const completeResult = {
@@ -293,5 +309,128 @@ describe("failed-job continue", () => {
 
     expect(result.title).toBe("Standup");
     expect(progress).toContain(15);
+  });
+
+  describe("resuming from the transcript the app kept", () => {
+    const done = { schemaVersion: 2, title: "Standup" };
+    // Exactly as the server sent it; the receipt signs these bytes.
+    const kept = {
+      transcript: '{"rawTranscript":"Kal tak bhej dunga \\"pakka\\" 👍\\nनमस्ते","utterances":[{"speaker":0,"start":0.30000000000000004}]}',
+      carriedMicros: 52_000,
+      receipt: "sig",
+    };
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    const pending = (overrides: Record<string, unknown> = {}) => ({
+      id: "pending-3",
+      recordingUri: "file:///hour.m4a",
+      createdAt: "2026-08-18T00:00:00.000Z",
+      lastError: "Understanding failed (429)",
+      uploadId: null,
+      uploadPartIndex: null,
+      processingJobId: null,
+      durationMs: 60_000,
+      calendarEvent: null,
+      errorKind: null,
+      resume: kept,
+      ...overrides,
+    });
+
+    it("sends the kept transcript back byte for byte instead of uploading", async () => {
+      vi.mocked(getPendingRecording).mockResolvedValue(pending());
+      const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/process/resume")) {
+          expect(JSON.parse(String(init?.body))).toEqual(kept);
+          expect((JSON.parse(String(init?.body)) as typeof kept).transcript).toBe(kept.transcript);
+          return json({ status: "queued", jobId: "job-resumed" }, 202);
+        }
+        if (url.endsWith("/process/status")) return json({ status: "complete", jobId: "job-resumed", result: done });
+        throw new Error(`Unexpected fetch: ${url}`);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const progress: number[] = [];
+      const result = await processRecording("file:///hour.m4a", {
+        pendingId: "pending-3",
+        onProgress: (value) => progress.push(value),
+      });
+
+      expect(result.title).toBe("Standup");
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/upload") || String(url).endsWith("/process"))).toBe(false);
+      // The transcript stays saved until the memory is, in case this job fails too.
+      expect(updatePendingUploadState).toHaveBeenCalledWith("pending-3", {
+        processingJobId: "job-resumed",
+        lastError: null,
+        errorKind: null,
+      });
+      expect(progress[0]).toBe(70);
+    });
+
+    it("saves the transcript from an old job that failed, then resumes from it straight away", async () => {
+      vi.mocked(getPendingRecording).mockResolvedValue(pending({ processingJobId: "job-failed", resume: null, lastError: "Could not check processing" }));
+      const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { jobId?: string; transcript?: string };
+        if (url.endsWith("/process/status") && body.jobId === "job-failed") {
+          return json({ status: "failed", jobId: "job-failed", error: "Understanding failed (429)", resume: kept });
+        }
+        if (url.endsWith("/process/resume")) {
+          expect(body.transcript).toBe(kept.transcript);
+          return json({ status: "queued", jobId: "job-resumed" }, 202);
+        }
+        if (url.endsWith("/process/status")) return json({ status: "complete", jobId: body.jobId, result: done });
+        throw new Error(`Unexpected fetch: ${url}`);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const result = await processRecording("file:///hour.m4a", { pendingId: "pending-3" });
+      expect(result.title).toBe("Standup");
+      expect(updatePendingUploadState).toHaveBeenCalledWith("pending-3", { resume: kept });
+      expect(fetchMock.mock.calls.map(([url]) => String(url).split("/v1/")[1])).toEqual([
+        "conversations/process/status",
+        "conversations/process/resume",
+        "conversations/process/status",
+      ]);
+    });
+
+    it("drops a transcript the server refuses and uploads the audio", async () => {
+      vi.mocked(getPendingRecording).mockResolvedValue(pending());
+      getInfoAsync.mockResolvedValue({ exists: true, size: 1_024 });
+      const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith("/process/resume")) return json({ message: "can't be used" }, 400);
+        if (url.endsWith("/process")) return json({ status: "queued", jobId: "job-new" }, 202);
+        if (url.endsWith("/process/status")) return json({ status: "complete", jobId: "job-new", result: done });
+        throw new Error(`Unexpected fetch: ${url}`);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const result = await processRecording("file:///hour.m4a", { pendingId: "pending-3" });
+      expect(result.title).toBe("Standup");
+      expect(updatePendingUploadState).toHaveBeenCalledWith("pending-3", { resume: null });
+      expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/process"))).toBe(true);
+    });
+
+    it("keeps the transcript when resuming is blocked by balance, for the next try", async () => {
+      vi.mocked(getPendingRecording).mockResolvedValue(pending());
+      vi.stubGlobal("fetch", vi.fn(async () => json({ message: "Not enough tokens" }, 402)));
+
+      await expect(processRecording("file:///hour.m4a", { pendingId: "pending-3" })).rejects.toThrow("(402)");
+      expect(updatePendingUploadState).not.toHaveBeenCalledWith("pending-3", expect.objectContaining({ resume: null }));
+    });
+
+    it("reports a first attempt's server failure with its transcript instead of retrying on its own", async () => {
+      vi.mocked(getPendingRecording).mockResolvedValue(pending({ processingJobId: "job-live", lastError: null, resume: null }));
+      vi.stubGlobal("fetch", vi.fn(async () => json({
+        status: "failed",
+        jobId: "job-live",
+        error: "Understanding failed (429)",
+        resume: kept,
+      })));
+
+      await expect(processRecording("file:///hour.m4a", { pendingId: "pending-3" })).rejects.toMatchObject({
+        name: "ProcessingFailedError",
+        jobId: "job-live",
+        resume: kept,
+      });
+    });
   });
 });

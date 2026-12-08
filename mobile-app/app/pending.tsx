@@ -2,7 +2,8 @@ import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { resumeTranscriptText } from "../src/utils/resumeTranscript";
 import { Text } from "../src/components/Text";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
@@ -119,11 +120,16 @@ export default function PendingRecordingsScreen() {
                 : item.uploadId
                   ? " · Upload paused"
                   : " · Waiting securely";
-          const lastError = snapshot?.error ?? item.lastError ?? null;
+          // The kept transcript, readable while it waits for Continue.
+          const keptTranscript = !isProcessing && item.resume ? resumeTranscriptText(item.resume.transcript) : null;
+          // The previous attempt's note is stale while a new one runs.
+          const lastError = isProcessing ? null : snapshot?.error ?? item.lastError ?? null;
           // Billing blockers get a direct fix instead of a generic failure note.
-          const blocker = lastError && /top up|credit|tokens/i.test(lastError)
+          // The kind is recorded with the error; its wording is never parsed.
+          const errorKind = snapshot?.error ? snapshot.errorKind ?? null : item.errorKind;
+          const blocker = lastError && errorKind === "balance"
             ? "credit"
-            : lastError && /sign in/i.test(lastError) ? "signin" : null;
+            : lastError && errorKind === "signin" ? "signin" : null;
           return (
             <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && shadows.card, index > 0 && { marginTop: spacing.sm }]}>
               <View style={styles.cardTop}>
@@ -144,9 +150,24 @@ export default function PendingRecordingsScreen() {
                   <Text style={[styles.previewLabel, { color: colors.muted }]}>
                     {snapshot.preview.summary ? snapshot.preview.title || "Summary" : "Transcript so far"}
                   </Text>
-                  <Text numberOfLines={snapshot.preview.summary ? 5 : 6} style={[styles.previewText, { color: colors.ink }]}>
-                    {snapshot.preview.summary || snapshot.preview.transcript}
-                  </Text>
+                  {/* Scrolls inside the card (nested in the list), so the whole preview is readable. */}
+                  <ScrollView
+                    style={styles.previewScroll}
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator
+                    accessibilityLabel={snapshot.preview.summary ? "Summary so far" : "Transcript so far"}
+                  >
+                    <Text selectable style={[styles.previewText, { color: colors.ink }]}>
+                      {snapshot.preview.summary || snapshot.preview.transcript}
+                    </Text>
+                  </ScrollView>
+                </View>
+              ) : keptTranscript ? (
+                <View style={[styles.preview, { backgroundColor: colors.surfaceMuted }]}>
+                  <Text style={[styles.previewLabel, { color: colors.muted }]}>Transcript</Text>
+                  <ScrollView style={styles.previewScroll} nestedScrollEnabled showsVerticalScrollIndicator accessibilityLabel="Transcript">
+                    <Text selectable style={[styles.previewText, { color: colors.ink }]}>{keptTranscript}</Text>
+                  </ScrollView>
                 </View>
               ) : null}
               {lastError && blocker ? (
@@ -168,7 +189,11 @@ export default function PendingRecordingsScreen() {
               ) : lastError ? (
                 <View style={[styles.note, { backgroundColor: colors.surfaceMuted }]}>
                   <Ionicons name="information-circle-outline" size={17} color={colors.muted} />
-                  <Text numberOfLines={2} style={[styles.noteText, { color: colors.muted }]}>Last attempt didn’t finish. Your audio was kept.</Text>
+                  <Text numberOfLines={2} style={[styles.noteText, { color: colors.muted }]}>
+                    {item.resume
+                      ? "Transcript is ready. Continue picks up from there."
+                      : "Last attempt didn’t finish. Your audio was kept."}
+                  </Text>
                 </View>
               ) : null}
               {listenId === item.id ? (
@@ -246,6 +271,7 @@ const styles = StyleSheet.create({
   preview: { borderRadius: radii.sm, padding: spacing.sm, marginTop: spacing.md, gap: 4 },
   previewLabel: { fontSize: typeScale.caption, fontWeight: "800" },
   previewText: { fontSize: typeScale.caption, lineHeight: 18 },
+  previewScroll: { maxHeight: 18 * 9 },
   player: { marginTop: spacing.md },
   actions: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.md },
   retry: { flex: 1, minHeight: 50, borderRadius: radii.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },

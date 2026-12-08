@@ -299,6 +299,23 @@ export class ProcessingController {
     }
   }
 
+  /** Retry from a transcript the app kept from a failed job (no upload, no speech-to-text). */
+  @Post("process/resume")
+  @HttpCode(202)
+  async resume(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<ProcessingJobState> {
+    const input = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+    const { transcript, carriedMicros, receipt } = input;
+    if (
+      typeof transcript !== "string" || !transcript
+      || typeof receipt !== "string" || !receipt
+      || typeof carriedMicros !== "number" || !Number.isSafeInteger(carriedMicros) || carriedMicros < 0
+    ) {
+      throw new BadRequestException("transcript, carriedMicros and receipt are required");
+    }
+    const jobId = await this.queue.resumeFromTranscript({ transcript, carriedMicros, receipt }, user.id);
+    return { status: "queued", jobId };
+  }
+
   @Post("process/status")
   @HttpCode(200)
   async state(@Body() body: unknown, @CurrentUser() user: AuthUser): Promise<ProcessingJobState> {

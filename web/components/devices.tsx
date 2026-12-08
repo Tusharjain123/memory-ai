@@ -2,6 +2,7 @@
 import { CalendarDays, ChevronRight, Inbox, Laptop, Mic, Smartphone } from "lucide-react";
 import { reveal, shell } from "@/lib/ui";
 import { cn } from "@/lib/utils";
+import { DesktopDownload } from "./desktop-download";
 import { SectionHead } from "./section-head";
 
 /* Phone + Mac, shown together under the hero. The Mac screen is a real
@@ -31,9 +32,12 @@ export function Devices() {
         </li>
         <li className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-ink">
           <Laptop size={15} aria-hidden="true" className="text-accent-ink" />
-          macOS &amp; Linux <span className="text-faint">· coming soon</span>
+          macOS &amp; Linux <span className="text-faint">· available now</span>
         </li>
       </ul>
+      <div className="mt-6 flex justify-center">
+        <DesktopDownload variant="primary" />
+      </div>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "memory-ai.db";
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export const MIGRATION_1 = `
 PRAGMA journal_mode = WAL;
@@ -535,4 +535,12 @@ export const MIGRATION_17 = `
 ALTER TABLE commitments ADD COLUMN remind_at TEXT;
 ALTER TABLE commitments ADD COLUMN reminded_at TEXT;
 CREATE INDEX IF NOT EXISTS idx_commitments_remind ON commitments(remind_at);
+`;
+
+/* Why the last processing attempt stopped (signin | balance), so the screen
+   doesn't guess from the message; and the transcript a failed job handed
+   back (with its signed receipt), so a retry skips upload and speech-to-text. */
+export const MIGRATION_18 = `
+ALTER TABLE pending_recordings ADD COLUMN error_kind TEXT;
+ALTER TABLE pending_recordings ADD COLUMN resume_json TEXT;
 `;

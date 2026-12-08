@@ -39,10 +39,10 @@ describe("promise reminders", () => {
     database = new NodeSqliteDatabase();
   });
 
-  it("migrates to v17 with reminder columns", async () => {
+  it("migrates with reminder columns", async () => {
     const { getDatabase } = await import("./database");
     const db = await getDatabase();
-    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(17);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(18);
     const columns = (await db.getAllAsync<{ name: string }>("PRAGMA table_info(commitments)")).map((column) => column.name);
     expect(columns).toEqual(expect.arrayContaining(["remind_at", "reminded_at"]));
   });

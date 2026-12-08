@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../src/components/Text";
 import { getCreditBalance } from "../src/services/apiFetch";
 import {
@@ -22,6 +22,7 @@ import { relativeDate } from "../src/utils/format";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { formatTokens } from "../src/utils/money";
 import { APP_NAME } from "../src/config/brand";
+import { Toggle } from "../src/components/Toggle";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Please try again.";
@@ -174,13 +175,10 @@ export default function CloudScreen() {
                 </Text>
               </View>
               {busy ? <ActivityIndicator color={colors.accent} /> : (
-                <Switch
+                <Toggle
                   accessibilityLabel="Store my data in the cloud"
                   value={cloudSyncEnabled}
                   onValueChange={toggleCloud}
-                  trackColor={{ false: colors.surfaceMuted, true: colors.sage }}
-                  thumbColor="#FBF8F1"
-                  {...({ activeThumbColor: "#FBF8F1" } as object)}
                 />
               )}
             </View>

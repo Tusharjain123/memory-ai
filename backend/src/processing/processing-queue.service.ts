@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  BadRequestException,
   OnModuleDestroy,
   OnModuleInit,
   Optional,
@@ -14,7 +15,7 @@ import Redis from "ioredis";
 import { stat } from "node:fs/promises";
 import { hostname } from "node:os";
 import { audioHoldMicros, durationFromBytes, transcriptHoldMicros } from "../billing/estimate.js";
-import { UsageMeter, withUsageMeter } from "../billing/usage-meter.js";
+import { UsageMeter, usageCostMicros, withUsageMeter } from "../billing/usage-meter.js";
 import { billingEnabled, WalletService } from "../wallet/wallet.service.js";
 import { roundUpToToken } from "../wallet/money.js";
 import { DeepgramService, type DeepgramResult } from "./deepgram.service.js";
@@ -22,6 +23,7 @@ import { OllamaService } from "./ollama.service.js";
 import { TempAudioService } from "./temp-audio.service.js";
 import { ProcessingResultStore } from "./processing-result.store.js";
 import { createProcessingJobId } from "./job-capability.js";
+import { signResumeReceipt, verifyResumeReceipt } from "./resume-receipt.js";
 import { describeErrorCause } from "./fetch-with-timeout.js";
 import { speakerLabel } from "./speaker-label.js";
 import { nameSpeakers, type SpeakerTurn } from "./speaker-timeline.js";
@@ -32,6 +34,11 @@ export type JobBilling = { userId: string; holdMicros: number };
 /** Fields shared by every job kind. */
 type JobCommon = {
   billing?: JobBilling;
+  /**
+   * Set when the job failed after its transcript was ready: the exact JSON
+   * the app is handed (and later sends back) to retry without speech-to-text.
+   */
+  failedTranscript?: { json: string; carriedMicros: number };
   /**
    * How long the finished result is kept for pickup. Meeting recordings use a
    * longer window because nobody may be watching when they finish.
@@ -60,6 +67,12 @@ type TranscriptProcessingJob = JobCommon & {
   title?: string;
   transcript: DeepgramResult;
   preview?: ProcessingPreview;
+  /**
+   * Speech-to-text already done by the failed job this one resumes. It was
+   * never charged there (failed jobs release their hold), so it is held and
+   * settled here, and only when the memory is delivered.
+   */
+  carriedMicros?: number;
 };
 
 export type ProcessingJob = AudioProcessingJob | TranscriptProcessingJob;
@@ -84,6 +97,9 @@ export type ProcessingJobStored = {
 };
 
 export const RESULT_TTL_MS = 4 * 60 * 60_000;
+
+/** What the app sends back to retry from a kept transcript. */
+export type ResumeRequest = { transcript: string; carriedMicros: number; receipt: string };
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 
 export function processingQueueName(
@@ -147,22 +163,67 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
   /** Worker body; public for tests. Meters provider usage and settles the hold. */
   async runJob(job: Job<ProcessingJob, ProcessingJobStored>): Promise<ProcessingJobStored> {
     const meter = new UsageMeter();
+    const ready: { transcript?: DeepgramResult } = {};
     let stored: ProcessingJobStored;
     try {
-      stored = await withUsageMeter(meter, () => this.process(job));
+      stored = await withUsageMeter(meter, () => this.process(job, ready));
     } catch (error) {
       await this.releaseHold(job);
+      // Recorded before the job is marked failed, so the app's next poll gets it.
+      if (ready.transcript) await this.keepFailedTranscript(job, ready.transcript, meter);
       throw error;
     }
     await this.settleHold(job, meter);
     return stored;
   }
 
+  /** Best effort: without it the app simply uploads the audio again. */
+  private async keepFailedTranscript(
+    job: Job<ProcessingJob, ProcessingJobStored>,
+    transcript: DeepgramResult,
+    meter: UsageMeter,
+  ): Promise<void> {
+    if (!job.data.billing) return;
+    const carried = job.data.kind === "transcript" ? job.data.carriedMicros ?? 0 : 0;
+    // Only the speech-to-text this job did; failed LLM calls stay free, as before.
+    const audioMicros = usageCostMicros({ ...meter.usage, llmPromptTokens: 0, llmOutputTokens: 0, embedTokens: 0 });
+    try {
+      await job.updateData({
+        ...job.data,
+        failedTranscript: { json: JSON.stringify(transcript), carriedMicros: carried + audioMicros },
+      });
+    } catch (error) {
+      this.logger.warn(`Could not keep the transcript of failed job ${job.id}: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+
+  /**
+   * Re-run understanding on a transcript the app kept from a failed job,
+   * instead of uploading and transcribing the audio again. The receipt
+   * proves the server produced this exact text and cost for this user.
+   */
+  async resumeFromTranscript(request: ResumeRequest, userId: string): Promise<string> {
+    if (!verifyResumeReceipt(userId, request.carriedMicros, request.transcript, request.receipt)) {
+      throw new BadRequestException("This saved transcript can't be used. Upload the recording again.");
+    }
+    let transcript: DeepgramResult;
+    try {
+      transcript = JSON.parse(request.transcript) as DeepgramResult;
+    } catch {
+      throw new BadRequestException("This saved transcript can't be used. Upload the recording again.");
+    }
+    return this.enqueue(
+      { kind: "transcript", transcript, carriedMicros: request.carriedMicros },
+      { userId },
+    );
+  }
+
   private async settleHold(job: Job<ProcessingJob, ProcessingJobStored>, meter: UsageMeter): Promise<void> {
     const billing = job.data.billing;
     if (!billing) return;
     // Whole tokens, rounded up: at most 1 token above the metered cost.
-    const actualMicros = roundUpToToken(meter.costMicros());
+    const carried = job.data.kind === "transcript" ? job.data.carriedMicros ?? 0 : 0;
+    const actualMicros = roundUpToToken(meter.costMicros() + carried);
     try {
       const { chargedMicros } = await this.wallet.settle({
         userId: billing.userId,
@@ -173,6 +234,7 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
           kind: job.data.kind ?? "audio",
           title: job.data.preview?.title ?? (job.data.kind === "transcript" ? job.data.title : undefined),
           usage: meter.usage,
+          ...(carried ? { carriedMicros: carried } : {}),
         },
       });
       this.logger.log(`Job ${job.id} charged ${chargedMicros} micros (held ${billing.holdMicros})`);
@@ -192,9 +254,13 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
       });
   }
 
-  private async process(job: Job<ProcessingJob, ProcessingJobStored>): Promise<ProcessingJobStored> {
+  private async process(
+    job: Job<ProcessingJob, ProcessingJobStored>,
+    ready: { transcript?: DeepgramResult },
+  ): Promise<ProcessingJobStored> {
     const data = job.data;
     if (data.kind === "transcript") {
+      ready.transcript = data.transcript;
       return this.understandAndStore(job, data.transcript);
     }
     try {
@@ -216,11 +282,10 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
           },
         },
       );
-      const transcript = data.speakerTurns?.length ? nameSpeakers(diarized, data.speakerTurns) : diarized;
-      return await this.understandAndStore(
-        job,
-        attendees.length ? { ...transcript, speakerHints: attendees } : transcript,
-      );
+      const named = data.speakerTurns?.length ? nameSpeakers(diarized, data.speakerTurns) : diarized;
+      const transcript = attendees.length ? { ...named, speakerHints: attendees } : named;
+      ready.transcript = transcript;
+      return await this.understandAndStore(job, transcript);
     } finally {
       await this.tempAudio.remove(data.directory);
     }
@@ -333,7 +398,9 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async estimateHold(data: ProcessingJob): Promise<number> {
-    if (data.kind === "transcript") return transcriptHoldMicros(data.transcript.rawTranscript.length);
+    if (data.kind === "transcript") {
+      return transcriptHoldMicros(data.transcript.rawTranscript.length) + roundUpToToken(data.carriedMicros ?? 0);
+    }
     let durationSec = data.durationMs && data.durationMs > 0 ? data.durationMs / 1000 : 0;
     if (!durationSec) {
       const size = await stat(data.audioPath).then((info) => info.size).catch(() => 0);
@@ -364,8 +431,11 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
     }
     if (state === "failed") {
       const error = job.failedReason || "Processing failed";
-      await job.remove();
-      return { status: "failed", jobId, error };
+      const resume = this.resumeFor(job);
+      // A job with a kept transcript stays until its normal cleanup, so a
+      // poll response lost on a bad connection can be fetched again.
+      if (!resume) await job.remove();
+      return resume ? { status: "failed", jobId, error, resume } : { status: "failed", jobId, error };
     }
     if (state === "active") {
       const progress = typeof job.progress === "number" ? job.progress : 0;
@@ -374,6 +444,15 @@ export class ProcessingQueueService implements OnModuleInit, OnModuleDestroy {
         : { status: "processing", jobId, progress };
     }
     return { status: "queued", jobId };
+  }
+
+  /** The kept transcript and its signed receipt, for the job's owner. */
+  private resumeFor(job: Job<ProcessingJob, ProcessingJobStored>): ResumeRequest | null {
+    const kept = job.data.failedTranscript;
+    const userId = job.data.billing?.userId;
+    if (!kept || !userId) return null;
+    const receipt = signResumeReceipt(userId, kept.carriedMicros, kept.json);
+    return receipt ? { transcript: kept.json, carriedMicros: kept.carriedMicros, receipt } : null;
   }
 
   /**

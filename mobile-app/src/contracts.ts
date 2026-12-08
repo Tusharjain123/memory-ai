@@ -111,7 +111,18 @@ export type ProcessingJobState =
   | { status: "queued"; jobId: string }
   | { status: "processing"; jobId: string; progress: number; preview?: ProcessingPreview }
   | { status: "complete"; jobId: string; result: ProcessedConversation }
-  | { status: "failed"; jobId: string; error: string };
+  /**
+   * `resume`: the transcript was ready when the job failed. The app keeps it
+   * (byte for byte) and sends it back to retry without speech-to-text.
+   */
+  | { status: "failed"; jobId: string; error: string; resume?: ProcessingResume };
+
+export type ProcessingResume = {
+  /** The transcript as a JSON string; the receipt signs this exact text. */
+  transcript: string;
+  carriedMicros: number;
+  receipt: string;
+};
 
 export type AskHistoryMessage = {
   role: "user" | "assistant";

@@ -2,6 +2,7 @@ import type {
   ProcessedConversation,
   ProcessingJobState,
   ProcessingPreview,
+  ProcessingResume,
 } from "../contracts";
 import { API_URL } from "../config/api";
 import { listPeople } from "../db/insights";
@@ -19,7 +20,16 @@ import {
   getPendingRecording,
   updatePendingUploadState,
 } from "../db/pendingRecordings";
-import { authHeaders, readApiError } from "./apiFetch";
+import { accessToken, fetchWithAuth, readApiError, refreshAccessToken, SignInRequiredError } from "./apiFetch";
+
+/** The server reported the job failed (as opposed to the app losing track of it). */
+export class ProcessingFailedError extends Error {
+  /** `resume`: the transcript was ready; retry can send it back instead of the audio. */
+  constructor(message: string, readonly jobId: string, readonly resume: ProcessingResume | null) {
+    super(message);
+    this.name = "ProcessingFailedError";
+  }
+}
 
 export type ProcessRecordingOptions = {
   durationMs?: number;
@@ -35,11 +45,15 @@ export type ProcessRecordingOptions = {
 
 export { computePollDeadlineMs } from "../utils/processingTimeouts";
 
+/**
+ * A known job is checked before anything is uploaded again: it may still be
+ * running (the app only lost track of it) or have finished in the meantime.
+ */
 export function shouldPollExistingJob(pending: {
   processingJobId: string | null;
   lastError: string | null;
 }): boolean {
-  return Boolean(pending.processingJobId && !pending.lastError);
+  return Boolean(pending.processingJobId);
 }
 
 /** Upload sessions are deleted after a failed attempt; part size may also change. */
@@ -161,8 +175,38 @@ export async function processRecording(
     ? (options.durationMs ?? pending!.durationMs)! / 1000
     : await estimateDurationSec(uri);
 
+  let resume = pending?.resume ?? null;
   if (pending && shouldPollExistingJob(pending)) {
-    return poll(pending.processingJobId!, durationSec, options.onProgress, options.onPreview);
+    try {
+      return await poll(pending.processingJobId!, durationSec, options.onProgress, options.onPreview);
+    } catch (cause) {
+      // A first attempt reports its own failure. On a retry (the last attempt
+      // left an error), a job that already failed on the server just means
+      // "start again", from its saved transcript when there is one.
+      if (!pending.lastError || !(cause instanceof ProcessingFailedError)) throw cause;
+      if (cause.resume) {
+        resume = cause.resume;
+        // Saved first, so it survives even if the retry below fails too.
+        await updatePendingUploadState(pending.id, { resume });
+      }
+    }
+  }
+
+  if (resume && options.pendingId) {
+    const jobId = await resumeFromTranscript(resume);
+    if (jobId) {
+      // The transcript stays saved until the memory is: if this job is lost
+      // or fails, Continue can send it again.
+      await updatePendingUploadState(options.pendingId, {
+        processingJobId: jobId,
+        lastError: null,
+        errorKind: null,
+      });
+      options.onProgress?.(TRANSCRIPT_READY_PROGRESS);
+      return poll(jobId, durationSec, options.onProgress, options.onPreview, TRANSCRIPT_READY_PROGRESS);
+    }
+    // Refused for good: drop it so the next Continue doesn't try it first again.
+    await updatePendingUploadState(options.pendingId, { resume: null });
   }
 
   options.onProgress?.(UPLOAD_PROGRESS_START);
@@ -175,6 +219,30 @@ export async function processRecording(
   );
   options.onProgress?.(QUEUED_PROGRESS);
   return poll(jobId, durationSec, options.onProgress, options.onPreview);
+}
+
+/** Where a resumed job starts: speech-to-text is already done. */
+const TRANSCRIPT_READY_PROGRESS = 70;
+
+/**
+ * Queue understanding on the transcript a failed job handed back, sent
+ * exactly as received. Null when the server refuses it (400: e.g. the signing
+ * key changed), so the caller uploads the audio instead.
+ */
+async function resumeFromTranscript(resume: ProcessingResume): Promise<string | null> {
+  const response = await fetchWithAuth(`${API_URL}/v1/conversations/process/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      transcript: resume.transcript,
+      carriedMicros: resume.carriedMicros,
+      receipt: resume.receipt,
+    }),
+  });
+  if (response.status === 400) return null;
+  if (!response.ok) throw await readApiError(response, "Could not resume processing");
+  const queued = (await response.json()) as ProcessingJobState;
+  return queued.status === "queued" ? queued.jobId : null;
 }
 
 async function uploadSingle(
@@ -199,10 +267,8 @@ async function uploadSingle(
     form.append("attendees", JSON.stringify(attendees));
   }
 
-  const headers = await authHeaders();
-  const response = await withRetries(() => fetch(`${API_URL}/v1/conversations/process`, {
+  const response = await withRetries(() => fetchWithAuth(`${API_URL}/v1/conversations/process`, {
     method: "POST",
-    headers,
     body: form,
   }));
   if (!response.ok) throw await readApiError(response, "Processing failed");
@@ -225,12 +291,12 @@ async function uploadPartFile(
   },
 ): Promise<void> {
   const url = `${API_URL}/v1/conversations/process/upload/part`;
-  const task = FileSystem.createUploadTask(
+  const send = (bearer: string) => FileSystem.createUploadTask(
     url,
     chunkUri,
     {
       httpMethod: "POST",
-      headers: await authHeaders(),
+      headers: { Authorization: `Bearer ${bearer}` },
       uploadType: FileSystem.FileSystemUploadType.MULTIPART,
       fieldName: "part",
       mimeType: "application/octet-stream",
@@ -245,8 +311,16 @@ async function uploadPartFile(
       const fraction = expected > 0 ? Math.min(1, data.totalBytesSent / expected) : 0;
       params.onProgress?.(uploadPartProgress(params.partIndex + fraction, params.partCount));
     },
-  );
-  const result = await task.uploadAsync();
+  ).uploadAsync();
+
+  const token = await accessToken();
+  if (!token) throw new SignInRequiredError();
+  let result = await send(token);
+  if (result?.status === 401) {
+    // Same expired-token case fetchWithAuth handles; native upload tasks bypass fetch.
+    const fresh = await refreshAccessToken().catch(() => null);
+    if (fresh && fresh !== token) result = await send(fresh);
+  }
   const status = result?.status ?? 0;
   if (status < 200 || status >= 300) {
     throw new Error(result?.body || `Upload part failed (${status || "network"})`);
@@ -266,10 +340,9 @@ async function uploadMultipart(
   let partSize = UPLOAD_PART_BYTES;
 
   if (!uploadId) {
-    const initHeaders = { "Content-Type": "application/json", ...(await authHeaders()) };
-    const initResponse = await withRetries(() => fetch(`${API_URL}/v1/conversations/process/upload/init`, {
+    const initResponse = await withRetries(() => fetchWithAuth(`${API_URL}/v1/conversations/process/upload/init`, {
       method: "POST",
-      headers: initHeaders,
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         filename: `conversation-${Date.now()}.m4a`,
         mimetype: "audio/mp4",
@@ -336,12 +409,11 @@ async function uploadMultipart(
   }
   options.onProgress?.(UPLOAD_PROGRESS_MAX);
 
-  const completeHeaders = { "Content-Type": "application/json", ...(await authHeaders()) };
-  const completeResponse = await withRetries(() => fetch(
+  const completeResponse = await withRetries(() => fetchWithAuth(
     `${API_URL}/v1/conversations/process/upload/complete`,
     {
       method: "POST",
-      headers: completeHeaders,
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ uploadId, attendees: options.attendees ?? [] }),
     },
   ));
@@ -364,23 +436,24 @@ async function poll(
   durationSec?: number,
   onProgress?: (progress: number) => void,
   onPreview?: (preview: ProcessingPreview) => void,
+  queuedProgress = QUEUED_PROGRESS,
 ): Promise<ProcessedConversation> {
   let lastPreviewKey = "";
   const deadline = Date.now() + computePollDeadlineMs(durationSec);
   while (Date.now() < deadline) {
     await sleep(1_250);
-    const response = await fetch(`${API_URL}/v1/conversations/process/status`, {
+    const response = await fetchWithAuth(`${API_URL}/v1/conversations/process/status`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jobId }),
     });
     if (!response.ok) throw await readApiError(response, "Could not check processing");
     const state = (await response.json()) as ProcessingJobState;
     if (state.status === "queued") {
-      onProgress?.(QUEUED_PROGRESS);
+      onProgress?.(queuedProgress);
     }
     if (state.status === "processing" && typeof state.progress === "number") {
-      onProgress?.(Math.max(QUEUED_PROGRESS, state.progress));
+      onProgress?.(Math.max(queuedProgress, state.progress));
     }
     if (state.status === "processing" && state.preview) {
       const key = `${state.preview.summary ?? ""}|${state.preview.transcript.length}`;
@@ -390,7 +463,7 @@ async function poll(
       }
     }
     if (state.status === "complete") return state.result;
-    if (state.status === "failed") throw new Error(state.error);
+    if (state.status === "failed") throw new ProcessingFailedError(state.error, jobId, state.resume ?? null);
   }
   throw new Error("Processing timed out. Your local recording was kept.");
 }

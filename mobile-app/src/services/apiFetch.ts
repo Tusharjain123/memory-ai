@@ -65,12 +65,50 @@ export async function readApiError(response: Response, fallback: string): Promis
   return new Error(message);
 }
 
+/** A new access token, after the backend rejected the cached one. */
+export async function refreshAccessToken(): Promise<string | null> {
+  // The desktop shell refreshes on its own whenever a token is asked for.
+  if (isDesktop()) return (await desktopAccount())?.accessToken ?? null;
+  const supabase = getSupabase();
+  if (!supabase) return null;
+  const { data, error } = await supabase.auth.refreshSession();
+  return error ? null : data.session?.access_token ?? null;
+}
+
+/**
+ * fetch with the user's token. Token refresh pauses while the app is in the
+ * background, so the first request after reopening can carry an expired
+ * token; on a 401 this refreshes once and retries before giving up.
+ */
+export async function fetchWithAuth(url: string, init: RequestInit = {}): Promise<Response> {
+  const send = (token: string) => {
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${token}`);
+    return fetch(url, { ...init, headers });
+  };
+  const token = await accessToken();
+  if (!token) throw new SignInRequiredError();
+  const response = await send(token);
+  if (response.status !== 401) return response;
+  const fresh = await refreshAccessToken().catch(() => null);
+  if (!fresh || fresh === token) return response;
+  return send(fresh);
+}
+
 /** Backend call for signed-in routes. */
 export async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  for (const [key, value] of Object.entries(await authHeaders())) headers.set(key, value);
   if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  return fetch(`${API_URL}${path}`, { ...init, headers });
+  return fetchWithAuth(`${API_URL}${path}`, { ...init, headers });
+}
+
+/** Which billing blocker an error is, so screens never guess from its wording. */
+export type ProcessingErrorKind = "signin" | "balance";
+
+export function processingErrorKind(cause: unknown): ProcessingErrorKind | null {
+  if (cause instanceof SignInRequiredError) return "signin";
+  if (cause instanceof InsufficientBalanceError) return "balance";
+  return null;
 }
 
 export async function getCreditBalance(): Promise<number> {

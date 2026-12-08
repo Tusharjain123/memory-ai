@@ -7,13 +7,13 @@ import {
   type PendingRecording,
 } from "../db/pendingRecordings";
 import { saveConversation } from "../db/conversations";
-import { authorizedFetch, InsufficientBalanceError, SignInRequiredError } from "./apiFetch";
+import { authorizedFetch, processingErrorKind, type ProcessingErrorKind } from "./apiFetch";
 import { isDesktop } from "../platform/desktop";
 import { track } from "./telemetry";
 import { deliverMeetingRecordings } from "./meetingDelivery";
 import { getDeviceId } from "./deviceId";
 import { scheduleMemorySync } from "./memorySync";
-import { processRecording } from "./processing";
+import { ProcessingFailedError, processRecording } from "./processing";
 
 let meetingSync: Promise<void> | null = null;
 
@@ -65,6 +65,8 @@ export type ProcessingJobSnapshot = {
   progress: number | null;
   conversationId: string | null;
   error: string | null;
+  /** Set with `error` when the fix is signing in or topping up. */
+  errorKind?: ProcessingErrorKind | null;
   preview: ProcessingPreview | null;
 };
 
@@ -124,8 +126,10 @@ export function isProcessingPending(pendingId: string): boolean {
 async function runPending(item: PendingRecording): Promise<string> {
   patch(item.id, {
     status: "running",
-    progress: item.processingJobId && !item.lastError ? 15 : 1,
+    // A saved transcript or a known job means upload (and maybe speech-to-text) is done.
+    progress: item.resume ? 70 : item.processingJobId ? 15 : 1,
     error: null,
+    errorKind: null,
   });
   try {
     const result = await processRecording(item.recordingUri, {
@@ -162,18 +166,25 @@ async function runPending(item: PendingRecording): Promise<string> {
     return conversationId;
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "Processing is unavailable";
+    const errorKind = processingErrorKind(cause);
+    const serverFailed = cause instanceof ProcessingFailedError;
     // A coarse stage only; the message itself never leaves the device.
     track("processing_failed", {
-      stage: cause instanceof InsufficientBalanceError ? "balance"
-        : cause instanceof SignInRequiredError ? "signin"
-        : item.processingJobId ? "server" : "upload",
+      stage: errorKind ?? (serverFailed || item.processingJobId ? "server" : "upload"),
     });
-    await setPendingRecordingError(item.id, message);
+    await setPendingRecordingError(item.id, message, {
+      errorKind,
+      // The server failed the job: drop it, and keep the transcript it handed back.
+      // A failure without one leaves an earlier saved transcript in place.
+      // Anything else (offline, timeout, sign-in) may have left it running: keep the job.
+      ...(serverFailed ? (cause.resume ? { resume: cause.resume } : {}) : { keepJob: true }),
+    });
     patch(item.id, {
       status: "failed",
       progress: null,
       conversationId: null,
       error: message,
+      errorKind,
       preview: null,
     });
     setTimeout(() => {
