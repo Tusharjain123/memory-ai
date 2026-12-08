@@ -26,27 +26,36 @@ export const linuxAppImage = {
 } as const;
 
 export type DesktopOS = "mac" | "linux" | "other";
+/** The device a visitor is on, for choosing which install button to lead with.
+    "other" covers ChromeOS and anything unrecognised. */
+export type Device = "android" | "ios" | "windows" | DesktopOS;
 
-/** Which desktop build to suggest, from the browser's user agent hints.
-    Android and ChromeOS report "Linux" too, and iPads report "Macintosh",
-    so those are ruled out first; they get no suggestion. */
-export function detectDesktopOS({
-  userAgent,
-  platform = "",
-  maxTouchPoints = 0,
-}: {
+type UserAgentHints = {
   userAgent: string;
   /** navigator.userAgentData.platform, else navigator.platform. */
   platform?: string;
   maxTouchPoints?: number;
-}): DesktopOS {
+};
+
+/** The visitor's device, from the browser's user agent hints. Android reports
+    "Linux" and iPads report "Macintosh", so phones and tablets are checked first. */
+export function detectDevice({ userAgent, platform = "", maxTouchPoints = 0 }: UserAgentHints): Device {
   const ua = userAgent.toLowerCase();
   const pf = platform.toLowerCase();
-  if (/android|cros|iphone|ipad|ipod/.test(ua) || /android|chrome os|ios/.test(pf)) return "other";
+  if (/android/.test(ua) || /android/.test(pf)) return "android";
+  if (/iphone|ipad|ipod/.test(ua) || /^(ios|iphone|ipad|ipod)/.test(pf)) return "ios";
+  if (/cros/.test(ua) || /chrome os/.test(pf)) return "other";
+  if (/^win/.test(pf) || /windows nt/.test(ua)) return "windows";
   if (/mac/.test(pf) || /macintosh|mac os x/.test(ua)) {
     // iPadOS asks for desktop sites as a Mac; only a real Mac has no touch screen.
-    return maxTouchPoints > 1 ? "other" : "mac";
+    return maxTouchPoints > 1 ? "ios" : "mac";
   }
   if (/linux/.test(pf) || /linux|x11/.test(ua)) return "linux";
   return "other";
+}
+
+/** Which desktop build to suggest: none on phones, tablets, ChromeOS or Windows. */
+export function detectDesktopOS(hints: UserAgentHints): DesktopOS {
+  const device = detectDevice(hints);
+  return device === "mac" || device === "linux" ? device : "other";
 }

@@ -10,6 +10,10 @@ export const buttonPrimary =
 export const buttonGhost =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-line-strong px-5 py-3 text-sm font-semibold text-ink transition duration-200 hover:border-accent-ink hover:text-accent-ink";
 
+/** Inline text that opens something, inside a line of small print. */
+export const textLink =
+  "cursor-pointer font-medium text-muted underline decoration-line-strong underline-offset-4 transition hover:text-ink hover:decoration-current";
+
 export const eyebrow =
   "inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink";
 

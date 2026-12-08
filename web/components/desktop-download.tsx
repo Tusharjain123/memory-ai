@@ -1,5 +1,5 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, Copy, Download, Laptop, Terminal, X } from "lucide-react";
 import {
   Dialog,
@@ -9,40 +9,30 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  type DesktopOS,
-  desktopVersion,
-  detectDesktopOS,
-  linuxAppImage,
-  linuxDeb,
-  macDownload,
-} from "@/lib/downloads";
-import { buttonGhost, buttonPrimary } from "@/lib/ui";
+import { desktopVersion, linuxAppImage, linuxDeb, macDownload } from "@/lib/downloads";
+import { buttonGhost, buttonPrimary, textLink } from "@/lib/ui";
 import { cn } from "@/lib/utils";
+import { useDevice } from "./use-device";
 
 type Platform = "mac" | "linux";
-
-/* The OS never changes while the page is open, so there is nothing to subscribe to.
-   The server snapshot is "other" so the first paint matches the server HTML. */
-const noSubscribe = () => () => {};
-function readOS(): DesktopOS {
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-  return detectDesktopOS({
-    userAgent: nav.userAgent,
-    platform: nav.userAgentData?.platform || nav.platform,
-    maxTouchPoints: nav.maxTouchPoints,
-  });
-}
-function useDesktopOS(): DesktopOS {
-  return useSyncExternalStore(noSubscribe, readOS, () => "other");
-}
 
 /* Mac and Linux downloads in one dialog that opens on the visitor's own OS.
    The Mac build is signed but not yet notarized (no paid Apple Developer
    account), so Gatekeeper blocks its first launch; the Mac tab walks through
    approving it once in System Settings. */
-export function DesktopDownload({ variant = "ghost", className }: { variant?: "primary" | "ghost"; className?: string }) {
-  const os = useDesktopOS();
+export function DesktopDownload({
+  variant = "ghost",
+  label: linkLabel,
+  className,
+}: {
+  /** "link": inline text that opens the same dialog, for "Also on Mac and Linux". */
+  variant?: "primary" | "ghost" | "link";
+  /** Link text (variant "link" only). */
+  label?: ReactNode;
+  className?: string;
+}) {
+  const device = useDevice();
+  const os = device === "mac" || device === "linux" ? device : "other";
   const [picked, setPicked] = useState<Platform | null>(null);
   const tab: Platform = picked ?? (os === "linux" ? "linux" : "mac");
   const label = os === "mac" ? "Download for Mac" : os === "linux" ? "Download for Linux" : "Mac & Linux app";
@@ -50,9 +40,13 @@ export function DesktopDownload({ variant = "ghost", className }: { variant?: "p
 
   return (
     <Dialog onOpenChange={(open) => !open && setPicked(null)}>
-      <DialogTrigger className={cn(variant === "primary" ? buttonPrimary : buttonGhost, "cursor-pointer px-6 py-3.5", className)}>
-        <Icon size={17} aria-hidden="true" /> {label}
-      </DialogTrigger>
+      {variant === "link" ? (
+        <DialogTrigger className={cn(textLink, className)}>{linkLabel ?? "Mac and Linux"}</DialogTrigger>
+      ) : (
+        <DialogTrigger className={cn(variant === "primary" ? buttonPrimary : buttonGhost, "cursor-pointer px-6 py-3.5", className)}>
+          <Icon size={17} aria-hidden="true" /> {label}
+        </DialogTrigger>
+      )}
       <DialogContent
         showCloseButton={false}
         className={cn(

@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Copy, Download, X } from "lucide-react";
 import {
   Dialog,
@@ -11,21 +11,35 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { playStoreUrl, playTestingUrl, testersGroupUrl } from "@/lib/access";
-import { buttonGhost, buttonPrimary } from "@/lib/ui";
+import { buttonGhost, buttonPrimary, textLink } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 /* The app is in a Play closed test, so "install" is really two steps: join the
    testers group, then opt in on the tester page ("Become a tester"), which links
    on to the Play listing. Skipping the opt-in is what makes Play say "Item not
    found", so the dialog walks through both instead of linking straight to Play. */
-export function InstallDialog({ className }: { className?: string }) {
+export function InstallDialog({
+  variant = "button",
+  label,
+  className,
+}: {
+  /** "link": inline text that opens the same steps, for "Also on Android". */
+  variant?: "button" | "link";
+  /** Link text (variant "link" only). */
+  label?: ReactNode;
+  className?: string;
+}) {
   const [joined, setJoined] = useState(false);
 
   return (
     <Dialog onOpenChange={(open) => !open && setJoined(false)}>
-      <DialogTrigger className={cn(buttonPrimary, "cursor-pointer px-6 py-3.5", className)}>
-        <Download size={17} aria-hidden="true" /> Install from Google Play
-      </DialogTrigger>
+      {variant === "link" ? (
+        <DialogTrigger className={cn(textLink, className)}>{label ?? "Android"}</DialogTrigger>
+      ) : (
+        <DialogTrigger className={cn(buttonPrimary, "cursor-pointer px-6 py-3.5", className)}>
+          <Download size={17} aria-hidden="true" /> Install from Google Play
+        </DialogTrigger>
+      )}
       <DialogContent
         showCloseButton={false}
         className={cn(

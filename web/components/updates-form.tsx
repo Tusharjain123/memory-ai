@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, CheckCircle2, LoaderCircle } from "lucide-react";
 import { buttonPrimary } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,24 @@ type ModelContext = {
 /* "Let’s talk": visitors who are interested but not ready to install
    (or not on Android) leave an email so the founder can reach out. Stored
    through /api/waitlist. Rendered once per page, beside the early-access
-   steps, and registers the agent tool. */
-export function UpdatesForm({ className }: { className?: string }) {
-  const id = (name: string) => `updates-${name}`;
+   steps, and registers the agent tool. Also used as the "coming soon" signup
+   on iPhone and Windows, with its own note and button text. */
+export function UpdatesForm({
+  className,
+  note = "Curious, want a walkthrough, or not on Android yet? Drop your email and I’ll reach out personally. — Tushar, founder",
+  submitLabel = "Let’s talk",
+  idPrefix = "updates",
+  agentTool = true,
+}: {
+  className?: string;
+  note?: ReactNode;
+  submitLabel?: string;
+  /** Element id prefix; give each copy on a page its own. */
+  idPrefix?: string;
+  /** Register the contact_founder agent tool (once per page). */
+  agentTool?: boolean;
+}) {
+  const id = (name: string) => `${idPrefix}-${name}`;
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [state, setState] = useState<State>("idle");
@@ -88,6 +103,7 @@ export function UpdatesForm({ className }: { className?: string }) {
     [],
   );
   useEffect(() => {
+    if (!agentTool) return;
     const context = (document as Document & { modelContext?: ModelContext })
       .modelContext;
     if (!context?.registerTool) return;
@@ -127,11 +143,11 @@ export function UpdatesForm({ className }: { className?: string }) {
       /* Progressive enhancement only. */
     }
     return () => controller.abort();
-  }, [submit]);
+  }, [submit, agentTool]);
   return (
     <div id={id("form")} className={cn("w-full max-w-[520px] scroll-mt-28", className)}>
       <p id={id("signup-note")} className="mb-3 text-sm text-muted">
-        Curious, want a walkthrough, or not on Android yet? Drop your email and I’ll reach out personally. — Tushar, founder
+        {note}
       </p>
       {state === "success" ? (
         <div
@@ -205,7 +221,7 @@ export function UpdatesForm({ className }: { className?: string }) {
                 </>
               ) : (
                 <>
-                  Let’s talk
+                  {submitLabel}
                   <ArrowUpRight size={17} className="max-[420px]:hidden" />
                 </>
               )}
