@@ -5,12 +5,12 @@
 
 const latest = "https://github.com/Tusharjain123/memory-ai/releases/latest/download";
 
-export const desktopVersion = "0.1.3";
+export const desktopVersion = "0.1.4";
 
 export const macDownload = {
   url: `${latest}/Reweave-mac-universal.dmg`,
   file: "Reweave-mac-universal.dmg",
-  size: "24 MB",
+  size: "23 MB",
 } as const;
 
 export const linuxDeb = {
@@ -22,7 +22,7 @@ export const linuxDeb = {
 export const linuxAppImage = {
   url: `${latest}/Reweave-linux-amd64.AppImage`,
   file: "Reweave-linux-amd64.AppImage",
-  size: "110 MB",
+  size: "105 MB",
 } as const;
 
 export type DesktopOS = "mac" | "linux" | "other";
