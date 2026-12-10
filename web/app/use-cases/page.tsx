@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { BotOff, Languages, MonitorSmartphone } from "lucide-react";
-import { BrandName } from "@/components/brand";
+import { BrandText } from "@/components/brand";
 import { RevealInit } from "@/components/reveal-init";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { UseCaseGrid } from "@/components/use-case-cards";
@@ -63,7 +63,7 @@ export default function UseCasesIndex() {
           </h1>
           <p className={cn(lede, "mx-auto mt-6 max-w-2xl [animation:ask-in_0.7s_ease-out_0.6s_both]")}>
             Promises, decisions and details get said out loud, on calls, over chai, in the hallway. Pick the situation
-            that sounds like your week and see how <BrandName /> keeps the thread.
+            that sounds like your week and see how <BrandText /> keeps the thread.
           </p>
           <ul className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted [animation:ask-in_0.7s_ease-out_0.8s_both]">
             {proof.map((item) => (

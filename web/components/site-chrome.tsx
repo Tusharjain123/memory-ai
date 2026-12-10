@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, Menu, X } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
-import { BrandName, Wordmark } from "./brand";
+import { BrandName, BrandText, Wordmark } from "./brand";
 import { buttonPrimary, shell } from "@/lib/ui";
 import { contactEmail, operator } from "@/lib/legal";
 import { cn } from "@/lib/utils";
@@ -181,7 +181,7 @@ export function SiteFooter({ deckUrl }: { deckUrl?: string }) {
         )}
       >
         <p>
-          <BrandName /> is operated by {operator.name}, {operator.country}. Support:{" "}
+          <BrandText /> is operated by {operator.name}, {operator.country}. Support:{" "}
           <a href={`mailto:${contactEmail}`} className="text-ink underline underline-offset-4 transition hover:text-accent-ink">
             {contactEmail}
           </a>

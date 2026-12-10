@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Check, Minus, Plus, X } from "lucide-react";
-import { BrandName, withBrand } from "@/components/brand";
+import { BrandText, withBrand } from "@/components/brand";
 import { CompareDiagram } from "@/components/compare-diagram";
 import { RevealInit } from "@/components/reveal-init";
 import { SectionHead } from "@/components/section-head";
@@ -114,7 +114,7 @@ export default function HowItCompares() {
           </h1>
           <p className={cn(lede, "mx-auto mt-6 max-w-2xl [animation:ask-in_0.7s_ease-out_0.5s_both]")}>
             A notetaker gives you a summary of one online call. But the promise was made over coffee, the date moved in
-            a hallway, and the decision happened on a different call. <BrandName /> captures all of it and connects it.
+            a hallway, and the decision happened on a different call. <BrandText /> captures all of it and connects it.
           </p>
         </header>
 

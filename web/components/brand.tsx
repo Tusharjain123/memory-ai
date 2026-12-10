@@ -39,12 +39,19 @@ export function BrandName({ className }: { className?: string }) {
   );
 }
 
-/* Sets every "Reweave" in a plain string in the brand font, so copy can stay
+/** "Reweave" inside a sentence: same font as the words around it, a shade
+    brighter. The brand font is for the wordmark and standalone labels; mixed
+    into body text it reads as a different, louder word. */
+export function BrandText() {
+  return <span className="text-ink">Reweave</span>;
+}
+
+/* Marks every "Reweave" in a plain string with BrandText, so copy can stay
    as plain strings in data files. */
 export function withBrand(text: string) {
   const parts = text.split("Reweave");
   if (parts.length === 1) return text;
   return parts.flatMap((part, index) =>
-    index === 0 ? [part] : [<BrandName key={index} />, part],
+    index === 0 ? [part] : [<BrandText key={index} />, part],
   );
 }

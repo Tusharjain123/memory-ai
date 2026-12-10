@@ -1,6 +1,6 @@
-import { Bot, Check, Coins, FolderOpen, Plug, RefreshCw } from "lucide-react";
+import { Bot, Check, Coins, FolderOpen, Gift, Plug, RefreshCw } from "lucide-react";
 import { withBrand } from "./brand";
-import { freeTokenHours, proPrices, tokenPacks, tokensPerMeetingHour } from "@/lib/pricing";
+import { freeTokenHours, freeTrial, proPrices, tokenPacks, tokensPerMeetingHour } from "@/lib/pricing";
 import { reveal, revealChild } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
@@ -10,11 +10,12 @@ import { cn } from "@/lib/utils";
    in the pricing table; the copies shown here come from lib/pricing.ts. */
 
 const FREE = [
-  "Record in person on your phone",
-  "Record calls on Mac and Linux, with no bot",
+  "Unlimited recording, in person and on calls",
+  "Record calls on Mac and Linux, with no bot in the call",
   "Memories, people, promises and Ask",
   "Prep briefs before you meet someone",
   "Up to 3 folders",
+  "Everything stays on the device you record on",
 ];
 
 const PRO = [
@@ -64,6 +65,17 @@ export function Plans({ className }: { className?: string }) {
             </ul>
           )}
           <p className="mt-2 leading-relaxed text-muted">For more than one device, and for meetings you can’t attend.</p>
+          {freeTrial && (
+            <div className="mt-5 flex gap-3 rounded-2xl border border-accent/30 bg-tint px-4 py-3 text-sm leading-relaxed">
+              <Gift size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-ink" />
+              <p className="text-muted">
+                <span className="font-semibold text-ink">Try Pro free for {freeTrial.days} days. No card needed.</span>{" "}
+                The trial includes {freeTrial.botMeetings} bot meetings, {freeTrial.folders} folders and{" "}
+                {freeTrial.mcpConnections === 1 ? "1 MCP connection" : `${freeTrial.mcpConnections} MCP connections`}.
+                Afterwards, pick a plan or stay on Free; nothing you recorded is lost.
+              </p>
+            </div>
+          )}
           <ul className="mt-6 space-y-5">
             {PRO.map((item) => (
               <li key={item.title} className="flex gap-4">
@@ -78,7 +90,7 @@ export function Plans({ className }: { className?: string }) {
             ))}
           </ul>
           <p className="mt-6 text-sm text-faint">
-            Upgrade in the app. Cancel anytime; see the <a href="/refund-policy" className="underline underline-offset-4 hover:text-ink">refund policy</a>.
+            {freeTrial ? "Start the trial or upgrade in the app." : "Upgrade in the app."} Cancel anytime; see the <a href="/refund-policy" className="underline underline-offset-4 hover:text-ink">refund policy</a>.
           </p>
         </article>
       </div>

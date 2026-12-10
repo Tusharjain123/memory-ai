@@ -1,4 +1,5 @@
 "use client";
+import { freeTrial } from "@/lib/pricing";
 import { withBrand } from "./brand";
 import { CircleCheck, Plus, Smartphone, Trash2 } from "lucide-react";
 import { EarlyAccess } from "./early-access";
@@ -174,7 +175,7 @@ export function Landing() {
           <SectionHead
             label="Plans"
             title="Free to start. Pro when you need more."
-            body="Recording, memories and Ask are free. Pro adds sync across your devices, the meeting bot, MCP connections and unlimited folders."
+            body={`Recording is unlimited and free, and so are memories and Ask. Pro adds sync across your devices, the meeting bot, MCP connections and unlimited folders.${freeTrial ? ` Try Pro free for ${freeTrial.days} days, no card needed.` : ""}`}
           />
           <Plans className="mt-12" />
         </section>
