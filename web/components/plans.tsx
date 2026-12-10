@@ -1,7 +1,7 @@
-import { Bot, Check, Coins, FolderOpen, Gift, Plug, RefreshCw } from "lucide-react";
+import { ArrowRight, Bot, Check, Coins, FolderOpen, Plug, RefreshCw } from "lucide-react";
 import { withBrand } from "./brand";
 import { freeTokenHours, freeTrial, proPrices, tokenPacks, tokensPerMeetingHour } from "@/lib/pricing";
-import { reveal, revealChild } from "@/lib/ui";
+import { buttonPrimary, reveal, revealChild } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 /* Free vs Pro, as the backend enforces it (backend/src/plan, pricing.ts):
@@ -25,9 +25,69 @@ const PRO = [
   { icon: FolderOpen, title: "Unlimited folders", body: "A folder for every client, team or project." },
 ];
 
+/** "1 MCP connection", "3 bot meetings". */
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/* The no-card Pro trial, above the two plans so it reads as the easy first
+   step rather than small print inside the Pro card. */
+function TrialBanner({ trial }: { trial: NonNullable<typeof freeTrial> }) {
+  const includes = [
+    { icon: RefreshCw, label: "Cloud sync" },
+    { icon: Bot, label: count(trial.botMeetings, "bot meeting", "bot meetings") },
+    { icon: FolderOpen, label: count(trial.folders, "folder", "folders") },
+    { icon: Plug, label: count(trial.mcpConnections, "MCP connection", "MCP connections") },
+  ];
+  return (
+    <div
+      data-reveal
+      className={cn(
+        reveal,
+        "relative mx-auto mb-5 grid max-w-5xl gap-6 overflow-hidden rounded-3xl border border-accent/40 bg-tint p-6 sm:p-8 md:grid-cols-[auto_minmax(0,1fr)] md:gap-8",
+      )}
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 size-64 rounded-full bg-accent/15 blur-3xl" />
+      {/* Top-aligned with the heading, not centred against the whole block. */}
+      <div className="relative grid size-20 shrink-0 place-items-center rounded-3xl bg-accent text-on-ink shadow-card sm:size-24">
+        <span className="text-center leading-none">
+          <span className="block font-display text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">{trial.days}</span>
+          <span className="mt-1 block text-xs font-semibold uppercase tracking-[0.14em]">days</span>
+        </span>
+      </div>
+      <div className="relative min-w-0">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+          <div className="max-w-xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink">Free Pro trial</p>
+            <h3 className="mt-2 text-balance font-display text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">
+              Try every Pro feature free for <span className="whitespace-nowrap">{trial.days} days</span>
+            </h3>
+            <p className="mt-2 leading-relaxed text-muted">
+              No card, and nothing renews by itself. When it ends, pick a plan or stay on Free. Everything you recorded stays yours.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end lg:pt-7">
+            <a href="#devices-title" className={buttonPrimary}>
+              Get the app <ArrowRight size={16} aria-hidden="true" />
+            </a>
+            <span className="text-xs text-faint">Start it in the app</span>
+          </div>
+        </div>
+        <ul className="mt-5 flex flex-wrap gap-2" aria-label="The trial includes">
+          {includes.map((item) => (
+            <li key={item.label} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-sm text-ink">
+              <item.icon size={14} aria-hidden="true" className="text-accent-ink" />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export function Plans({ className }: { className?: string }) {
   return (
     <div className={className}>
+      {freeTrial && <TrialBanner trial={freeTrial} />}
       <div data-reveal data-reveal-stagger className="group/reveal mx-auto grid max-w-5xl gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <article className={cn(revealChild, "flex flex-col rounded-3xl border border-line bg-surface p-6 sm:p-8")}>
           <h3 className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">Free</h3>
@@ -64,18 +124,12 @@ export function Plans({ className }: { className?: string }) {
               ))}
             </ul>
           )}
-          <p className="mt-2 leading-relaxed text-muted">For more than one device, and for meetings you can’t attend.</p>
           {freeTrial && (
-            <div className="mt-5 flex gap-3 rounded-2xl border border-accent/30 bg-tint px-4 py-3 text-sm leading-relaxed">
-              <Gift size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-ink" />
-              <p className="text-muted">
-                <span className="font-semibold text-ink">Try Pro free for {freeTrial.days} days. No card needed.</span>{" "}
-                The trial includes {freeTrial.botMeetings} bot meetings, {freeTrial.folders} folders and{" "}
-                {freeTrial.mcpConnections === 1 ? "1 MCP connection" : `${freeTrial.mcpConnections} MCP connections`}.
-                Afterwards, pick a plan or stay on Free; nothing you recorded is lost.
-              </p>
-            </div>
+            <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-ink">
+              Try free for {freeTrial.days} days · no card
+            </p>
           )}
+          <p className="mt-2 leading-relaxed text-muted">For more than one device, and for meetings you can’t attend.</p>
           <ul className="mt-6 space-y-5">
             {PRO.map((item) => (
               <li key={item.title} className="flex gap-4">

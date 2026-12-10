@@ -1,7 +1,7 @@
 "use client";
 import { freeTrial } from "@/lib/pricing";
 import { withBrand } from "./brand";
-import { CircleCheck, Plus, Smartphone, Trash2 } from "lucide-react";
+import { ArrowRight, CircleCheck, Gift, Plus, Smartphone, Trash2 } from "lucide-react";
 import { EarlyAccess } from "./early-access";
 import { Devices } from "./devices";
 import { HeroGather } from "./hero-gather";
@@ -100,6 +100,22 @@ export function Landing() {
             <div className="mt-8 [animation:ask-in_0.7s_ease-out_0.85s_both]">
               <EarlyAccess align="responsive" className="lg:mx-0" />
             </div>
+            {freeTrial && (
+              /* The trial is the easiest way in, so it gets its own highlight rather than a line in the list below. */
+              <a
+                href="#pricing"
+                className="group mt-6 inline-flex items-center gap-2.5 rounded-full border border-accent/40 bg-tint py-1.5 pl-1.5 pr-4 text-sm text-ink transition hover:border-accent [animation:ask-in_0.7s_ease-out_0.95s_both]"
+              >
+                <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-on-ink">
+                  <Gift size={13} aria-hidden="true" /> {freeTrial.days}-day Pro trial
+                </span>
+                <span className="whitespace-nowrap">
+                  <span className="sm:hidden max-[359px]:hidden">Free, no card</span>
+                  <span className="hidden sm:inline">Every Pro feature free, no card needed</span>
+                </span>
+                <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-accent-ink transition group-hover:translate-x-0.5" />
+              </a>
+            )}
             <ul className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted [animation:ask-in_0.7s_ease-out_1s_both] lg:justify-start">
               {heroProof.map((item) => (
                 <li key={item.label} className="inline-flex items-center gap-2">
@@ -149,9 +165,11 @@ export function Landing() {
                 </li>
               ))}
             </ul>
-            <div className="border-t border-line p-6 sm:p-8">
-              <h3 className="font-semibold text-ink">How Reweave uses Google</h3>
-              <p className="mt-2 max-w-3xl leading-relaxed text-muted">
+            {/* Same three columns as the cards above: heading in the first, text across the other two,
+                so the paragraph fills the card without running into overly long lines. */}
+            <div className="grid border-t border-line md:grid-cols-3">
+              <h3 className="px-6 pt-6 font-semibold text-ink sm:px-8 sm:pt-8 md:pb-8">How Reweave uses Google</h3>
+              <p className="px-6 pb-6 pt-2 leading-relaxed text-muted sm:px-8 sm:pb-8 md:col-span-2 md:pt-8">
                 {withBrand(
                   "Reweave turns meetings and conversations into searchable notes. We use Google Sign-In to identify your account. If you connect Google Calendar, Reweave reads upcoming events and Google Meet links so you can find your meetings. If you connect Google Meet, Reweave can import available meeting transcripts and turn them into notes.",
                 )}
