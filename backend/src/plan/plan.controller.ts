@@ -41,6 +41,14 @@ export class PlanController {
     return this.plans.startCheckout(user, returnUrlFor(body), planId);
   }
 
+  /** Starts the no-card trial (once per account). */
+  @Post("trial")
+  @RequireUser()
+  @HttpCode(200)
+  trial(@CurrentUser() user: AuthUser) {
+    return this.plans.startTrial(user);
+  }
+
   @Post("manage")
   @RequireUser()
   @HttpCode(200)

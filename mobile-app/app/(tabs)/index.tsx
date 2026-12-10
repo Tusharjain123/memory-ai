@@ -32,7 +32,7 @@ import { addDays, dayKey, groupByStartDay, parseDayKey, weekDays } from "../../s
 import { useMeetingPanel, WithMeetingPanel } from "../../src/components/desktop/MeetingPanel";
 import { dueLabel } from "../../src/utils/format";
 import { useDesktopUi } from "../../src/components/desktop/desktopUi";
-import { TokenChip } from "../../src/components/AccountSummary";
+import { PlanTag, TokenChip } from "../../src/components/AccountSummary";
 import { PromiseCheck, ReminderBell, ReminderLabel, UndoButton, useCompleteWithUndo } from "../../src/components/PromiseControls";
 import { ReminderSheet, type ReminderTarget } from "../../src/components/ReminderSheet";
 
@@ -197,7 +197,7 @@ export default function TodayScreen() {
     if (!meetingPanel.open(meeting.eventId)) router.push(`/meeting/${encodeURIComponent(meeting.eventId)}` as never);
   };
   const nothingYet = loaded && memoryCount === 0 && processingCount === 0 && promises.length === 0 && !dayMeetings.length;
-  // Phone: short form, so it stays on one line beside the calendar, tokens and avatar.
+  // Phone: short form, so it stays on one line beside the tokens and avatar.
   const dateLine = new Date().toLocaleDateString(undefined, desktop
     ? { weekday: "long", day: "numeric", month: "long" }
     : { weekday: "short", day: "numeric", month: "short" });
@@ -211,33 +211,40 @@ export default function TodayScreen() {
     >
       <View style={styles.header}>
         <View style={styles.flex}>
-          <Text numberOfLines={1} style={[styles.caption, { color: colors.muted }]}>{dateLine}</Text>
+          {/* The date opens the full calendar; keeps the header to title, tokens and profile. */}
+          {authStatus !== "unavailable" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${dateLine}. Open calendar`}
+              hitSlop={8}
+              onPress={() => router.push("/calendar" as never)}
+              style={({ pressed }) => [styles.dateLink, pressed && { opacity: 0.6 }]}
+            >
+              <Text numberOfLines={1} style={[styles.caption, { color: colors.muted }]}>{dateLine}</Text>
+              <Ionicons name="chevron-forward" size={13} color={colors.muted} />
+            </Pressable>
+          ) : (
+            <Text numberOfLines={1} style={[styles.caption, { color: colors.muted }]}>{dateLine}</Text>
+          )}
           <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>Today</Text>
         </View>
-        {authStatus !== "unavailable" ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open calendar"
-            hitSlop={8}
-            onPress={() => router.push("/calendar" as never)}
-            style={({ pressed }) => [styles.iconButton, { borderColor: colors.line }, pressed && { backgroundColor: colors.surfaceMuted }]}
-          >
-            <Ionicons name="calendar-outline" size={20} color={colors.ink} />
-          </Pressable>
-        ) : null}
         {desktop ? null : <TokenChip />}
         {desktop ? null : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open settings"
-            hitSlop={8}
-            onPress={() => router.push("/account")}
-            style={({ pressed }) => [styles.avatar, { backgroundColor: colors.accentSoft }, pressed && { opacity: 0.7 }]}
-          >
-            {initial
-              ? <Text style={[styles.avatarText, { color: colors.accent }]}>{initial}</Text>
-              : <Ionicons name="person-outline" size={18} color={colors.accent} />}
-          </Pressable>
+          <View style={styles.avatarWrap}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open settings"
+              // No slop below: the plan tag sits there and takes those taps.
+              hitSlop={{ top: 8, left: 8, right: 8, bottom: 0 }}
+              onPress={() => router.push("/account")}
+              style={({ pressed }) => [styles.avatar, { backgroundColor: colors.accentSoft }, pressed && { opacity: 0.7 }]}
+            >
+              {initial
+                ? <Text style={[styles.avatarText, { color: colors.accent }]}>{initial}</Text>
+                : <Ionicons name="person-outline" size={18} color={colors.accent} />}
+            </Pressable>
+            <PlanTag />
+          </View>
         )}
       </View>
 
@@ -372,7 +379,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md },
   caption: { fontSize: 14, lineHeight: 20 },
   title: { fontSize: 28, lineHeight: 34, fontWeight: "600" },
-  iconButton: { width: 44, height: 44, borderRadius: radii.sm, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  avatarWrap: { position: "relative" },
+  dateLink: { flexDirection: "row", alignItems: "center", gap: 2, alignSelf: "flex-start" },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   avatarText: { fontSize: 17, fontWeight: "600" },
   week: { marginBottom: spacing.sm, marginHorizontal: -4 },

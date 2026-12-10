@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
-import { PlanService } from "../plan/plan.service.js";
+import { LimitReachedException, PlanService } from "../plan/plan.service.js";
 import { AgentConnectionStore, type AgentConnection } from "./agent-connection.store.js";
 import { newAgentToken } from "./agent-token.js";
 import { MemorySource } from "./memory-source.js";
@@ -82,6 +82,11 @@ export class AgentsService {
       throw new ConflictException({ code: "cloud_sync_off", message: "Turn on Cloud Sync to connect an agent." });
     }
     const active = (await this.store.list(userId)).filter((connection) => !connection.revokedAt);
+    // The plan's cap first (existing connections above a lowered cap keep working), then the server ceiling.
+    const planCap = (await this.plans.entitlements(userId)).mcpConnectionLimit;
+    if (planCap !== null && planCap < MAX_ACTIVE_CONNECTIONS && active.length >= planCap) {
+      throw new LimitReachedException("mcp_connections", active.length, planCap);
+    }
     if (active.length >= MAX_ACTIVE_CONNECTIONS) {
       throw new ConflictException({ code: "too_many_connections", message: `You can connect up to ${MAX_ACTIVE_CONNECTIONS} agents. Revoke one first.` });
     }

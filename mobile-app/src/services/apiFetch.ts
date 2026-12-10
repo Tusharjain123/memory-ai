@@ -1,4 +1,5 @@
 import { API_URL } from "../config/api";
+import type { ReachedLimit } from "./wallet";
 import { desktopAccount, isDesktop } from "../platform/desktop";
 import { getSupabase } from "./supabase";
 
@@ -26,6 +27,14 @@ export class ProRequiredError extends Error {
   }
 }
 
+/** The server refused because the plan's limit is used up (bot meetings, MCP connections). */
+export class LimitReachedError extends Error {
+  constructor(message: string, readonly limit: ReachedLimit) {
+    super(message);
+    this.name = "LimitReachedError";
+  }
+}
+
 export async function accessToken(): Promise<string | null> {
   if (isDesktop()) return (await desktopAccount())?.accessToken ?? null;
   const supabase = getSupabase();
@@ -47,7 +56,7 @@ export async function authHeaders(): Promise<Record<string, string>> {
  */
 export async function readApiError(response: Response, fallback: string): Promise<Error> {
   const text = await response.text().catch(() => "");
-  let body: { message?: unknown; code?: string; feature?: string; balanceMicros?: number; requiredMicros?: number } = {};
+  let body: { message?: unknown; code?: string; feature?: string; balanceMicros?: number; requiredMicros?: number; metric?: string; used?: number; limit?: number } = {};
   try {
     body = JSON.parse(text) as typeof body;
   } catch {
@@ -59,6 +68,9 @@ export async function readApiError(response: Response, fallback: string): Promis
     : trimmed && !trimmed.startsWith("{") ? trimmed : `${fallback} (${response.status})`;
   if (response.status === 401) return new SignInRequiredError();
   if (body.code === "pro_required") return new ProRequiredError(message, typeof body.feature === "string" ? body.feature : null);
+  if (body.code === "limit_reached" && (body.metric === "bot_meetings" || body.metric === "mcp_connections")) {
+    return new LimitReachedError(message, { metric: body.metric, used: Number(body.used ?? 0), limit: Number(body.limit ?? 0) });
+  }
   if (response.status === 402 || body.code === "insufficient_balance") {
     return new InsufficientBalanceError(message, Number(body.balanceMicros ?? 0), Number(body.requiredMicros ?? 0));
   }

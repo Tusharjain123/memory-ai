@@ -9,9 +9,11 @@ import {
   subscriptionForProduct,
   subscriptionPlans,
   tokenPacks,
+  trialPlan,
 } from "../src/pricing/pricing.js";
 import { MemoryPricingStore, PRICING_CACHE_MS, PricingService } from "../src/pricing/pricing.service.js";
-import { PlanService } from "../src/plan/plan.service.js";
+import { entitlementsFor } from "../src/plan/entitlements.js";
+import { LimitReachedException, PlanService, ProRequiredException } from "../src/plan/plan.service.js";
 import { MemorySubscriptionStore } from "../src/plan/subscription.store.js";
 
 const monthly = { id: "pro_monthly", kind: "subscription", name: "Reweave Pro", billing_interval: "month", price_minor: 59_900, currency: "INR", dodo_product_id: "pdt_month", active: true, sort_order: 0 };
@@ -41,6 +43,18 @@ describe("pricing rows", () => {
     expect(problems.join("\n")).toMatch(/no_interval: a subscription needs billing_interval/);
     expect(problems.join("\n")).toMatch(/inr_pack: token packs must be priced in USD/);
     expect(problems.join("\n")).toMatch(/duplicate id/);
+  });
+
+  it("reads each plan's features and folder limit, dropping unknown keys", () => {
+    const { items, problems } = parsePricingRows([{ ...monthly, features: ["sync", "boot"], folder_limit: 10, mcp_connection_limit: 2 }]);
+    expect(items[0]).toMatchObject({ features: ["sync"], folderLimit: 10, mcpConnectionLimit: 2 });
+    expect(problems).toContain("pro_monthly: unknown feature boot");
+  });
+
+  it("defaults missing features to every feature and both caps to unlimited", () => {
+    const { items } = parsePricingRows([monthly, starter]);
+    expect(items[0]).toMatchObject({ features: ["sync", "bot", "agents"], folderLimit: null, mcpConnectionLimit: null });
+    expect(items[1]).toMatchObject({ features: [], folderLimit: null, mcpConnectionLimit: null });
   });
 
   it("reads limits, with unlimited as null and defaults for missing tiers", () => {
@@ -161,5 +175,280 @@ describe("PlanService with the catalog", () => {
       data: { subscription_id: "sub_2", status: "active", product_id: "pdt_unknown", metadata: { user_id: "user-2" } },
     })).resolves.toBeUndefined();
     expect(subscriptions.rows.has("user-2")).toBe(false);
+  });
+
+  function onPlan(planRow: Record<string, unknown>) {
+    const store = new MemoryPricingStore();
+    store.items = [monthly, planRow];
+    const subscriptions = new MemorySubscriptionStore();
+    subscriptions.rows.set("user-1", {
+      userId: "user-1",
+      status: "active",
+      provider: "dodo",
+      providerSubscriptionId: "sub_1",
+      currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString(),
+      cancelAtPeriodEnd: false,
+      eventAt: null,
+      pricingItemId: String(planRow.id),
+    });
+    return new PlanService(subscriptions, new PricingService(store));
+  }
+  const lite = { ...monthly, id: "lite_monthly", name: "Lite", dodo_product_id: "pdt_lite", price_minor: 49_900, features: ["bot"], folder_limit: 5, mcp_connection_limit: 0 };
+
+  it("grants only the subscribed plan's features", async () => {
+    const plans = onPlan(lite);
+    expect(await plans.can("user-1", "bot")).toBe(true);
+    expect(await plans.can("user-1", "agents")).toBe(false);
+    const error = await plans.requirePro("user-1", "agents").catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ProRequiredException);
+    expect((error as ProRequiredException).getResponse()).toMatchObject({ code: "pro_required", feature: "agents" });
+    expect(await plans.can("user-2", "bot")).toBe(false);
+  });
+
+  it("summary keeps tier and limits and adds entitlements", async () => {
+    const summary = await onPlan(lite).summary("user-1");
+    expect(summary.tier).toBe("pro");
+    expect(summary.entitlements).toEqual({ features: ["bot"], folderLimit: 5, mcpConnectionLimit: 0, usageLimits: {} });
+    // Older apps read limits.pro for their own folder check, so it carries this user's cap.
+    expect(summary.limits).toEqual({ free: { folders: 3 }, pro: { folders: 5 } });
+    expect(summary.planOptions.find((plan) => plan.id === "lite_monthly")).toMatchObject({ features: ["bot"], folderLimit: 5, mcpConnectionLimit: 0 });
+    expect(summary.planOptions.find((plan) => plan.id === "pro_monthly")).toMatchObject({ features: ["sync", "bot", "agents"], folderLimit: null });
+  });
+
+  it("PRO_GATES=off grants everything", async () => {
+    vi.stubEnv("PRO_GATES", "off");
+    const plans = onPlan(lite);
+    expect(await plans.can("user-2", "agents")).toBe(true);
+    expect((await plans.entitlements("user-1")).features).toEqual(["sync", "bot", "agents"]);
+    vi.unstubAllEnvs();
+  });
+
+  it("reports a reached cap with the metric and numbers", () => {
+    expect(new LimitReachedException("mcp_connections", 2, 2).getResponse()).toMatchObject({ code: "limit_reached", metric: "mcp_connections", used: 2, limit: 2 });
+  });
+
+  describe("switching plans", () => {
+    function dodo() {
+      vi.stubEnv("DODO_API_KEY", "key");
+      vi.stubEnv("DODO_WEBHOOK_SECRET", "secret");
+      const calls: Array<{ url: string; method: string; body: unknown }> = [];
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+        calls.push({ url, method: init.method ?? "GET", body: init.body ? JSON.parse(String(init.body)) : null });
+        if (url.includes("/products/")) {
+          const price = url.endsWith("pdt_lite") ? 49_900 : 59_900;
+          return new Response(JSON.stringify({ price: { price, currency: "INR", type: "recurring_price" } }));
+        }
+        return new Response(JSON.stringify({ payment_id: null }));
+      }));
+      return calls;
+    }
+    const user = { id: "user-1", email: "a@example.com" } as never;
+
+    it("switches an active subscriber to another plan instead of refusing", async () => {
+      const calls = dodo();
+      const plans = onPlan(lite);
+      const result = await plans.startCheckout(user, "reweave://plan", "pro_monthly");
+      expect(result).toEqual({ checkoutUrl: null, sessionId: null, switched: true });
+      const change = calls.find((call) => call.url.endsWith("/subscriptions/sub_1/change-plan"));
+      expect(change).toMatchObject({ method: "POST", body: { product_id: "pdt_month", quantity: 1, proration_billing_mode: "prorated_immediately", on_payment_failure: "prevent_change" } });
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    });
+
+    it("refuses a switch while a cancelled plan is still running", async () => {
+      dodo();
+      const plans = onPlan(lite);
+      const subscriptions = (plans as unknown as { store: MemorySubscriptionStore }).store;
+      subscriptions.rows.set("user-1", { ...subscriptions.rows.get("user-1")!, status: "cancelled", cancelAtPeriodEnd: true });
+      const error = await plans.startCheckout(user, "reweave://plan", "pro_monthly").catch((caught: unknown) => caught);
+      expect((error as { getStatus(): number }).getStatus()).toBe(409);
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    });
+
+    it("refuses checkout for the plan you're already on", async () => {
+      dodo();
+      const error = await onPlan(lite).startCheckout(user, "reweave://plan", "lite_monthly").catch((caught: unknown) => caught);
+      expect((error as { getStatus(): number }).getStatus()).toBe(409);
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    });
+  });
+});
+
+describe("no-card trial", () => {
+  const trial = { id: "trial_week", kind: "trial", name: "Pro trial", billing_interval: null, price_minor: 0, currency: "INR", dodo_product_id: null, duration_days: 7, active: true, features: ["sync", "bot"], folder_limit: 5, mcp_connection_limit: 0 };
+  const user = { id: "user-1", email: "a@example.com" } as never;
+
+  function setup(items: Record<string, unknown>[] = [monthly, trial]) {
+    const pricing = new MemoryPricingStore();
+    pricing.items = items;
+    const subscriptions = new MemorySubscriptionStore();
+    return { subscriptions, plans: new PlanService(subscriptions, new PricingService(pricing)) };
+  }
+
+  it("reads a trial row without a Dodo product or price", () => {
+    const { items, problems } = parsePricingRows([monthly, trial, { ...trial, id: "bad_trial", duration_days: 0 }]);
+    expect(problems).toEqual(["bad_trial: a trial needs duration_days of 1 or more"]);
+    const catalog = { items, limits: parseLimitRows([]), source: "table" as const };
+    expect(trialPlan(catalog)).toMatchObject({ id: "trial_week", kind: "trial", durationDays: 7, priceMinor: 0, features: ["sync", "bot"], folderLimit: 5 });
+    expect(subscriptionPlans(catalog).map((item) => item.id)).toEqual(["pro_monthly"]);
+  });
+
+  it("starts a 7-day trial once", async () => {
+    const { plans, subscriptions } = setup();
+    expect((await plans.summary("user-1")).trial).toMatchObject({ id: "trial_week", available: true, days: 7, features: ["sync", "bot"], folderLimit: 5, mcpConnectionLimit: 0 });
+    const before = Date.now();
+    const view = await plans.startTrial(user);
+    expect(view.tier).toBe("pro");
+    const stored = subscriptions.rows.get("user-1")!;
+    expect(stored).toMatchObject({ provider: "trial", status: "cancelled", pricingItemId: "trial_week", providerSubscriptionId: "trial_user-1" });
+    const days = (Date.parse(stored.currentPeriodEnd!) - before) / 86_400_000;
+    expect(days).toBeGreaterThanOrEqual(7);
+    expect(days).toBeLessThan(7.01);
+    const summary = await plans.summary("user-1");
+    expect(summary.onTrial).toBe(true);
+    expect(summary.trial?.available).toBe(false);
+    expect(summary.entitlements.features).toEqual(["sync", "bot"]);
+    // After it ends: Free, and no second trial.
+    subscriptions.rows.set("user-1", { ...stored, currentPeriodEnd: new Date(Date.now() - 1).toISOString() });
+    const fresh = setupFrom(subscriptions);
+    expect((await fresh.summary("user-1")).tier).toBe("free");
+    const error = await fresh.startTrial(user).catch((caught: unknown) => caught);
+    expect((error as { getStatus(): number; getResponse(): unknown }).getStatus()).toBe(409);
+    expect((error as { getResponse(): unknown }).getResponse()).toMatchObject({ code: "trial_used" });
+  });
+
+  function setupFrom(subscriptions: MemorySubscriptionStore) {
+    const pricing = new MemoryPricingStore();
+    pricing.items = [monthly, trial];
+    return new PlanService(subscriptions, new PricingService(pricing));
+  }
+
+  it("refuses a trial while Pro", async () => {
+    const { plans, subscriptions } = setup();
+    subscriptions.rows.set("user-1", { userId: "user-1", status: "active", provider: "dodo", providerSubscriptionId: "sub_1", currentPeriodEnd: new Date(Date.now() + 86_400_000).toISOString(), cancelAtPeriodEnd: false, eventAt: null, pricingItemId: "pro_monthly" });
+    const error = await plans.startTrial(user).catch((caught: unknown) => caught);
+    expect((error as { getResponse(): unknown }).getResponse()).toMatchObject({ code: "already_pro" });
+    expect((await plans.summary("user-1")).trial?.available).toBe(false);
+  });
+
+  it("is unavailable when no trial is on offer", async () => {
+    const { plans } = setup([monthly]);
+    expect((await plans.summary("user-1")).trial).toBeNull();
+    const error = await plans.startTrial(user).catch((caught: unknown) => caught);
+    expect((error as { getStatus(): number }).getStatus()).toBe(503);
+  });
+
+  it("a paid subscription replaces the trial, and late events for old subscriptions don't undo it", async () => {
+    const { plans, subscriptions } = setup();
+    await plans.startTrial(user);
+    await plans.handleSubscriptionEvent({
+      type: "subscription.active",
+      timestamp: new Date().toISOString(),
+      data: { subscription_id: "sub_9", status: "active", product_id: "pdt_month", next_billing_date: new Date(Date.now() + 30 * 86_400_000).toISOString(), metadata: { user_id: "user-1" } },
+    });
+    expect(subscriptions.rows.get("user-1")).toMatchObject({ provider: "dodo", pricingItemId: "pro_monthly", status: "active" });
+  });
+
+  it("ignores an old subscription's late event that would end a running trial", async () => {
+    const { plans, subscriptions } = setup();
+    await plans.startTrial(user);
+    await plans.handleSubscriptionEvent({
+      type: "subscription.expired",
+      timestamp: new Date(Date.now() - 60_000).toISOString(),
+      data: { subscription_id: "sub_old", status: "expired", product_id: "pdt_month", metadata: { user_id: "user-1" } },
+    });
+    expect(subscriptions.rows.get("user-1")).toMatchObject({ provider: "trial" });
+  });
+
+  it("lets someone on a trial check out any plan", async () => {
+    vi.stubEnv("DODO_API_KEY", "key");
+    vi.stubEnv("DODO_WEBHOOK_SECRET", "secret");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("/products/")) return new Response(JSON.stringify({ price: { price: 59_900, currency: "INR", type: "recurring_price" } }));
+      if (url.endsWith("/customers")) return new Response(JSON.stringify({ customer_id: "cus_1" }));
+      return new Response(JSON.stringify({ session_id: "cks_1", checkout_url: "https://pay.example/cks_1" }));
+    }));
+    const { plans } = setup();
+    await plans.startTrial(user);
+    expect(await plans.startCheckout(user, "reweave://plan")).toEqual({ sessionId: "cks_1", checkoutUrl: "https://pay.example/cks_1" });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("final review fixes", () => {
+  const trial = { id: "trial_week", kind: "trial", name: "Pro trial", billing_interval: null, price_minor: 0, currency: "INR", dodo_product_id: null, duration_days: 7, active: true, features: ["sync", "bot"] };
+  const lite = { ...monthly, id: "lite_monthly", name: "Lite", dodo_product_id: "pdt_lite", price_minor: 49_900, features: ["sync"], folder_limit: 5 };
+  const user = { id: "user-1", email: "a@example.com" } as never;
+  const later = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+  function setup(items: Record<string, unknown>[] = [monthly, lite, trial]) {
+    const pricing = new MemoryPricingStore();
+    pricing.items = items;
+    const subscriptions = new MemorySubscriptionStore();
+    return { subscriptions, plans: new PlanService(subscriptions, new PricingService(pricing)) };
+  }
+
+  it("applies a delayed paid activation even though the trial started after the payment", async () => {
+    const { plans, subscriptions } = setup();
+    const paidAt = new Date(Date.now() - 60_000).toISOString();
+    await plans.startTrial(user);
+    await plans.handleSubscriptionEvent({
+      type: "subscription.active",
+      timestamp: paidAt,
+      data: { subscription_id: "sub_paid", status: "active", product_id: "pdt_month", next_billing_date: later(30 * 86_400_000), metadata: { user_id: "user-1" } },
+    });
+    expect(subscriptions.rows.get("user-1")).toMatchObject({ provider: "dodo", providerSubscriptionId: "sub_paid", pricingItemId: "pro_monthly" });
+  });
+
+  it("ignores a newer expired event from an old subscription while on the trial", async () => {
+    const { plans, subscriptions } = setup();
+    await plans.startTrial(user);
+    await plans.handleSubscriptionEvent({
+      type: "subscription.expired",
+      timestamp: later(60_000),
+      data: { subscription_id: "sub_old", status: "expired", product_id: "pdt_month", metadata: { user_id: "user-1" } },
+    });
+    expect(subscriptions.rows.get("user-1")).toMatchObject({ provider: "trial" });
+  });
+
+  it("keeps plans[] to full-feature plans for older apps and lists every plan in planOptions", async () => {
+    const summary = await setup().plans.summary("user-2");
+    expect(summary.plans.map((plan) => plan.id)).toEqual(["pro_monthly"]);
+    expect(summary.planOptions.map((plan) => plan.id).sort()).toEqual(["lite_monthly", "pro_monthly"]);
+    expect(summary.available).toBe(false); // payments not configured in tests
+  });
+
+  function subscribed(plans: PlanService, patch: Record<string, unknown> = {}) {
+    const store = (plans as unknown as { store: MemorySubscriptionStore }).store;
+    store.rows.set("user-1", { userId: "user-1", status: "active", provider: "dodo", providerSubscriptionId: "sub_1", currentPeriodEnd: later(86_400_000), cancelAtPeriodEnd: false, eventAt: null, pricingItemId: "lite_monthly", ...patch });
+  }
+
+  it("refuses to switch a subscriber whose plan isn't recorded", async () => {
+    vi.stubEnv("DODO_API_KEY", "key");
+    vi.stubEnv("DODO_WEBHOOK_SECRET", "secret");
+    const { plans } = setup();
+    subscribed(plans, { pricingItemId: null });
+    const error = await plans.startCheckout(user, "reweave://plan", "lite_monthly").catch((caught: unknown) => caught);
+    expect((error as { getStatus(): number }).getStatus()).toBe(409);
+    vi.unstubAllEnvs();
+  });
+
+  it("refuses to switch a subscription that is set to cancel", async () => {
+    vi.stubEnv("DODO_API_KEY", "key");
+    vi.stubEnv("DODO_WEBHOOK_SECRET", "secret");
+    const { plans } = setup();
+    subscribed(plans, { cancelAtPeriodEnd: true });
+    const error = await plans.startCheckout(user, "reweave://plan", "pro_monthly").catch((caught: unknown) => caught);
+    expect((error as { getStatus(): number }).getStatus()).toBe(409);
+    vi.unstubAllEnvs();
+  });
+
+  it("grants no paid features for an unknown plan while running on the fallback catalog", () => {
+    const envCatalog = { items: parsePricingRows([monthly]).items, limits: parseLimitRows([]), source: "env" as const };
+    expect(entitlementsFor({ tier: "pro", planId: "lite_monthly" }, envCatalog).features).toEqual([]);
+    expect(entitlementsFor({ tier: "pro", planId: null }, envCatalog).features).toEqual(["sync", "bot", "agents"]);
   });
 });

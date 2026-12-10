@@ -9,7 +9,7 @@ export type SubscriptionStatus = "active" | "on_hold" | "cancelled" | "expired";
 export type SubscriptionRow = {
   userId: string;
   status: SubscriptionStatus;
-  provider: "dodo" | "google_play";
+  provider: "dodo" | "google_play" | "trial";
   providerSubscriptionId: string;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;

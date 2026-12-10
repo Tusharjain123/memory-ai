@@ -9,6 +9,31 @@ export { summarizeTransactions, type WalletActivity, type WalletTransaction } fr
 
 export type WalletPack = { id: string; priceCents: number; creditMicros: number };
 
+/** Paid features a plan can include. */
+export type PlanFeature = "sync" | "bot" | "agents";
+
+/** Counted limits; a missing metric is unlimited. */
+export type UsageMetric = "bot_meetings";
+export type UsageLimits = Partial<Record<UsageMetric, number>>;
+
+/** What the user's plan allows now; null = unlimited. */
+export type Entitlements = { features: PlanFeature[]; folderLimit: number | null; mcpConnectionLimit: number | null; usageLimits?: UsageLimits };
+
+/** The no-card trial the server offers. */
+export type TrialOffer = {
+  id: string;
+  /** This user may start it now. */
+  available: boolean;
+  days: number;
+  features: PlanFeature[];
+  folderLimit: number | null;
+  mcpConnectionLimit: number | null;
+  usageLimits?: UsageLimits;
+};
+
+/** A limit the server said was reached (403 limit_reached). */
+export type ReachedLimit = { metric: UsageMetric | "mcp_connections"; used: number; limit: number };
+
 /** A Pro plan the server sells (rows in the pricing table). */
 export type PlanOption = {
   id: string;
@@ -20,6 +45,10 @@ export type PlanOption = {
   priceLabel: string;
   /** e.g. "Save 17%". */
   badge: string | null;
+  /** What the plan offers; missing from older servers (then: everything). */
+  features?: PlanFeature[];
+  folderLimit?: number | null;
+  mcpConnectionLimit?: number | null;
 };
 
 /** null = unlimited. */
@@ -35,12 +64,22 @@ export type PlanSummary = {
   priceLabel: string | null;
   /** Pro can be bought right now (payments and the Pro product are configured). */
   available: boolean;
-  /** Missing from older servers. First = default. */
+  /** Full-feature plans only (what older apps understand). First = default. */
   plans?: PlanOption[];
+  /** Every plan on sale, with what each includes. Missing from older servers. */
+  planOptions?: PlanOption[];
   /** Missing from older servers; then the app's defaults apply. */
   limits?: PlanLimits;
   /** Which plan the user is on (e.g. pro_yearly), when known. */
   planId?: string | null;
+  /** What this user's plan allows. Missing from older servers; then tier decides. */
+  entitlements?: Entitlements;
+  /** The no-card trial on offer; null/missing when there is none. */
+  trial?: TrialOffer | null;
+  /** Pro right now because of the trial. */
+  onTrial?: boolean;
+  /** Used vs allowed in the current window, for limited metrics only. */
+  usage?: Partial<Record<UsageMetric, { used: number; limit: number }>>;
 };
 
 export type WalletSummary = {

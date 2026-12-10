@@ -8,6 +8,11 @@ export abstract class SubscriptionStore {
   abstract getCustomerId(userId: string): Promise<string | null>;
   abstract setCustomerId(userId: string, customerId: string): Promise<void>;
   abstract userForCustomer(customerId: string): Promise<string | null>;
+  /** Records that the user took the trial; false when they already had one. */
+  abstract claimTrial(userId: string, pricingItemId: string): Promise<boolean>;
+  /** Undoes a claim whose trial could not be started, so the user can retry. */
+  abstract releaseTrial(userId: string): Promise<void>;
+  abstract hasClaimedTrial(userId: string): Promise<boolean>;
 }
 
 const TIMEOUT_MS = 15_000;
@@ -38,7 +43,7 @@ export class SupabaseSubscriptionStore extends SubscriptionStore {
     return {
       userId: String(row.user_id),
       status: String(row.status) as SubscriptionStatus,
-      provider: row.provider === "google_play" ? "google_play" : "dodo",
+      provider: row.provider === "google_play" ? "google_play" : row.provider === "trial" ? "trial" : "dodo",
       providerSubscriptionId: String(row.provider_subscription_id),
       currentPeriodEnd: typeof row.current_period_end === "string" ? row.current_period_end : null,
       cancelAtPeriodEnd: row.cancel_at_period_end === true,
@@ -84,6 +89,25 @@ export class SupabaseSubscriptionStore extends SubscriptionStore {
     const rows = (await this.request(`billing_customers?dodo_customer_id=eq.${enc(customerId)}&select=user_id`)) as Array<{ user_id?: string }> | null;
     return rows?.[0]?.user_id ?? null;
   }
+
+  async claimTrial(userId: string, pricingItemId: string): Promise<boolean> {
+    // ignore-duplicates + return=representation: an empty result means a claim already existed.
+    const rows = (await this.request("trial_claims?on_conflict=user_id", {
+      method: "POST",
+      prefer: "resolution=ignore-duplicates,return=representation",
+      body: JSON.stringify({ user_id: userId, pricing_item_id: pricingItemId }),
+    })) as unknown[] | null;
+    return Array.isArray(rows) && rows.length > 0;
+  }
+
+  async releaseTrial(userId: string): Promise<void> {
+    await this.request(`trial_claims?user_id=eq.${enc(userId)}`, { method: "DELETE", prefer: "return=minimal" });
+  }
+
+  async hasClaimedTrial(userId: string): Promise<boolean> {
+    const rows = (await this.request(`trial_claims?user_id=eq.${enc(userId)}&select=user_id`)) as unknown[] | null;
+    return Array.isArray(rows) && rows.length > 0;
+  }
 }
 
 /** For tests and local runs without Supabase. */
@@ -98,4 +122,12 @@ export class MemorySubscriptionStore extends SubscriptionStore {
     for (const [userId, id] of this.customers) if (id === customerId) return userId;
     return null;
   }
+  readonly trialClaims = new Map<string, string>();
+  async claimTrial(userId: string, pricingItemId: string): Promise<boolean> {
+    if (this.trialClaims.has(userId)) return false;
+    this.trialClaims.set(userId, pricingItemId);
+    return true;
+  }
+  async releaseTrial(userId: string): Promise<void> { this.trialClaims.delete(userId); }
+  async hasClaimedTrial(userId: string): Promise<boolean> { return this.trialClaims.has(userId); }
 }

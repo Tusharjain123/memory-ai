@@ -1,4 +1,4 @@
-import { isKnownFree } from "./plan";
+import { isKnownWithout } from "./plan";
 import { AppState } from "react-native";
 import {
   applyRemoteFolderLinks,
@@ -17,7 +17,7 @@ import {
   type FolderSyncRow,
 } from "../db/folders";
 import { useAuthStore } from "../store/useAuthStore";
-import { isUniqueViolation, nextCursor } from "./folderSyncMerge";
+import { isPolicyRefusal, isUniqueViolation, nextCursor } from "./folderSyncMerge";
 import { fetchCloudSyncEnabled } from "./profileSync";
 import { getSupabase } from "./supabase";
 
@@ -82,8 +82,9 @@ async function pushFolders(userId: string): Promise<number> {
     await markFoldersClean(rows);
     return rows.length;
   }
-  if (!isUniqueViolation(error)) throw new Error(error.message);
-  // Another device already has a live folder with one of these names: go row by row.
+  if (!isUniqueViolation(error) && !isPolicyRefusal(error)) throw new Error(error.message);
+  // A name clash with another device's folder, or a new folder above the plan's
+  // folder cap: go row by row so the other folders still sync.
   let pushed = 0;
   for (const row of rows) {
     let attempt = row;
@@ -94,6 +95,8 @@ async function pushFolders(userId: string): Promise<number> {
         pushed += 1;
         break;
       }
+      // Above the plan's cap: leave it on this device (still dirty) and sync the rest.
+      if (isPolicyRefusal(result.error)) break;
       if (!isUniqueViolation(result.error)) throw new Error(result.error.message);
       await renameFolderForConflict(row.id);
       attempt = (await listDirtyFolders()).find((item) => item.id === row.id) ?? attempt;
@@ -171,7 +174,7 @@ async function pull(): Promise<number> {
 export function scheduleFolderSync(delayMs = DEBOUNCE_MS): void {
   const { status, cloudSyncEnabled } = useAuthStore.getState();
   // Sync is Pro; a Free (or lapsed) account would only be refused by the server.
-  if (status !== "signedIn" || !cloudSyncEnabled || isKnownFree()) return;
+  if (status !== "signedIn" || !cloudSyncEnabled || isKnownWithout("sync")) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;

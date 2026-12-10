@@ -1,4 +1,4 @@
-import { ProRequiredError } from "../../src/services/apiFetch";
+import { LimitReachedError, ProRequiredError } from "../../src/services/apiFetch";
 import { allowPro, useUpgrade } from "../../src/services/plan";
 import { openExternal } from "../../src/utils/openExternal";
 import { Ionicons } from "@expo/vector-icons";
@@ -396,6 +396,7 @@ function SendBotButton({ meetUrl, colors }: { meetUrl: string; colors: AppColors
     } catch (cause) {
       track("bot_sent", { ok: false });
       if (cause instanceof ProRequiredError) { setState({ kind: "idle" }); useUpgrade.getState().open("bot"); return; }
+      if (cause instanceof LimitReachedError) { setState({ kind: "idle" }); useUpgrade.getState().open("bot", cause.limit); return; }
       setState({ kind: "error", message: cause instanceof Error ? cause.message : "Couldn’t send the bot. Try again." });
     }
   }

@@ -1,5 +1,5 @@
-import { ProRequiredError } from "../services/apiFetch";
-import { allowPro, usePlanTier, useUpgrade } from "../services/plan";
+import { LimitReachedError, ProRequiredError } from "../services/apiFetch";
+import { allowPro, useHasFeature, useUpgrade } from "../services/plan";
 import { useWalletStore } from "../store/useWalletStore";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -60,7 +60,7 @@ function Body({ onClose, done, setDone }: { onClose: () => void; done: Result; s
   const [focused, setFocused] = useState(false);
   const device = isDesktop() ? "computer" : "phone";
   // Free accounts see up front that the bot is Pro; recording here stays free.
-  const free = usePlanTier() === "free";
+  const free = useHasFeature("bot") === false;
   const price = useWalletStore((state) => state.wallet?.plan?.priceLabel ?? null);
   const upgrade = () => { onClose(); useUpgrade.getState().open("bot"); };
 
@@ -90,6 +90,7 @@ function Body({ onClose, done, setDone }: { onClose: () => void; done: Result; s
     } catch (cause) {
       if (kind === "bot") track("bot_sent", { ok: false });
       if (cause instanceof ProRequiredError) { onClose(); useUpgrade.getState().open("bot"); return; }
+      if (cause instanceof LimitReachedError) { onClose(); useUpgrade.getState().open("bot", cause.limit); return; }
       setError(cause instanceof Error ? cause.message : "Couldn’t start. Try again.");
     } finally {
       setBusy(null);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isPolicyRefusal,
   isUniqueViolation,
   nextCursor,
   shouldApplyRemote,
@@ -35,6 +36,12 @@ describe("folder sync merge", () => {
       { server_updated_at: "2026-01-03T00:00:00Z" },
       { server_updated_at: "2026-01-02T00:00:00Z" },
     ])).toBe("2026-01-03T00:00:00Z");
+  });
+
+  it("recognises a row refused by the plan (row-level security)", () => {
+    expect(isPolicyRefusal({ code: "42501" })).toBe(true);
+    expect(isPolicyRefusal({ code: "23505" })).toBe(false);
+    expect(isPolicyRefusal(null)).toBe(false);
   });
 
   it("recognises unique violations", () => {

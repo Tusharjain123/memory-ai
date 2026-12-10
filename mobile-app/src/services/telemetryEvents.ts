@@ -29,6 +29,7 @@ export type TelemetryEvents = {
   bot_sent: { ok: boolean };
   cloud_sync_toggled: { enabled: boolean };
   paywall_viewed: { reason: string };
+  trial_started: Record<string, never>;
   topup_started: { pack: string };
   tokens_low: Record<string, never>;
   usage_sharing_changed: { enabled: boolean };

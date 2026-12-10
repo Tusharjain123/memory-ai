@@ -1,4 +1,4 @@
-import { allowPro, usePlanTier, useUpgrade } from "../src/services/plan";
+import { allowPro, useHasFeature, useUpgrade } from "../src/services/plan";
 import { appAlert } from "../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -32,9 +32,9 @@ export default function CloudScreen() {
   const { colors, isDark } = useAppTheme();
   const router = useRouter();
   const { status, email, cloudSyncEnabled, syncing, lastSyncedAt, syncError, calendarStatus, calendarEmail } = useAuthStore();
-  const tier = usePlanTier();
+  const hasSync = useHasFeature("sync");
   // Sync was on, but the account isn't Pro (any more): it's paused, nothing is lost.
-  const syncPaused = cloudSyncEnabled && tier === "free";
+  const syncPaused = cloudSyncEnabled && hasSync === false;
   const [busy, setBusy] = useState(false);
   // Desktop shows progress and errors inline (Alert does nothing there).
   const [notice, setNotice] = useState<string | null>(null);

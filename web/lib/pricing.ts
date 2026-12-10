@@ -1,7 +1,9 @@
 /* Public prices shown on the site. The live prices are the pricing_items rows
    in Supabase (backend/supabase/pricing.sql) and their Dodo products; keep
-   this list in step with them whenever a price changes. An empty list hides
-   that row of prices. */
+   this list in step with them whenever a price changes or a plan (or the free
+   trial) is added. What each plan includes is set per row in pricing_items
+   (features, folder_limit, mcp_connection_limit, usage_limits). An empty list
+   hides that row of prices. */
 
 export type PlanPrice = { label: string; price: string; period: string; note?: string };
 export type TokenPack = { tokens: string; price: string };

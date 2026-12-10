@@ -1,4 +1,6 @@
 import { creditForPriceCents, parseWalletPacks, type WalletPack } from "../wallet/packs.js";
+import { PRO_FEATURES, isProFeature, type ProFeature } from "../plan/entitlements.js";
+import { isUsageMetric, type UsageLimits } from "../plan/usage.js";
 
 /**
  * What Reweave sells, read from Supabase (supabase/pricing.sql) so prices,
@@ -6,7 +8,8 @@ import { creditForPriceCents, parseWalletPacks, type WalletPack } from "../walle
  * PricingService loads and caches the catalog.
  */
 
-export type PricingKind = "subscription" | "token_pack";
+/** "trial": a no-card trial plan, granted by the backend for duration_days (see PlanService.startTrial). */
+export type PricingKind = "subscription" | "token_pack" | "trial";
 export type BillingInterval = "month" | "year";
 
 export type PricingItem = {
@@ -18,12 +21,22 @@ export type PricingItem = {
   /** Smallest currency unit: paise for INR, cents for USD. */
   priceMinor: number;
   currency: string;
+  /** Empty for a trial (nothing is bought). */
   dodoProductId: string;
   googlePlayProductId: string | null;
+  /** Trials only: how long the trial lasts. */
+  durationDays: number | null;
   /** False = no longer sold, but still recognised for existing subscribers and payments. */
   active: boolean;
   sortOrder: number;
   badge: string | null;
+  /** Paid features this plan unlocks (empty for token packs). */
+  features: ProFeature[];
+  /** Caps while on this plan; null = unlimited. */
+  folderLimit: number | null;
+  mcpConnectionLimit: number | null;
+  /** Counted limits per window (e.g. bot meetings); a missing metric is unlimited. */
+  usageLimits: UsageLimits;
 };
 
 /** null = unlimited. */
@@ -51,7 +64,9 @@ export function parsePricingRows(rows: unknown): { items: PricingItem[]; problem
     const row = (raw ?? {}) as Record<string, unknown>;
     const id = String(row.id ?? "").trim();
     const label = id || "(no id)";
-    const kind = row.kind === "subscription" || row.kind === "token_pack" ? row.kind : null;
+    const kind = row.kind === "subscription" || row.kind === "token_pack" || row.kind === "trial" ? row.kind : null;
+    const trial = kind === "trial";
+    const durationDays = Number(row.duration_days);
     const interval = row.billing_interval === "month" || row.billing_interval === "year" ? row.billing_interval : null;
     const priceMinor = Number(row.price_minor);
     const currency = String(row.currency ?? "").trim().toUpperCase();
@@ -61,39 +76,89 @@ export function parsePricingRows(rows: unknown): { items: PricingItem[]; problem
       : !kind ? `unknown kind ${String(row.kind)}`
       : kind === "subscription" && !interval ? "a subscription needs billing_interval month or year"
       : kind === "token_pack" && row.billing_interval != null ? "a token pack can't have a billing_interval"
-      : !Number.isInteger(priceMinor) || priceMinor <= 0 ? "price_minor must be a whole number above 0"
+      : trial && row.billing_interval != null ? "a trial can't have a billing_interval"
+      : trial && (!Number.isInteger(durationDays) || durationDays < 1) ? "a trial needs duration_days of 1 or more"
+      : trial && priceMinor !== 0 ? "a trial is free: price_minor must be 0"
+      : !trial && (!Number.isInteger(priceMinor) || priceMinor <= 0) ? "price_minor must be a whole number above 0"
       : !/^[A-Z]{3}$/.test(currency) ? "currency must be a 3-letter code like INR or USD"
       : kind === "token_pack" && currency !== PACK_CURRENCY ? `token packs must be priced in ${PACK_CURRENCY}`
       : kind === "token_pack" && priceMinor < 100 ? "token packs must cost at least 100 cents"
-      : !dodoProductId ? "missing dodo_product_id"
+      : !trial && !dodoProductId ? "missing dodo_product_id"
       : seenIds.has(id) ? "duplicate id"
-      : seenProducts.has(dodoProductId) ? "dodo_product_id is used by another row"
+      : dodoProductId && seenProducts.has(dodoProductId) ? "dodo_product_id is used by another row"
       : null;
     if (problem) {
       problems.push(`${label}: ${problem}`);
       continue;
     }
     seenIds.add(id);
-    seenProducts.add(dodoProductId);
+    if (dodoProductId) seenProducts.add(dodoProductId);
     const name = String(row.name ?? "").trim();
     const badge = typeof row.badge === "string" && row.badge.trim() ? row.badge.trim() : null;
+    const plan = kind === "subscription" || trial;
+    const features = plan ? readFeatures(row.features, label, problems) : [];
     const google = typeof row.google_play_product_id === "string" && row.google_play_product_id.trim() ? row.google_play_product_id.trim() : null;
     items.push({
       id,
       kind: kind!,
-      name: name || (kind === "subscription" ? "Reweave Pro" : id),
+      name: name || (kind === "subscription" ? "Reweave Pro" : trial ? "Reweave Pro trial" : id),
       interval: kind === "subscription" ? interval : null,
       priceMinor,
       currency,
       dodoProductId,
       googlePlayProductId: google,
+      durationDays: trial ? durationDays : null,
       active: row.active !== false,
       sortOrder: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
       badge,
+      features,
+      folderLimit: plan ? readCap(row.folder_limit) : null,
+      mcpConnectionLimit: plan ? readCap(row.mcp_connection_limit) : null,
+      usageLimits: plan ? readUsageLimits(row.usage_limits, label, problems) : {},
     });
   }
   items.sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
   return { items, problems };
+}
+
+/** A row's features; missing means every feature (rows from before the column existed). Unknown keys are dropped and reported. */
+function readFeatures(raw: unknown, label: string, problems: string[]): ProFeature[] {
+  if (raw === undefined || raw === null) return [...PRO_FEATURES];
+  const features: ProFeature[] = [];
+  for (const value of Array.isArray(raw) ? raw : []) {
+    if (isProFeature(value)) {
+      if (!features.includes(value)) features.push(value);
+    } else {
+      problems.push(`${label}: unknown feature ${String(value)}`);
+    }
+  }
+  return features;
+}
+
+/** {"bot_meetings": 3}; unknown metrics and bad numbers are dropped and reported. */
+function readUsageLimits(raw: unknown, label: string, problems: string[]): UsageLimits {
+  const limits: UsageLimits = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return limits;
+  for (const [metric, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isUsageMetric(metric)) {
+      problems.push(`${label}: unknown usage limit ${metric}`);
+      continue;
+    }
+    const number = Number(value);
+    if (value === null || !Number.isInteger(number) || number < 0) {
+      problems.push(`${label}: usage limit ${metric} must be a whole number of 0 or more`);
+      continue;
+    }
+    limits[metric] = number;
+  }
+  return limits;
+}
+
+/** A whole number of 0 or more; anything else (including null) is unlimited. */
+function readCap(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : null;
 }
 
 /** Rows from public.plan_limits → limits; anything missing keeps the default. */
@@ -128,9 +193,14 @@ export function catalogFromEnv(env: NodeJS.ProcessEnv = process.env): PricingCat
       currency: "INR",
       dodoProductId: proProduct,
       googlePlayProductId: null,
+      durationDays: null,
       active: true,
       sortOrder: 0,
       badge: null,
+      features: [...PRO_FEATURES],
+      folderLimit: null,
+      mcpConnectionLimit: null,
+      usageLimits: {},
     });
   }
   parseWalletPacks(env.WALLET_PACKS).forEach((pack, index) => {
@@ -143,9 +213,14 @@ export function catalogFromEnv(env: NodeJS.ProcessEnv = process.env): PricingCat
       currency: PACK_CURRENCY,
       dodoProductId: pack.productId,
       googlePlayProductId: null,
+      durationDays: null,
       active: true,
       sortOrder: 100 + index,
       badge: null,
+      features: [],
+      folderLimit: null,
+      mcpConnectionLimit: null,
+      usageLimits: {},
     });
   });
   return { items, limits: structuredClone(DEFAULT_LIMITS), source: "env" };
@@ -154,6 +229,11 @@ export function catalogFromEnv(env: NodeJS.ProcessEnv = process.env): PricingCat
 /** Active subscription plans, in display order (the first is the default). */
 export function subscriptionPlans(catalog: PricingCatalog): PricingItem[] {
   return catalog.items.filter((item) => item.kind === "subscription" && item.active);
+}
+
+/** The no-card trial on offer now (the first active trial row), if any. */
+export function trialPlan(catalog: PricingCatalog): PricingItem | undefined {
+  return catalog.items.find((item) => item.kind === "trial" && item.active);
 }
 
 /** Any subscription row (active or retired) for a Dodo product, so retired plans keep renewing. */

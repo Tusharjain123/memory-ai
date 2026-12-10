@@ -136,12 +136,13 @@ class FakeStore extends AgentConnectionStore {
   async touch() {}
 }
 
-function plans(pro = true) {
+function plans(pro = true, mcpConnectionLimit: number | null = null) {
   return {
-    isPro: vi.fn(async () => pro),
+    can: vi.fn(async () => pro),
     requirePro: vi.fn(async () => {
       if (!pro) throw new Error("pro required");
     }),
+    entitlements: vi.fn(async () => ({ features: pro ? ["sync", "bot", "agents"] : [], folderLimit: null, mcpConnectionLimit: pro ? mcpConnectionLimit : 0 })),
   } as unknown as PlanService;
 }
 
@@ -158,7 +159,7 @@ async function setup(options: { includeTranscripts?: boolean; shareAll?: boolean
   });
   const server = new McpServer(store, memories, {
     cloudSyncEnabled: (id) => memories.cloudSyncEnabled(id),
-    isPro: (id) => planService.isPro(id),
+    canUseAgents: (id) => planService.can(id, "agents"),
   });
   const controller = new McpController(store, server);
   return { store, memories, agents, server, controller, token: created.token, connectionId: created.connection.id };
@@ -396,7 +397,7 @@ describe("access changes take effect on the next call", () => {
     expect(result).toMatchObject({ isError: true, structuredContent: { status: "cloud_sync_off" } });
 
     const lapsed = await setup({ pro: true });
-    (lapsed.server as unknown as { gate: { isPro: () => Promise<boolean> } }).gate.isPro = async () => false;
+    (lapsed.server as unknown as { gate: { canUseAgents: () => Promise<boolean> } }).gate.canUseAgents = async () => false;
     const blocked = await callTool(lapsed.controller, lapsed.token, "search_meetings", {});
     expect(blocked.structuredContent.status).toBe("pro_required");
   });
@@ -490,5 +491,21 @@ describe("SupabaseMemorySource", () => {
 
   it("quotes ids for PostgREST in-lists", () => {
     expect(inList(["a,b", "c)"])).toBe('("a,b","c)")');
+  });
+});
+
+describe("per-plan connection cap", () => {
+  it("keeps connections above a lowered cap but refuses new ones", async () => {
+    const { store, controller, token, memories } = await setup();
+    const capped = new AgentsService(store, memories, plans(true, 2));
+    await capped.create(USER, { name: "Second", includeTranscripts: false, shareAll: true, meetingIds: [] });
+    // A third would pass today's ceiling of 10 but not this plan's cap of 2.
+    const error = await capped.create(USER, { name: "Third", includeTranscripts: false, shareAll: true, meetingIds: [] }).catch((caught: unknown) => caught);
+    expect((error as { getResponse(): unknown }).getResponse()).toMatchObject({ code: "limit_reached", metric: "mcp_connections", used: 2, limit: 2 });
+    // Moving to a plan with a cap of 1 keeps both existing connections working.
+    const lowered = new AgentsService(store, memories, plans(true, 1));
+    expect((await lowered.list(USER)).connections).toHaveLength(2);
+    const result = await callTool(controller, token, "search_meetings", {});
+    expect(result.isError).not.toBe(true);
   });
 });

@@ -1,4 +1,5 @@
-import { usePlanTier } from "../../services/plan";
+import { planBadge, useUpgrade } from "../../services/plan";
+import { useWalletStore } from "../../store/useWalletStore";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -49,7 +50,7 @@ function clock(ms: number): string {
  * Settings, the theme switch and the signed-in account at the bottom.
  */
 export function Sidebar() {
-  const tier = usePlanTier();
+  const badge = planBadge(useWalletStore((state) => state.wallet?.plan));
   const router = useRouter();
   const pathname = usePathname();
   const { colors, isDark } = useAppTheme();
@@ -170,18 +171,18 @@ export function Sidebar() {
           <Text numberOfLines={1} style={[styles.email, { color: email ? colors.muted : colors.faint }]}>
             {email ?? "On this device"}
           </Text>
-          {tier ? (
+          {badge ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tier === "pro" ? "Reweave Pro. Your plan" : "Free plan. See Pro"}
-              onPress={() => router.navigate("/plan" as never)}
+              accessibilityLabel={badge.accessibilityLabel}
+              onPress={() => (badge.kind === "free" ? useUpgrade.getState().open("plan") : router.navigate("/plan" as never))}
               style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
                 styles.planBadge,
-                tier === "pro" ? { backgroundColor: colors.accent } : { borderColor: colors.line, borderWidth: 1 },
+                badge.kind === "free" ? { borderColor: colors.line, borderWidth: 1 } : { backgroundColor: colors.accent },
                 hovered && { opacity: 0.85 },
               ]}
             >
-              <Text style={[styles.planBadgeText, { color: tier === "pro" ? colors.onAccent : colors.muted }]}>{tier === "pro" ? "PRO" : "FREE"}</Text>
+              <Text numberOfLines={1} style={[styles.planBadgeText, { color: badge.kind === "free" ? colors.muted : colors.onAccent }]}>{badge.label.toUpperCase()}</Text>
             </Pressable>
           ) : null}
           <Pressable

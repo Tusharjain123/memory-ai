@@ -1,4 +1,4 @@
-import { isKnownFree } from "./plan";
+import { isKnownWithout } from "./plan";
 import { AppState } from "react-native";
 import { deleteConversation } from "../db/conversations";
 import { getDatabase } from "../db/database";
@@ -190,7 +190,7 @@ async function pull(): Promise<number> {
 export function scheduleMemorySync(delayMs = DEBOUNCE_MS): void {
   const { status, cloudSyncEnabled } = useAuthStore.getState();
   // Sync is Pro; a Free (or lapsed) account would only be refused by the server.
-  if (status !== "signedIn" || !cloudSyncEnabled || isKnownFree()) return;
+  if (status !== "signedIn" || !cloudSyncEnabled || isKnownWithout("sync")) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;

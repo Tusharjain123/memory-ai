@@ -97,6 +97,30 @@ export async function createCheckoutSession(
   return { sessionId: payload.session_id, checkoutUrl: payload.checkout_url };
 }
 
+/**
+ * Moves an active subscription to another product now, charging or crediting
+ * the difference. prevent_change: if that charge fails, the plan stays as it
+ * was (no upgrade without payment). The subscription.plan_changed webhook then
+ * records the new plan.
+ */
+export async function changePlan(subscriptionId: string, productId: string, config: DodoConfig = dodoConfig()): Promise<void> {
+  const response = await fetch(`${config.baseUrl}/subscriptions/${encodeURIComponent(subscriptionId)}/change-plan`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      product_id: productId,
+      quantity: 1,
+      proration_billing_mode: "prorated_immediately",
+      on_payment_failure: "prevent_change",
+    }),
+    signal: AbortSignal.timeout(DODO_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => "")).slice(0, 300);
+    throw new ServiceUnavailableException(`Could not change your plan (${response.status})${detail ? `: ${detail}` : ""}`);
+  }
+}
+
 /** Creates a Dodo customer, so a subscription and the billing portal can be tied to one account. */
 export async function createCustomer(
   input: { email: string; name?: string },

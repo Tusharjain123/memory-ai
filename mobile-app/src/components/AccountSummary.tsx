@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, type ComponentProps, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { planBadge, useUpgrade } from "../services/plan";
 import { useAuthStore } from "../store/useAuthStore";
 import { useWalletStore } from "../store/useWalletStore";
 import { radii, spacing, useAppTheme } from "../theme";
@@ -174,6 +175,38 @@ export function TokenChip() {
   );
 }
 
+/**
+ * Small plan tag pinned under the profile avatar: "FREE", "TRIAL · 5D" or the plan's name.
+ * Render it inside the avatar's wrapper (position: relative). On Free it opens the
+ * upgrade sheet (which offers the trial when there is one); otherwise the plan screen.
+ */
+export function PlanTag() {
+  const router = useRouter();
+  const { colors } = useAppTheme();
+  const signedIn = useAuthStore((state) => state.status === "signedIn");
+  const badge = planBadge(useWalletStore((state) => state.wallet?.plan));
+  if (!signedIn || !badge) return null;
+  const free = badge.kind === "free";
+  return (
+    <View pointerEvents="box-none" style={styles.tagRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={badge.accessibilityLabel}
+        hitSlop={{ top: 4, bottom: 12, left: 10, right: 10 }}
+        onPress={() => (free ? useUpgrade.getState().open("plan") : router.push("/plan" as never))}
+        style={({ pressed }) => [
+          styles.tag,
+          { borderColor: colors.background },
+          { backgroundColor: free ? colors.ink : colors.accent },
+          pressed && { opacity: 0.75 },
+        ]}
+      >
+        <Text numberOfLines={1} style={[styles.tagText, { color: free ? colors.background : colors.onAccent }]}>{badge.label.toUpperCase()}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { borderWidth: 1, borderRadius: radii.lg, overflow: "hidden", marginTop: spacing.md },
@@ -192,4 +225,8 @@ const styles = StyleSheet.create({
   chip: { height: 36, borderRadius: radii.pill, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   chipText: { fontSize: 13, fontWeight: "600" },
+  // Right-aligned to the avatar so a long tag ("TRIAL · 7D") grows inward, not off-screen.
+  tagRow: { position: "absolute", left: -48, right: -2, bottom: -12, alignItems: "flex-end" },
+  tag: { borderRadius: radii.pill, borderWidth: 2, paddingHorizontal: 6, paddingVertical: 1 },
+  tagText: { fontSize: 9, fontWeight: "700", letterSpacing: 0.5 },
 });

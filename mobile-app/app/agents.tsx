@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { appAlert } from "../src/components/ConfirmDialog";
-import { ProRequiredError } from "../src/services/apiFetch";
+import { LimitReachedError, ProRequiredError } from "../src/services/apiFetch";
 import { Text, TextInput } from "../src/components/Text";
 import { listConversations, type ConversationListItem } from "../src/db/conversations";
 import { isDesktop } from "../src/platform/desktop";
@@ -16,7 +16,7 @@ import {
   type AgentConnection,
   type AgentConnectionsSummary,
 } from "../src/services/agents";
-import { allowPro, usePlanTier, useUpgrade } from "../src/services/plan";
+import { allowPro, useHasFeature, useUpgrade } from "../src/services/plan";
 import { useAuthStore } from "../src/store/useAuthStore";
 import { radii, shadows, spacing, typeScale, useAppTheme } from "../src/theme";
 import { agentSetupSnippets, lastUsedLabel, sharingSummary } from "../src/utils/agentSetup";
@@ -40,7 +40,7 @@ export default function AgentsScreen() {
   const { colors, isDark } = useAppTheme();
   const router = useRouter();
   const { status, cloudSyncEnabled, lastSyncedAt } = useAuthStore();
-  const tier = usePlanTier();
+  const canUseAgents = useHasFeature("agents");
   const [summary, setSummary] = useState<AgentConnectionsSummary | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [meetings, setMeetings] = useState<ConversationListItem[]>([]);
@@ -74,6 +74,7 @@ export default function AgentsScreen() {
     } catch (cause) {
       // Pro lapsed since the plan was last read: show the upgrade sheet, not an error.
       if (cause instanceof ProRequiredError) { useUpgrade.getState().open("agents"); return false; }
+      if (cause instanceof LimitReachedError) { useUpgrade.getState().open("agents", cause.limit); return false; }
       if (isDesktop()) setNotice(`${failureTitle}: ${errorMessage(cause)}`);
       else appAlert(failureTitle, errorMessage(cause));
       return false;
@@ -200,7 +201,7 @@ export default function AgentsScreen() {
               <Text style={[styles.body, styles.copy, { color: colors.muted }]}>Syncing your meetings. Agents can read each one as soon as it finishes syncing.</Text>
             </View>
           ) : null}
-          {tier === "free" ? (
+          {canUseAgents === false ? (
             <Text style={[styles.note, { color: colors.faint }]}>Connected agents are part of Reweave Pro.</Text>
           ) : null}
           <Pressable

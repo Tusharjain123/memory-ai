@@ -2,8 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { isDesktop } from "../platform/desktop";
-import { folderLimit, planOptions, startProCheckout, useUpgrade, waitForPro, type ProFeature } from "../services/plan";
-import type { PlanOption, PlanSummary } from "../services/wallet";
+import { folderLimit, proFolderLimitOnSale, hasPlanFeature, isPaidPro, limitLead, planColumns, startTrial, trialOffer, planFeatureLine, planOptionTitle, planOptions, plansOffering, startProCheckout, useUpgrade, waitForPlan, type ProFeature } from "../services/plan";
+import type { PlanSummary } from "../services/wallet";
 import { useWalletStore } from "../store/useWalletStore";
 import { radii, spacing, useAppTheme } from "../theme";
 import { BottomSheet } from "./BottomSheet";
@@ -15,7 +15,7 @@ const folders = (count: number) => `${count} folder${count === 1 ? "" : "s"}`;
 /** The folder line depends on the limits the server sends (plan_limits). */
 function features(plan: PlanSummary | undefined): Array<{ id: ProFeature; icon: keyof typeof Ionicons.glyphMap; title: string; body: string }> {
   const free = folderLimit(plan, "free");
-  const pro = folderLimit(plan, "pro");
+  const pro = proFolderLimitOnSale(plan);
   return [
     { id: "sync", icon: "cloud-outline", title: "Cloud sync", body: "Your memories and folders on every device, backed up." },
     { id: "bot", icon: "people-outline", title: "Meeting bot", body: "Send Reweave to a Google Meet to record it for you." },
@@ -35,14 +35,18 @@ function lead(feature: ProFeature | "plan", plan: PlanSummary | undefined): stri
   if (feature === "agents") return "MCP connections are part of Reweave Pro";
   if (feature === "plan") return "Reweave Pro";
   const free = folderLimit(plan, "free");
-  const pro = folderLimit(plan, "pro");
+  const pro = proFolderLimitOnSale(plan);
   const more = pro === null ? "Pro has no limit." : `Pro allows ${folders(pro)}.`;
   return free === null ? `More folders with Reweave Pro. ${more}` : `Free includes ${folders(free)}. ${more}`;
 }
 
-const INTERVAL: Record<PlanOption["interval"], string> = { month: "Monthly", year: "Yearly" };
-
-type Phase = { kind: "idle" } | { kind: "opening" } | { kind: "waiting" } | { kind: "done" } | { kind: "error"; message: string };
+type Phase =
+  | { kind: "idle" }
+  | { kind: "opening" }
+  | { kind: "starting_trial" }
+  | { kind: "waiting" }
+  | { kind: "done"; message?: string }
+  | { kind: "error"; message: string };
 
 /** The one "Upgrade to Pro" sheet; open it with useUpgrade().open(feature) or allowPro(feature). */
 export function UpgradeSheet() {
@@ -58,12 +62,13 @@ export function UpgradeSheet() {
 function Header({ feature }: { feature: ProFeature | "plan" }) {
   const { colors } = useAppTheme();
   const plan = useWalletStore((state) => state.wallet?.plan);
+  const limit = useUpgrade((state) => state.limit);
   return (
     <View style={styles.header}>
       <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
         <Text style={[styles.badgeText, { color: colors.accent }]}>PRO</Text>
       </View>
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{lead(feature, plan)}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>{limit ? limitLead(limit, plan?.onTrial === true) : lead(feature, plan)}</Text>
     </View>
   );
 }
@@ -75,22 +80,52 @@ function Body({ feature, onClose }: { feature: ProFeature | "plan"; onClose: () 
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
-  const options = planOptions(plan);
+  // Paying subscribers switch in place; someone on the trial buys like anyone on Free.
+  const onPro = isPaidPro(plan);
+  const allOptions = planOptions(plan);
+  // Only plans that include what was tapped, and never the plan the user already has.
+  const options = plansOffering(allOptions, feature, onPro ? plan?.planId : null);
+  // Plans differ in what they include: say so on each card.
+  const describe = planColumns(allOptions).length > 1;
   const [chosenId, setChosenId] = useState<string | null>(null);
   // The server's first plan is the default; a removed plan falls back to it.
   const chosen = options.find((option) => option.id === chosenId) ?? options[0];
   const price = chosen?.priceLabel ?? plan?.priceLabel ?? null;
   const available = plan?.available !== false;
+  // A Pro user already on every plan that offers this: nothing to sell.
+  const nothingToOffer = onPro && allOptions.length > 0 && options.length === 0;
+  // The no-card trial, when this user can start it and it covers what they tapped.
+  const offer = trialOffer(plan);
+  const trialCovers = feature === "plan" || feature === "folders" || (plan?.trial?.features.includes(feature) ?? false);
+  const trial = offer && trialCovers ? offer : null;
+  const busyNow = phase.kind === "opening" || phase.kind === "waiting" || phase.kind === "starting_trial";
+
+  async function beginTrial(): Promise<void> {
+    setPhase({ kind: "starting_trial" });
+    try {
+      await startTrial();
+      if (alive.current) setPhase({ kind: "done", message: `Your ${trial?.days ?? 7}-day free trial has started.` });
+    } catch (cause) {
+      if (alive.current) setPhase({ kind: "error", message: cause instanceof Error ? cause.message : "Couldn't start the trial." });
+    }
+  }
 
   async function upgrade(): Promise<void> {
     setPhase({ kind: "opening" });
     try {
-      await startProCheckout(chosen?.id);
+      const target = chosen?.id;
+      await startProCheckout(target);
       if (!alive.current) return;
       setPhase({ kind: "waiting" });
-      const pro = await waitForPro(isDesktop() ? 5 * 60_000 : 60_000);
+      // Done once the plan (and, for a feature, the feature itself) has arrived.
+      const done = await waitForPlan(
+        (next) => next?.tier === "pro"
+          && (!target || (next.planId ?? target) === target)
+          && (feature === "plan" || feature === "folders" || hasPlanFeature(next, feature) !== false),
+        isDesktop() ? 5 * 60_000 : 60_000,
+      );
       if (!alive.current) return;
-      setPhase(pro ? { kind: "done" } : { kind: "error", message: "We haven't seen the payment yet. If you paid, it'll show up in a minute." });
+      setPhase(done ? { kind: "done" } : { kind: "error", message: "We haven't seen the payment yet. If you paid, it'll show up in a minute." });
     } catch (cause) {
       if (alive.current) setPhase({ kind: "error", message: cause instanceof Error ? cause.message : "Couldn't start the upgrade." });
     }
@@ -101,7 +136,7 @@ function Body({ feature, onClose }: { feature: ProFeature | "plan"; onClose: () 
       <View style={styles.body}>
         <View style={[styles.done, { backgroundColor: colors.sageSoft }]}>
           <Ionicons name="checkmark-circle" size={20} color={colors.sage} />
-          <Text style={[styles.doneText, { color: colors.ink }]}>You're on Reweave Pro. Everything is unlocked.</Text>
+          <Text style={[styles.doneText, { color: colors.ink }]}>{phase.message ?? (onPro && chosen ? `You're on ${chosen.name}. Everything in it is unlocked.` : "You're on Reweave Pro. Everything is unlocked.")}</Text>
         </View>
         <Pressable accessibilityRole="button" onPress={onClose} style={[styles.primary, { backgroundColor: colors.accent }]}>
           <Text style={[styles.primaryText, { color: colors.onAccent }]}>Done</Text>
@@ -129,7 +164,28 @@ function Body({ feature, onClose }: { feature: ProFeature | "plan"; onClose: () 
         })}
       </View>
 
-      {options.length > 1 ? (
+      {trial ? (
+        <View style={styles.trialBlock}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busyNow }}
+            disabled={busyNow}
+            onPress={() => void beginTrial()}
+            style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent, opacity: pressed ? 0.88 : 1 }]}
+          >
+            {phase.kind === "starting_trial" ? <ActivityIndicator color={colors.onAccent} /> : (
+              <Text style={[styles.primaryText, { color: colors.onAccent }]}>{`Start ${trial.days}-day free trial`}</Text>
+            )}
+          </Pressable>
+          <Text style={[styles.priceNote, { color: colors.muted }]}>No card needed. Afterwards, pick a plan or stay on Free.</Text>
+        </View>
+      ) : null}
+
+      {nothingToOffer ? (
+        <Text style={[styles.priceNote, { color: colors.muted }]}>Your plan already includes everything on sale. Nothing to change.</Text>
+      ) : null}
+
+      {options.length > 1 || (describe && options.length === 1) ? (
         <View accessibilityRole="radiogroup" style={styles.options}>
           {options.map((option) => {
             const selected = option.id === chosen?.id;
@@ -138,13 +194,13 @@ function Body({ feature, onClose }: { feature: ProFeature | "plan"; onClose: () 
                 key={option.id}
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
-                accessibilityLabel={`${INTERVAL[option.interval]}, ${option.priceLabel}${option.badge ? `, ${option.badge}` : ""}`}
-                disabled={phase.kind === "opening" || phase.kind === "waiting"}
+                accessibilityLabel={`${planOptionTitle(option, options)}, ${option.priceLabel}${option.badge ? `, ${option.badge}` : ""}${describe && planFeatureLine(option) ? `, ${planFeatureLine(option)}` : ""}`}
+                disabled={busyNow}
                 onPress={() => setChosenId(option.id)}
                 style={[styles.option, { borderColor: selected ? colors.accent : colors.line }, selected && { backgroundColor: colors.accentSoft }]}
               >
                 <View style={styles.optionTop}>
-                  <Text style={[styles.optionName, { color: colors.ink }]}>{INTERVAL[option.interval]}</Text>
+                  <Text style={[styles.optionName, { color: colors.ink }]}>{planOptionTitle(option, options)}</Text>
                   {option.badge ? (
                     <View style={[styles.optionBadge, { backgroundColor: colors.accent }]}>
                       <Text style={[styles.optionBadgeText, { color: colors.onAccent }]}>{option.badge}</Text>
@@ -152,6 +208,9 @@ function Body({ feature, onClose }: { feature: ProFeature | "plan"; onClose: () 
                   ) : null}
                 </View>
                 <Text style={[styles.optionPrice, { color: colors.ink }]}>{option.priceLabel}</Text>
+                {describe && planFeatureLine(option) ? (
+                  <Text style={[styles.optionIncludes, { color: colors.muted }]}>{planFeatureLine(option)}</Text>
+                ) : null}
               </Pressable>
             );
           })}
@@ -159,7 +218,7 @@ function Body({ feature, onClose }: { feature: ProFeature | "plan"; onClose: () 
       ) : null}
 
       <View style={styles.priceRow}>
-        {price && options.length <= 1 ? <Text style={[styles.price, { color: colors.ink }]}>{price}</Text> : null}
+        {price && options.length <= 1 && !describe ? <Text style={[styles.price, { color: colors.ink }]}>{price}</Text> : null}
         <Text style={[styles.priceNote, { color: colors.muted }]}>Cancel anytime · tokens are separate</Text>
       </View>
 
@@ -175,14 +234,18 @@ function Body({ feature, onClose }: { feature: ProFeature | "plan"; onClose: () 
 
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: !available || phase.kind === "opening" || phase.kind === "waiting" }}
-        disabled={!available || phase.kind === "opening" || phase.kind === "waiting"}
+        accessibilityState={{ disabled: !available || nothingToOffer || busyNow }}
+        disabled={!available || nothingToOffer || busyNow}
         onPress={() => void upgrade()}
-        style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent, opacity: !available ? 0.45 : pressed ? 0.88 : 1 }]}
+        style={({ pressed }) => [
+          // With a trial on offer, buying is the second choice.
+          trial ? [styles.outline, { borderColor: colors.accent }] : [styles.primary, { backgroundColor: colors.accent }],
+          { opacity: !available || nothingToOffer ? 0.45 : pressed ? 0.88 : 1 },
+        ]}
       >
-        {phase.kind === "opening" ? <ActivityIndicator color={colors.onAccent} /> : (
-          <Text style={[styles.primaryText, { color: colors.onAccent }]}>
-            {!available ? "Pro is coming soon" : phase.kind === "waiting" ? "Waiting for payment…" : "Upgrade to Pro"}
+        {phase.kind === "opening" ? <ActivityIndicator color={trial ? colors.accent : colors.onAccent} /> : (
+          <Text style={[styles.primaryText, { color: trial ? colors.accent : colors.onAccent }]}>
+            {!available ? "Pro is coming soon" : phase.kind === "waiting" ? (onPro ? "Switching your plan…" : "Waiting for payment…") : onPro ? "Switch plan" : "Upgrade to Pro"}
           </Text>
         )}
       </Pressable>
@@ -210,6 +273,7 @@ const styles = StyleSheet.create({
   optionTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
   optionName: { fontSize: 13, fontWeight: "600" },
   optionPrice: { fontSize: 16, fontWeight: "700" },
+  optionIncludes: { fontSize: 12, lineHeight: 17, marginTop: 2 },
   optionBadge: { borderRadius: radii.pill, paddingHorizontal: 6, paddingVertical: 1 },
   optionBadgeText: { fontSize: 10, fontWeight: "700" },
   price: { fontSize: 20, fontWeight: "700" },
@@ -220,6 +284,8 @@ const styles = StyleSheet.create({
   done: { flexDirection: "row", alignItems: "center", gap: spacing.sm, borderRadius: radii.md, padding: spacing.sm },
   doneText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   primary: { minHeight: 48, borderRadius: radii.pill, alignItems: "center", justifyContent: "center" },
+  outline: { minHeight: 48, borderRadius: radii.pill, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  trialBlock: { gap: 6 },
   primaryText: { fontSize: 15, fontWeight: "700" },
   secondary: { alignItems: "center", paddingVertical: 4 },
   secondaryText: { fontSize: 14, fontWeight: "600" },

@@ -22,7 +22,7 @@ import { MemorySource, SupabaseMemorySource } from "./memory-source.js";
       useFactory: (connections: AgentConnectionStore, memories: MemorySource, plans: PlanService) =>
         new McpServer(connections, memories, {
           cloudSyncEnabled: (userId) => memories.cloudSyncEnabled(userId),
-          isPro: (userId) => plans.isPro(userId),
+          canUseAgents: (userId) => plans.can(userId, "agents"),
         }),
     },
   ],

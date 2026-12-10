@@ -44,6 +44,11 @@ export function nextCursor(current: string | null, rows: Array<{ server_updated_
 }
 
 /** PostgREST unique-violation (two devices created the same folder name). */
+/** The database refused the row for this plan (e.g. above its folder cap). */
+export function isPolicyRefusal(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "42501";
+}
+
 export function isUniqueViolation(error: { code?: string } | null | undefined): boolean {
   return error?.code === "23505";
 }

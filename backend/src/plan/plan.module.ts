@@ -3,6 +3,7 @@ import { PricingService, PricingStore, SupabasePricingStore } from "../pricing/p
 import { PlanController } from "./plan.controller.js";
 import { PlanService } from "./plan.service.js";
 import { SubscriptionStore, SupabaseSubscriptionStore } from "./subscription.store.js";
+import { SupabaseUsageStore, UsageStore } from "./usage.store.js";
 
 @Module({
   controllers: [PlanController],
@@ -11,6 +12,7 @@ import { SubscriptionStore, SupabaseSubscriptionStore } from "./subscription.sto
     PricingService,
     { provide: SubscriptionStore, useClass: SupabaseSubscriptionStore },
     { provide: PricingStore, useClass: SupabasePricingStore },
+    { provide: UsageStore, useClass: SupabaseUsageStore },
   ],
   exports: [PlanService, PricingService],
 })

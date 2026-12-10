@@ -1,4 +1,4 @@
-import { ProRequiredException } from "../plan/plan.service.js";
+import { LimitReachedException, ProRequiredException } from "../plan/plan.service.js";
 import { Logger } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
@@ -104,7 +104,13 @@ export type RecordingDeps = {
   };
   config: RecordingConfig;
   /** Pro checks; omitted in tests that don't care about plans. */
-  plans?: { isPro(userId: string): Promise<boolean> };
+  plans?: {
+    can(userId: string, feature: "bot"): Promise<boolean>;
+    /** Throws LimitReachedException when the plan's bot meetings are used up. */
+    assertUsage?(userId: string, metric: "bot_meetings", adding: number): Promise<void>;
+    /** Counts a sent bot once per key. */
+    recordUsage?(userId: string, metric: "bot_meetings", amount: number, key: string): Promise<void>;
+  };
   now?: () => Date;
 };
 
@@ -486,13 +492,28 @@ export class MeetingRecordingService {
       return missed;
     }
     // A bot scheduled while on Pro doesn't join after Pro ends.
-    if (!reconciling && this.deps.plans && !(await this.deps.plans.isPro(session.userId))) {
+    if (!reconciling && this.deps.plans && !(await this.deps.plans.can(session.userId, "bot"))) {
       return this.store.update(session.id, session.version, {
         captureState: "failed",
         captureError: "pro_required",
         leaseOwner: null,
         leaseUntil: null,
       });
+    }
+    // Nor once the plan's bot meetings for this period are used up.
+    if (!reconciling && this.deps.plans?.assertUsage) {
+      const limited = await this.deps.plans.assertUsage(session.userId, "bot_meetings", 1).then(() => false, (error: unknown) => {
+        if (error instanceof LimitReachedException) return true;
+        throw error;
+      });
+      if (limited) {
+        return this.store.update(session.id, session.version, {
+          captureState: "failed",
+          captureError: "limit_reached",
+          leaseOwner: null,
+          leaseUntil: null,
+        });
+      }
     }
     const leased = await this.store.update(session.id, session.version, {
       captureState: "dispatching",
@@ -558,7 +579,11 @@ export class MeetingRecordingService {
         leaseOwner: null,
         leaseUntil: null,
       });
-      if (updated) return updated;
+      if (updated) {
+        // One bot meeting per session, however many attempts it took.
+        await this.deps.plans?.recordUsage?.(updated.userId, "bot_meetings", 1, `bot:${updated.id}`);
+        return updated;
+      }
       current = await this.store.getSession(current.id);
     }
     return current;
@@ -962,7 +987,8 @@ export class MeetingRecordingService {
 
   private async assertMethodUsable(userId: string, method: RecordingMethod, deviceId: string | null): Promise<void> {
     if (method === "bot" && !this.provider) throw recordingErrors.botUnavailable();
-    if (method === "bot" && this.deps.plans && !(await this.deps.plans.isPro(userId))) throw new ProRequiredException("bot");
+    if (method === "bot" && this.deps.plans && !(await this.deps.plans.can(userId, "bot"))) throw new ProRequiredException("bot");
+    if (method === "bot") await this.deps.plans?.assertUsage?.(userId, "bot_meetings", 1);
     if (method === "desktop") {
       if (!this.config.desktopEnabled) throw recordingErrors.desktopUnavailable();
       if (!deviceId) throw recordingErrors.deviceRequired();

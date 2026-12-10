@@ -1,3 +1,4 @@
+import { LimitReachedException } from "../src/plan/plan.service.js";
 import { HttpException } from "@nestjs/common";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ProcessedConversation, ProcessingJobState, RecordingMeetingRef } from "../src/contracts.js";
@@ -87,7 +88,13 @@ let downloads: string[];
 const meeting: RecordingMeetingRef = { kind: "calendar", eventId: "evt_1" };
 const config: RecordingConfig = { ...recordingConfig({}), botEnabled: true, desktopEnabled: true };
 
-function build(overrides: Partial<RecordingConfig> = {}, plans?: { isPro(userId: string): Promise<boolean> }) {
+type PlansDep = {
+  can(userId: string, feature: "bot"): Promise<boolean>;
+  assertUsage?(userId: string, metric: "bot_meetings", adding: number): Promise<void>;
+  recordUsage?(userId: string, metric: "bot_meetings", amount: number, key: string): Promise<void>;
+};
+
+function build(overrides: Partial<RecordingConfig> = {}, plans?: PlansDep) {
   const resolver = new FakeResolver();
   resolver.meetings.set("evt_1", {
     occurrenceKey: "cal:evt_1",
@@ -697,7 +704,7 @@ describe("Pro gates on the meeting bot", () => {
   let pro: Set<string>;
   beforeEach(() => {
     pro = new Set();
-    build({}, { isPro: async (userId) => pro.has(userId) });
+    build({}, { can: async (userId, feature) => feature === "bot" && pro.has(userId) });
   });
 
   it("refuses to send or schedule a bot on Free", async () => {
@@ -731,6 +738,55 @@ describe("Pro gates on the meeting bot", () => {
     expect(session.captureError).toBe("pro_required");
   });
 
+});
+
+describe("bot meeting limits", () => {
+  let counted: Map<string, number>;
+  let limit: number;
+  beforeEach(() => {
+    counted = new Map();
+    limit = 1;
+    build({}, {
+      can: async () => true,
+      assertUsage: async (_userId, metric, adding) => {
+        if (counted.size + adding > limit) throw new LimitReachedException(metric, counted.size, limit);
+      },
+      recordUsage: async (_userId, _metric, amount, key) => { counted.set(key, amount); },
+    });
+  });
+
+  it("refuses a bot past the plan's bot_meetings", async () => {
+    await service.start(ALICE, meeting, { method: "bot", video: false, deviceId: null, idempotencyKey: "lim-1" });
+    await service.dispatchDue();
+    expect(counted.size).toBe(1);
+    await rejectsWith(service.setDefaultPreference(ALICE, { method: "bot", video: false, deviceId: null }), "limit_reached");
+  });
+
+  it("counts a bot once even if the request is retried", async () => {
+    limit = 5;
+    await service.start(ALICE, meeting, { method: "bot", video: false, deviceId: null, idempotencyKey: "lim-2" });
+    await service.start(ALICE, meeting, { method: "bot", video: false, deviceId: null, idempotencyKey: "lim-2" });
+    await service.dispatchDue();
+    await service.dispatchDue();
+    expect(counted.size).toBe(1);
+  });
+
+  it("doesn't send a scheduled bot once the limit is used up", async () => {
+    await service.setPreference(ALICE, meeting, { method: "bot", video: false, deviceId: null });
+    counted.set("bot:elsewhere", 1);
+    at("2026-11-11T10:29:05.000Z");
+    await service.dispatchDue();
+    expect(provider.bots.size).toBe(0);
+    const session = await onlySession();
+    expect(session.captureState).toBe("failed");
+    expect(session.captureError).toBe("limit_reached");
+  });
+
+  it("never limits recordings on this computer", async () => {
+    limit = 0;
+    await registerDesktop();
+    await expect(service.start(ALICE, { kind: "adhoc", title: "Now" }, { method: "desktop", video: false, deviceId: DEVICE, idempotencyKey: "desk-lim" })).resolves.toMatchObject({ method: "desktop" });
+  });
 });
 
 describe("steering a bot that is in the meeting", () => {

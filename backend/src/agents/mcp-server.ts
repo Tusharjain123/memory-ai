@@ -43,7 +43,8 @@ function isRequest(value: unknown): value is JsonRpcRequest {
 /** Checks done on every tool call, so revoking or turning off sync takes effect immediately. */
 export type AccessGate = {
   cloudSyncEnabled(userId: string): Promise<boolean>;
-  isPro(userId: string): Promise<boolean>;
+  /** The user's plan includes MCP connections. */
+  canUseAgents(userId: string): Promise<boolean>;
 };
 
 export class McpServer {
@@ -118,7 +119,7 @@ export class McpServer {
 
   private async callTool(name: string, args: unknown, connection: AgentConnection): Promise<ToolResult> {
     const userId = connection.userId;
-    const [syncOn, pro] = await Promise.all([this.gate.cloudSyncEnabled(userId), this.gate.isPro(userId)]);
+    const [syncOn, pro] = await Promise.all([this.gate.cloudSyncEnabled(userId), this.gate.canUseAgents(userId)]);
     if (!syncOn) {
       return toolResult({
         status: "cloud_sync_off",
