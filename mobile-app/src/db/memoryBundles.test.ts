@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   applyBundle,
   buildBundle,
+  clearDirty,
   contentHash,
+  forgetAllSynced,
+  listDirtyMemories,
   isMemoryBundle,
   remoteMemoryRow,
   type BundleDb,
@@ -154,5 +157,90 @@ describe("remoteMemoryRow", () => {
     expect(deleted.schema_version).toBe(1);
     expect(deleted).toMatchObject({ payload: null, deleted_at: "t" });
     expect(live).toMatchObject({ deleted_at: null, schema_version: 1 });
+  });
+});
+
+describe("same memory saved on two devices", () => {
+  it("merges into the one local memory instead of duplicating it", async () => {
+    const phone = openDb();
+    const laptop = openDb();
+    // Both saved the same delivery, so both have the same (deterministic) id.
+    await seed(phone, "shared-id");
+    await seed(laptop, "shared-id", null);
+    await phone.runAsync("UPDATE conversations SET title='Phone title' WHERE id='shared-id'");
+
+    await applyBundle(laptop, (await buildBundle(phone, "shared-id"))!);
+
+    expect(await laptop.getAllAsync("SELECT id, title FROM conversations")).toEqual([{ id: "shared-id", title: "Phone title" }]);
+    expect(await laptop.getAllAsync("SELECT id FROM transcript_segments")).toHaveLength(1);
+    expect(await laptop.getAllAsync("SELECT id FROM commitments")).toHaveLength(1);
+  });
+});
+
+describe("memory change tracking", () => {
+  async function dirtyIds(db: BundleDb) {
+    return (await listDirtyMemories(db)).map((mark) => mark.conversationId);
+  }
+
+  async function settle(db: BundleDb) {
+    for (const mark of await listDirtyMemories(db)) await clearDirty(db, mark);
+  }
+
+  it("marks a memory when it or any row of its bundle changes", async () => {
+    const db = openDb();
+    await seed(db, "conv-1");
+    await seed(db, "conv-2");
+    expect(await dirtyIds(db)).toEqual(["conv-1", "conv-2"]);
+    await settle(db);
+    expect(await dirtyIds(db)).toEqual([]);
+
+    await db.runAsync("UPDATE transcript_segments SET clean_text='Hi.' WHERE conversation_id='conv-2'");
+    expect(await dirtyIds(db)).toEqual(["conv-2"]);
+    await settle(db);
+    await db.runAsync("UPDATE conversations SET title='Renamed' WHERE id='conv-1'");
+    await db.runAsync("DELETE FROM memory_reviews WHERE conversation_id='conv-2'");
+    expect(await dirtyIds(db)).toEqual(["conv-1", "conv-2"]);
+  });
+
+  it("marks every memory that mentions a person whose shared details change", async () => {
+    const db = openDb();
+    await seed(db, "conv-1");
+    await seed(db, "conv-2");
+    await settle(db);
+
+    // Device-local only: no upload needed.
+    await db.runAsync("UPDATE people SET last_interaction_at='2026-12-01' WHERE id='person-priya'");
+    expect(await dirtyIds(db)).toEqual([]);
+
+    await db.runAsync("UPDATE people SET name='Priya K' WHERE id='person-priya'");
+    expect(await dirtyIds(db)).toEqual(["conv-1", "conv-2"]);
+    await settle(db);
+    await db.runAsync("INSERT INTO person_aliases (person_id,alias,created_at) VALUES ('person-priya','PKay',?)", T0);
+    expect(await dirtyIds(db)).toEqual(["conv-1", "conv-2"]);
+  });
+
+  it("keeps a mark that was rewritten after the pass read it", async () => {
+    const db = openDb();
+    await seed(db, "conv-1");
+    const [seen] = await listDirtyMemories(db);
+    await db.runAsync("UPDATE conversations SET summary='Edited mid-upload' WHERE id='conv-1'");
+    await clearDirty(db, seen!);
+    expect(await dirtyIds(db)).toEqual(["conv-1"]);
+  });
+
+  it("marks everything again after an account switch", async () => {
+    const db = openDb();
+    await seed(db, "conv-1");
+    await settle(db);
+    await forgetAllSynced(db);
+    expect(await dirtyIds(db)).toEqual(["conv-1"]);
+  });
+
+  it("covers every shared people column (update the trigger when people gains one)", async () => {
+    const db = openDb();
+    const columns = (await db.getAllAsync<{ name: string }>("PRAGMA table_info(people)")).map((row) => row.name).sort();
+    expect(columns).toEqual(
+      ["email", "id", "is_placeholder", "last_interaction_at", "name", "notes", "phone", "relationship", "updated_at"],
+    );
   });
 });

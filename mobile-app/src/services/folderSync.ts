@@ -20,12 +20,15 @@ import { useAuthStore } from "../store/useAuthStore";
 import { isPolicyRefusal, isUniqueViolation, nextCursor } from "./folderSyncMerge";
 import { fetchCloudSyncEnabled } from "./profileSync";
 import { getSupabase } from "./supabase";
+import { runWithWatchdog, type SyncWatchdog } from "./syncWatchdog";
 
 const ACCOUNT_KEY = "folders.account_id";
 const FOLDER_CURSOR_KEY = "folders.cursor";
 const LINK_CURSOR_KEY = "folder_links.cursor";
 const PULL_PAGE = 500;
 const DEBOUNCE_MS = 2_000;
+/** A pass that makes no progress this long is aborted, so the next one can run. */
+const STALL_MS = 60_000;
 
 export type FolderSyncResult = { status: "skipped" | "off" | "synced"; pushed: number; pulled: number };
 
@@ -39,45 +42,47 @@ export async function resetFolderSyncCursors(): Promise<void> {
 
 /** Push dirty folders/links, then pull newer cloud rows. Runs only when opted in. */
 export function syncFolders(): Promise<FolderSyncResult> {
-  inFlight ??= runSync().finally(() => {
+  inFlight ??= runWithWatchdog(runSync, STALL_MS).finally(() => {
     inFlight = null;
   });
   return inFlight;
 }
 
-async function runSync(): Promise<FolderSyncResult> {
+async function runSync(watchdog: SyncWatchdog): Promise<FolderSyncResult> {
   const supabase = getSupabase();
-  const { userId, status, patch } = useAuthStore.getState();
+  const { userId, status, setSyncChannel } = useAuthStore.getState();
   if (!supabase || status !== "signedIn" || !userId) return { status: "skipped", pushed: 0, pulled: 0 };
   // The flag is re-read from the server before every push.
-  if (!(await fetchCloudSyncEnabled())) return { status: "off", pushed: 0, pulled: 0 };
+  if (!(await fetchCloudSyncEnabled(watchdog.signal))) return { status: "off", pushed: 0, pulled: 0 };
+  watchdog.touch();
 
-  patch({ syncing: true, syncError: null });
+  setSyncChannel("folders", { syncing: true, error: null });
   try {
     if ((await getSyncState(ACCOUNT_KEY)) !== userId) {
       await resetFolderSyncCursors();
       await markAllFoldersDirty();
       await setSyncState(ACCOUNT_KEY, userId);
     }
-    const pushed = (await pushFolders(userId)) + (await pushLinks(userId));
-    const pulled = await pull();
+    const pushed = (await pushFolders(userId, watchdog)) + (await pushLinks(userId, watchdog));
+    const pulled = await pull(watchdog);
     await purgeSyncedTombstones();
-    patch({ lastSyncedAt: new Date().toISOString() });
+    setSyncChannel("folders", { lastSyncedAt: new Date().toISOString() });
     return { status: "synced", pushed, pulled };
   } catch (cause) {
-    patch({ syncError: cause instanceof Error ? cause.message : "Sync failed" });
+    setSyncChannel("folders", { error: cause instanceof Error ? cause.message : "Sync failed" });
     throw cause;
   } finally {
-    patch({ syncing: false });
+    setSyncChannel("folders", { syncing: false });
   }
 }
 
-async function pushFolders(userId: string): Promise<number> {
+async function pushFolders(userId: string, { signal, touch }: SyncWatchdog): Promise<number> {
   const supabase = getSupabase()!;
   const rows = await listDirtyFolders();
   if (!rows.length) return 0;
   const toRemote = (row: FolderSyncRow) => ({ ...row, user_id: userId });
-  const { error } = await supabase.from("folders").upsert(rows.map(toRemote), { onConflict: "id" });
+  const { error } = await supabase.from("folders").upsert(rows.map(toRemote), { onConflict: "id" }).abortSignal(signal);
+  touch();
   if (!error) {
     await markFoldersClean(rows);
     return rows.length;
@@ -89,7 +94,8 @@ async function pushFolders(userId: string): Promise<number> {
   for (const row of rows) {
     let attempt = row;
     for (let tries = 0; tries < 3; tries += 1) {
-      const result = await supabase.from("folders").upsert(toRemote(attempt), { onConflict: "id" });
+      const result = await supabase.from("folders").upsert(toRemote(attempt), { onConflict: "id" }).abortSignal(signal);
+      touch();
       if (!result.error) {
         await markFoldersClean([attempt]);
         pushed += 1;
@@ -105,14 +111,16 @@ async function pushFolders(userId: string): Promise<number> {
   return pushed;
 }
 
-async function pushLinks(userId: string): Promise<number> {
+async function pushLinks(userId: string, { signal, touch }: SyncWatchdog): Promise<number> {
   const supabase = getSupabase()!;
   const rows = await listDirtyFolderLinks();
   if (!rows.length) return 0;
   const toRemote = (row: FolderLinkSyncRow) => ({ ...row, user_id: userId });
   const { error } = await supabase
     .from("folder_recordings")
-    .upsert(rows.map(toRemote), { onConflict: "folder_id,conversation_id" });
+    .upsert(rows.map(toRemote), { onConflict: "folder_id,conversation_id" })
+    .abortSignal(signal);
+  touch();
   if (!error) {
     await markFolderLinksClean(rows);
     return rows.length;
@@ -122,7 +130,9 @@ async function pushLinks(userId: string): Promise<number> {
   for (const row of rows) {
     const result = await supabase
       .from("folder_recordings")
-      .upsert(toRemote(row), { onConflict: "folder_id,conversation_id" });
+      .upsert(toRemote(row), { onConflict: "folder_id,conversation_id" })
+      .abortSignal(signal);
+    touch();
     if (!result.error) {
       await markFolderLinksClean([row]);
       pushed += 1;
@@ -131,7 +141,7 @@ async function pushLinks(userId: string): Promise<number> {
   return pushed;
 }
 
-async function pull(): Promise<number> {
+async function pull({ signal, touch }: SyncWatchdog): Promise<number> {
   const supabase = getSupabase()!;
   let pulled = 0;
 
@@ -141,10 +151,12 @@ async function pull(): Promise<number> {
       .from("folders")
       .select("id,name,created_at,updated_at,deleted_at,server_updated_at")
       .order("server_updated_at", { ascending: true })
-      .limit(PULL_PAGE);
+      .limit(PULL_PAGE)
+      .abortSignal(signal);
     if (folderCursor) query = query.gt("server_updated_at", folderCursor);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
+    touch();
     const rows = (data ?? []) as Array<FolderSyncRow & { server_updated_at: string }>;
     pulled += await applyRemoteFolders(rows);
     folderCursor = nextCursor(folderCursor, rows);
@@ -158,10 +170,12 @@ async function pull(): Promise<number> {
       .from("folder_recordings")
       .select("folder_id,conversation_id,added_at,updated_at,deleted_at,server_updated_at")
       .order("server_updated_at", { ascending: true })
-      .limit(PULL_PAGE);
+      .limit(PULL_PAGE)
+      .abortSignal(signal);
     if (linkCursor) query = query.gt("server_updated_at", linkCursor);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
+    touch();
     const rows = (data ?? []) as Array<FolderLinkSyncRow & { server_updated_at: string }>;
     pulled += await applyRemoteFolderLinks(rows);
     linkCursor = nextCursor(linkCursor, rows);

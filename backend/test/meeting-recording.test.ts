@@ -2,7 +2,7 @@ import { LimitReachedException } from "../src/plan/plan.service.js";
 import { HttpException } from "@nestjs/common";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ProcessedConversation, ProcessingJobState, RecordingMeetingRef } from "../src/contracts.js";
-import { parseGenericWebhook, SimulatedBotProvider, type BotEvent } from "../src/meetings/bot-provider.js";
+import { parseGenericWebhook, SimulatedBotProvider, type BotEvent, type BotProvider } from "../src/meetings/bot-provider.js";
 import {
   MeetingRecordingService,
   recordingConfig,
@@ -410,14 +410,59 @@ describe("provider events", () => {
     expect(second).toEqual(first);
     expect(first.jobId).toBe(jobId);
 
-    expect(provider.deleted.has(session.botId!)).toBe(false); // kept until the device has it
     await service.acknowledge(ALICE, session.id, jobId);
-    expect(provider.deleted.has(session.botId!)).toBe(true); // then the bot service's audio goes
     const again = await service.acknowledge(ALICE, session.id, jobId);
     expect(again.delivery.state).toBe("acknowledged");
-    expect(removed).toEqual([jobId]);
-    await rejectsWith(service.result(ALICE, session.id), "result_expired");
     await rejectsWith(service.acknowledge(ALICE, session.id, processingJobIdFor(session.id, 9)), "stale_attempt");
+
+    // One device saying "saved" doesn't delete the only copies: still readable, media kept.
+    expect(provider.deleted.has(session.botId!)).toBe(false);
+    expect(removed).toEqual([]);
+    expect(await service.result(ALICE, session.id)).toEqual(first);
+    expect(await service.purgeAcknowledged()).toBe(0);
+
+    // After the retention window the sweep deletes both, once.
+    at(new Date(clock.getTime() + config.ackRetentionMs + 1_000).toISOString());
+    expect(await service.purgeAcknowledged()).toBe(1);
+    expect(provider.deleted.has(session.botId!)).toBe(true);
+    expect(removed).toEqual([jobId]);
+    expect(await service.purgeAcknowledged()).toBe(0);
+    await rejectsWith(service.result(ALICE, session.id), "result_expired");
+    expect((await service.acknowledge(ALICE, session.id, jobId)).delivery.state).toBe("acknowledged");
+  });
+
+  it("keeps media for another pass when the provider can't delete it yet", async () => {
+    const session = await recordingSession();
+    await service.handleProviderEvent(event(session, "recording", "e1"));
+    await service.handleProviderEvent(event(session, "ended", "e2"));
+    const jobId = processingJobIdFor(session.id, 1);
+    processing.complete(jobId);
+    await service.acknowledge(ALICE, session.id, jobId);
+    at(new Date(clock.getTime() + config.ackRetentionMs + 1_000).toISOString());
+    const original = provider.deleteMedia.bind(provider);
+    provider.deleteMedia = async () => { throw new Error("provider down"); };
+    await service.purgeAcknowledged();
+    expect((await store.getSession(session.id))?.mediaPurgedAt).toBeNull();
+    provider.deleteMedia = original;
+    await service.purgeAcknowledged();
+    expect((await store.getSession(session.id))?.mediaPurgedAt).not.toBeNull();
+    expect(provider.deleted.has(session.botId!)).toBe(true);
+  });
+
+  it("leaves bot media to a backend that has the bot provider", async () => {
+    const session = await recordingSession();
+    await service.handleProviderEvent(event(session, "recording", "e1"));
+    await service.handleProviderEvent(event(session, "ended", "e2"));
+    const jobId = processingJobIdFor(session.id, 1);
+    processing.complete(jobId);
+    await service.acknowledge(ALICE, session.id, jobId);
+    at(new Date(clock.getTime() + config.ackRetentionMs + 1_000).toISOString());
+
+    // e.g. a developer machine with RECORDING_BOT_PROVIDER=off sharing the database.
+    (service as unknown as { provider: BotProvider | null }).provider = null;
+    await service.purgeAcknowledged();
+    expect((await store.getSession(session.id))?.mediaPurgedAt).toBeNull();
+    expect(removed).toEqual([]);
   });
 
   it("deletes media and ignores late callbacks for a deleted session", async () => {
@@ -454,6 +499,74 @@ describe("provider events", () => {
     await service.handleProviderEvent(event(session, "ended", "e2"));
     expect((await store.getSession(session.id))?.captureState).toBe("captured");
     expect(processing.enqueued).toHaveLength(1);
+  });
+});
+
+describe("recovering from lost provider callbacks", () => {
+  async function quietBot() {
+    await startBot();
+    const session = await onlySession();
+    provider.artifacts.set(session.botId!, {
+      kind: "transcript",
+      transcript: SimulatedBotProvider.sampleTranscript("Weekly sync"),
+      expiresAt: null,
+    });
+    return session;
+  }
+  const later = (minutes: number) => at(new Date(clock.getTime() + minutes * 60_000).toISOString());
+
+  it("processes a bot that recorded and ended though only 'joining' ever arrived", async () => {
+    const session = await quietBot();
+    await service.handleProviderEvent(event(session, "joining", "e1"));
+    provider.snapshots.set(session.botId!, { status: "ended", recorded: true, reason: null });
+
+    later(5);
+    expect(await service.reconcileBots()).toBe(0); // not quiet long enough yet
+    later(10);
+    expect(await service.reconcileBots()).toBe(2); // recording, then ended
+    expect(await store.getSession(session.id)).toMatchObject({ captureState: "captured", processingState: "queued" });
+    expect(processing.enqueued).toHaveLength(1);
+
+    later(30);
+    expect(await service.reconcileBots()).toBe(0); // terminal: no longer a candidate
+  });
+
+  it("captures a stopped bot whose 'ended' callback was lost", async () => {
+    const session = await quietBot();
+    await service.handleProviderEvent(event(session, "recording", "e1"));
+    await service.stop(ALICE, session.id);
+    provider.snapshots.set(session.botId!, { status: "ended", recorded: true, reason: null });
+    later(11);
+    await service.reconcileBots();
+    expect((await store.getSession(session.id))?.captureState).toBe("captured");
+    expect(processing.enqueued).toHaveLength(1);
+  });
+
+  it("fails a bot that ended without ever recording, and leaves live bots alone", async () => {
+    const session = await quietBot();
+    provider.snapshots.set(session.botId!, { status: "joining", recorded: false, reason: null });
+    later(11);
+    await service.reconcileBots();
+    expect((await store.getSession(session.id))?.captureState).toBe("connecting");
+
+    provider.snapshots.set(session.botId!, { status: "ended", recorded: false, reason: "admission_denied" });
+    later(6); // past the per-session polling gap
+    await service.reconcileBots();
+    expect(await store.getSession(session.id)).toMatchObject({ captureState: "failed", captureError: "admission_denied" });
+    expect(processing.enqueued).toHaveLength(0);
+  });
+
+  it("asks the provider about a quiet bot at most every few minutes", async () => {
+    const session = await quietBot();
+    let calls = 0;
+    provider.getBotStatus = async () => { calls += 1; return { status: "recording", recorded: true, reason: null }; };
+    later(11);
+    await service.reconcileBots();
+    expect((await store.getSession(session.id))?.captureState).toBe("recording");
+    later(11);
+    await service.reconcileBots();
+    await service.reconcileBots();
+    expect(calls).toBe(2);
   });
 });
 
@@ -619,6 +732,26 @@ describe("delivery target", () => {
       method: "desktop", video: false, deviceId: DEVICE, requestingDeviceId: PHONE, idempotencyKey: "desk-target-1",
     });
     expect(view.deliverToDeviceId).toBe(DEVICE);
+  });
+
+  it("opens an unsaved recording to any device after the grace period", async () => {
+    await service.start(ALICE, meeting, {
+      method: "bot", video: false, deviceId: null, requestingDeviceId: PHONE, idempotencyKey: "bot-grace-1",
+    });
+    const session = await onlySession();
+    await service.handleProviderEvent(event(session, "recording", "e1"));
+    provider.artifacts.set(session.botId!, { kind: "transcript", transcript: SimulatedBotProvider.sampleTranscript("x"), expiresAt: null });
+    await service.handleProviderEvent(event(session, "ended", "e2"));
+    processing.complete(processingJobIdFor(session.id, 1));
+    expect((await service.get(ALICE, session.id)).deliverToDeviceId).toBe(PHONE); // settles "complete"
+
+    at(new Date(clock.getTime() + config.deliveryGraceMs - 1_000).toISOString());
+    expect((await service.get(ALICE, session.id)).deliverToDeviceId).toBe(PHONE);
+    at(new Date(clock.getTime() + 2_000).toISOString());
+    expect((await service.list(ALICE)).find((item) => item.id === session.id)?.deliverToDeviceId).toBeNull();
+
+    await service.acknowledge(ALICE, session.id, processingJobIdFor(session.id, 1));
+    expect((await service.get(ALICE, session.id)).deliverToDeviceId).toBe(PHONE); // saved: back to the record
   });
 
   it("leaves older clients' recordings for any device", async () => {

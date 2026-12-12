@@ -284,4 +284,29 @@ export async function forgetSynced(db: BundleDb, id: string): Promise<void> {
 /** After an account switch or a cloud wipe: treat every memory as never uploaded. */
 export async function forgetAllSynced(db: BundleDb): Promise<void> {
   await db.runAsync("DELETE FROM memory_sync");
+  await markAllDirty(db);
+}
+
+// --- Change tracking (triggers in MIGRATION_19 keep memory_dirty current) ------
+
+export type DirtyMark = { conversationId: string; token: string };
+
+/** Memories changed since a pass last looked at them. */
+export async function listDirtyMemories(db: BundleDb): Promise<DirtyMark[]> {
+  const rows = await db.getAllAsync<{ conversation_id: string; token: string }>(
+    "SELECT conversation_id, token FROM memory_dirty ORDER BY conversation_id",
+  );
+  return rows.map((row) => ({ conversationId: row.conversation_id, token: row.token }));
+}
+
+/** Clears a mark only if nothing wrote to the memory since it was read. */
+export async function clearDirty(db: BundleDb, mark: DirtyMark): Promise<void> {
+  await db.runAsync("DELETE FROM memory_dirty WHERE conversation_id=? AND token=?", mark.conversationId, mark.token);
+}
+
+export async function markAllDirty(db: BundleDb): Promise<void> {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO memory_dirty (conversation_id, token)
+     SELECT id, lower(hex(randomblob(8))) FROM conversations`,
+  );
 }

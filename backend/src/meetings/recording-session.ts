@@ -44,6 +44,11 @@ export type RecordingSession = {
   processingError: string | null;
 
   deliveryState: RecordingDeliveryState;
+  /**
+   * When the retained result and bot media were deleted, after the device
+   * acknowledged and the retention window passed. Null: still retained.
+   */
+  mediaPurgedAt: string | null;
 
   version: number;
   createdAt: string;

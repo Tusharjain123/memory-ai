@@ -33,6 +33,15 @@ export type BotArtifact =
       speakerTurns?: SpeakerTurn[];
     };
 
+/** A bot's state read straight from the provider, for when callbacks were lost. */
+export type BotSnapshot = {
+  /** Null while the provider is between reportable states (leaving, post-processing). */
+  status: BotStatus | null;
+  /** The bot recorded at some point, so an "ended" bot has media to process. */
+  recorded: boolean;
+  reason: string | null;
+};
+
 export type CreateBotInput = {
   externalKey: string;
   meetingUrl: string;
@@ -67,6 +76,8 @@ export interface BotProvider {
   setRecordingPaused?(botId: string, paused: boolean): Promise<void>;
   /** Whether capture is paused right now, read live from the provider. */
   isRecordingPaused?(botId: string): Promise<boolean>;
+  /** Current state from the provider (null: unknown bot). Used to recover from lost callbacks. */
+  getBotStatus?(botId: string): Promise<BotSnapshot | null>;
   /** Null while the provider is still preparing media. */
   getArtifact(botId: string): Promise<BotArtifact | null>;
   deleteMedia(botId: string): Promise<void>;
@@ -156,6 +167,12 @@ export class SimulatedBotProvider implements BotProvider {
   }
 
   readonly paused = new Set<string>();
+  /** What getBotStatus reports per bot; tests set it to mimic a provider whose callbacks were lost. */
+  readonly snapshots = new Map<string, BotSnapshot>();
+
+  async getBotStatus(botId: string): Promise<BotSnapshot | null> {
+    return this.snapshots.get(botId) ?? null;
+  }
 
   async setRecordingPaused(botId: string, paused: boolean): Promise<void> {
     if (paused) this.paused.add(botId);

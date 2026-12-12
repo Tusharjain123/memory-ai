@@ -74,3 +74,11 @@ Backend settings for the bot:
 | `RECORDING_ARTIFACT_INTERNAL_HOSTS` | `seaweedfs` (plain http allowed only for this private name) |
 
 Each bot is a full Chromium (about 1–2 GB of memory); this server fits roughly 4–6 at once.
+
+Bots actually run on the x86 worker (`10.0.0.108`, reached via `ssh -J ubuntu@api.tryreweave.app`,
+files: `./bot-worker/`, deployed to `~/reweave/attendee/` there). It runs two Celery workers:
+`attendee-worker` (bots, queue `celery`) and `attendee-webhooks` (webhook delivery, queue
+`webhooks`). Keep `DELIVER_WEBHOOK_CELERY_QUEUE=webhooks` and the Redis `visibility_timeout`
+(`CELERY_BROKER_TRANSPORT_OPTIONS`) identical in both compose files: a bot task stays unacked for
+the whole meeting, and with the 1-hour default Redis re-delivered it mid-meeting, filling the
+worker so webhooks (including "ended") were never sent.

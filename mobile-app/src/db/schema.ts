@@ -1,5 +1,5 @@
 export const DATABASE_NAME = "memory-ai.db";
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 export const MIGRATION_1 = `
 PRAGMA journal_mode = WAL;
@@ -543,4 +543,144 @@ CREATE INDEX IF NOT EXISTS idx_commitments_remind ON commitments(remind_at);
 export const MIGRATION_18 = `
 ALTER TABLE pending_recordings ADD COLUMN error_kind TEXT;
 ALTER TABLE pending_recordings ADD COLUMN resume_json TEXT;
+`;
+
+/**
+ * Memory sync change tracking: triggers mark a memory dirty whenever any row
+ * its cloud bundle is built from changes, so a sync pass rebuilds only those
+ * instead of every memory. The token changes on every write, letting a pass
+ * clear only marks it has seen (a write during the upload stays dirty).
+ * Existing memories start dirty: the first pass after upgrading is a full check.
+ */
+export const MIGRATION_19 = `
+CREATE TABLE IF NOT EXISTS memory_dirty (
+  conversation_id TEXT PRIMARY KEY NOT NULL,
+  token TEXT NOT NULL
+);
+INSERT OR REPLACE INTO memory_dirty (conversation_id, token)
+  SELECT id, lower(hex(randomblob(8))) FROM conversations;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_conversations_ins AFTER INSERT ON conversations BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_conversations_upd AFTER UPDATE ON conversations BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_transcript_segments_ins AFTER INSERT ON transcript_segments BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_transcript_segments_upd AFTER UPDATE ON transcript_segments BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_transcript_segments_del AFTER DELETE ON transcript_segments BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_decisions_ins AFTER INSERT ON decisions BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_decisions_upd AFTER UPDATE ON decisions BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_decisions_del AFTER DELETE ON decisions BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_action_items_ins AFTER INSERT ON action_items BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_action_items_upd AFTER UPDATE ON action_items BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_action_items_del AFTER DELETE ON action_items BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_commitments_ins AFTER INSERT ON commitments BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_commitments_upd AFTER UPDATE ON commitments BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_commitments_del AFTER DELETE ON commitments BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_person_memories_ins AFTER INSERT ON person_memories BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_person_memories_upd AFTER UPDATE ON person_memories BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_person_memories_del AFTER DELETE ON person_memories BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_conversation_people_ins AFTER INSERT ON conversation_people BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_conversation_people_upd AFTER UPDATE ON conversation_people BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_conversation_people_del AFTER DELETE ON conversation_people BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_embeddings_ins AFTER INSERT ON embeddings BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_embeddings_upd AFTER UPDATE ON embeddings BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_embeddings_del AFTER DELETE ON embeddings BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_memory_reviews_ins AFTER INSERT ON memory_reviews BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_memory_reviews_upd AFTER UPDATE ON memory_reviews BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (NEW.conversation_id, lower(hex(randomblob(8))));
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_memory_reviews_del AFTER DELETE ON memory_reviews BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token) VALUES (OLD.conversation_id, lower(hex(randomblob(8))));
+END;
+-- A person's details travel inside every memory that mentions them. Only
+-- last_interaction_at is device-local, so its updates alone don't count.
+CREATE TRIGGER IF NOT EXISTS memory_dirty_people_upd AFTER UPDATE ON people
+WHEN NOT (NEW.id IS OLD.id AND NEW.name IS OLD.name AND NEW.relationship IS OLD.relationship
+  AND NEW.email IS OLD.email AND NEW.phone IS OLD.phone AND NEW.notes IS OLD.notes
+  AND NEW.updated_at IS OLD.updated_at AND NEW.is_placeholder IS OLD.is_placeholder)
+BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token)
+    SELECT conversation_id, lower(hex(randomblob(8))) FROM (
+      SELECT conversation_id FROM conversation_people WHERE person_id = NEW.id
+      UNION SELECT conversation_id FROM person_memories WHERE person_id = NEW.id
+      UNION SELECT conversation_id FROM commitments WHERE owner_person_id = NEW.id OR counterparty_person_id = NEW.id
+    );
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_person_aliases_ins AFTER INSERT ON person_aliases BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token)
+    SELECT conversation_id, lower(hex(randomblob(8))) FROM (
+      SELECT conversation_id FROM conversation_people WHERE person_id = NEW.person_id
+      UNION SELECT conversation_id FROM person_memories WHERE person_id = NEW.person_id
+      UNION SELECT conversation_id FROM commitments WHERE owner_person_id = NEW.person_id OR counterparty_person_id = NEW.person_id
+    );
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_person_aliases_upd AFTER UPDATE ON person_aliases BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token)
+    SELECT conversation_id, lower(hex(randomblob(8))) FROM (
+      SELECT conversation_id FROM conversation_people WHERE person_id = NEW.person_id
+      UNION SELECT conversation_id FROM person_memories WHERE person_id = NEW.person_id
+      UNION SELECT conversation_id FROM commitments WHERE owner_person_id = NEW.person_id OR counterparty_person_id = NEW.person_id
+    );
+END;
+CREATE TRIGGER IF NOT EXISTS memory_dirty_person_aliases_del AFTER DELETE ON person_aliases BEGIN
+  INSERT OR REPLACE INTO memory_dirty (conversation_id, token)
+    SELECT conversation_id, lower(hex(randomblob(8))) FROM (
+      SELECT conversation_id FROM conversation_people WHERE person_id = OLD.person_id
+      UNION SELECT conversation_id FROM person_memories WHERE person_id = OLD.person_id
+      UNION SELECT conversation_id FROM commitments WHERE owner_person_id = OLD.person_id OR counterparty_person_id = OLD.person_id
+    );
+END;
 `;

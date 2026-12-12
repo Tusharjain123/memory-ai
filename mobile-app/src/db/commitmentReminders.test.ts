@@ -42,7 +42,7 @@ describe("promise reminders", () => {
   it("migrates with reminder columns", async () => {
     const { getDatabase } = await import("./database");
     const db = await getDatabase();
-    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(18);
+    expect((await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version"))?.user_version).toBe(19);
     const columns = (await db.getAllAsync<{ name: string }>("PRAGMA table_info(commitments)")).map((column) => column.name);
     expect(columns).toEqual(expect.arrayContaining(["remind_at", "reminded_at"]));
   });

@@ -7,6 +7,7 @@ import {
   type BotArtifact,
   type BotEvent,
   type BotProvider,
+  type BotSnapshot,
   type BotStatus,
   type CreateBotInput,
 } from "./bot-provider.js";
@@ -119,6 +120,7 @@ type AttendeeBot = {
   recording_state?: string;
   deduplication_key?: string | null;
   metadata?: Record<string, unknown> | null;
+  events?: Array<{ type?: string; sub_type?: string | null }> | null;
 };
 
 /** Attendee states → our five. Null means "no change worth reporting". */
@@ -321,6 +323,26 @@ export class AttendeeBotProvider implements BotProvider {
     if (!response.ok) return false;
     const bot = (await response.json()) as AttendeeBot;
     return bot.state === "joined_recording_paused";
+  }
+
+  async getBotStatus(botId: string): Promise<BotSnapshot | null> {
+    const response = await this.call("GET", `/api/v1/bots/${encodeURIComponent(botId)}`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Attendee get bot returned ${response.status}`);
+    const bot = (await response.json()) as AttendeeBot;
+    const events = Array.isArray(bot.events) ? bot.events : [];
+    const status = mapAttendeeState(bot.state);
+    const recorded =
+      bot.state.startsWith("joined_recording") && bot.state !== "joined_recording_permission_denied" ||
+      events.some((item) => item.type === "recording_permission_granted") ||
+      bot.recording_state === "complete" ||
+      bot.recording_state === "in_progress";
+    const last = [...events].reverse().find((item) => item.type && item.type !== "post_processing_completed");
+    return {
+      status,
+      recorded,
+      reason: status === "failed" || status === "ended" ? mapReason(bot.state, last?.type, last?.sub_type) : null,
+    };
   }
 
   async getArtifact(botId: string): Promise<BotArtifact | null> {

@@ -61,6 +61,12 @@ export type RecordingConfig = {
   deviceOnlineMs: number;
   /** Assumed length when the calendar gives no end time. */
   defaultMeetingMs: number;
+  /** How long the result and bot media are kept after a device acknowledges. */
+  ackRetentionMs: number;
+  /** After this long unsaved, a finished recording may go to any of the user's devices. */
+  deliveryGraceMs: number;
+  /** A bot session this long without an update is checked with the provider directly. */
+  botReconcileAfterMs: number;
 };
 
 /**
@@ -86,6 +92,9 @@ export function recordingConfig(env: NodeJS.ProcessEnv = process.env): Recording
     maxDispatchTries: 5,
     deviceOnlineMs: 90_000,
     defaultMeetingMs: 2 * 60 * 60_000,
+    ackRetentionMs: num(env.RECORDING_ACK_RETENTION_HOURS, 24) * 60 * 60_000,
+    deliveryGraceMs: num(env.RECORDING_DELIVERY_GRACE_MIN, 15) * 60_000,
+    botReconcileAfterMs: num(env.RECORDING_BOT_RECONCILE_MIN, 10) * 60_000,
   };
 }
 
@@ -120,6 +129,8 @@ const CAS_RETRIES = 5;
 /** A processing intent this old without a job is not re-enqueued (its result window may be gone). */
 const PROCESSING_RECOVERY_WINDOW_MS = 60 * 60_000;
 const EXPIRED_JOB = /expired or was not found/;
+/** Per session, the provider is asked at most this often while a bot stays quiet. */
+const BOT_RECONCILE_EVERY_MS = 5 * 60_000;
 
 /**
  * One flow for every recording method: preference → session → capture
@@ -133,6 +144,8 @@ export class MeetingRecordingService {
   private readonly config: RecordingConfig;
   private readonly now: () => Date;
   readonly workerId = `worker_${randomUUID()}`;
+  /** Last provider check per session (this instance only; it just spaces out polling). */
+  private readonly lastBotCheck = new Map<string, number>();
 
   constructor(private readonly deps: RecordingDeps) {
     this.store = deps.store;
@@ -397,7 +410,9 @@ export class MeetingRecordingService {
   /** Reads the memory without consuming it; the device acknowledges after saving. */
   async result(userId: string, sessionId: string): Promise<{ jobId: string; result: ProcessedConversation }> {
     const session = await this.owned(userId, sessionId);
-    if (session.deliveryState === "acknowledged") throw recordingErrors.resultExpired();
+    // Still readable after an acknowledgement until the retention sweep deletes it,
+    // so a device whose save went wrong (or another device) can fetch it again.
+    if (session.deliveryState === "acknowledged" && session.mediaPurgedAt) throw recordingErrors.resultExpired();
     if (!session.processingJobId) throw recordingErrors.resultNotReady();
     const state = await this.deps.processing.peekState(session.processingJobId);
     await this.syncProcessing(session, state);
@@ -414,19 +429,13 @@ export class MeetingRecordingService {
       const session = await this.owned(userId, sessionId);
       if (!session.processingJobId || session.processingJobId !== jobId) throw recordingErrors.staleAttempt();
       if (session.deliveryState === "acknowledged") return this.view(session);
-      await this.deps.results.remove(jobId);
+      // The result and bot media stay until purgeAcknowledged(): one device saying
+      // "saved" is not proof the memory reached the user's other devices.
       const updated = await this.store.update(session.id, session.version, {
         deliveryState: "acknowledged",
         processingState: "complete",
       });
-      if (updated) {
-        // Saved on the user's device: the bot service's audio copy is no longer needed.
-        const botId = updated.botId;
-        if (updated.method === "bot" && botId) {
-          await this.safely("delete bot media", () => this.provider?.deleteMedia(botId));
-        }
-        return this.view(updated);
-      }
+      if (updated) return this.view(updated);
     }
     throw recordingErrors.conflict();
   }
@@ -454,6 +463,80 @@ export class MeetingRecordingService {
       return this.view(reset);
     }
     throw recordingErrors.conflict();
+  }
+
+  /** Scheduler entry: deletes results and bot media whose post-acknowledgement retention ended. */
+  async purgeAcknowledged(limit = 20): Promise<number> {
+    const before = new Date(this.now().getTime() - this.config.ackRetentionMs);
+    const expired = await this.store.listRetentionExpired(before, limit);
+    for (const session of expired) {
+      const botId = session.botId;
+      // A backend without the bot provider (e.g. a dev machine sharing the
+      // database) can't delete bot media, so it must leave these to one that can.
+      if (session.method === "bot" && botId && !this.provider) continue;
+      if (session.method === "bot" && botId && this.provider) {
+        try {
+          await this.provider.deleteMedia(botId);
+        } catch (error) {
+          this.logger.warn(`Could not delete bot media for ${session.id}: ${message(error)}`);
+          continue; // Try again next pass rather than marking it purged.
+        }
+      }
+      if (session.processingJobId) {
+        const jobId = session.processingJobId;
+        await this.safely("delete result", () => this.deps.results.remove(jobId));
+      }
+      await this.store.update(session.id, session.version, { mediaPurgedAt: this.now().toISOString() });
+    }
+    return expired.length;
+  }
+
+  /**
+   * Scheduler entry: bot sessions that went quiet are checked with the provider,
+   * so a lost callback (e.g. the provider's webhook queue stalled) can't leave a
+   * recording stuck before processing. Applied through the same state machine
+   * as callbacks, with deterministic event ids.
+   */
+  async reconcileBots(limit = 20): Promise<number> {
+    const provider = this.provider;
+    if (!provider?.getBotStatus) return 0;
+    const nowMs = this.now().getTime();
+    const quiet = await this.store.listBotsInFlight(new Date(nowMs - this.config.botReconcileAfterMs), limit);
+    let applied = 0;
+    for (const session of quiet) {
+      const botId = session.botId;
+      if (!botId) continue;
+      const last = this.lastBotCheck.get(session.id);
+      if (last !== undefined && nowMs - last < BOT_RECONCILE_EVERY_MS) continue;
+      this.lastBotCheck.set(session.id, nowMs);
+      try {
+        const snapshot = await provider.getBotStatus(botId);
+        if (!snapshot?.status) continue;
+        const base = { botId, externalKey: botExternalKey(session.id, session.attempt), occurredAt: new Date(nowMs).toISOString() };
+        // The "recording" callback may be the one that was lost; without it an
+        // ended bot would look like it never recorded and its media would be dropped.
+        if (snapshot.recorded && (snapshot.status === "ended" || snapshot.status === "recording")) {
+          const outcome = await this.handleProviderEvent({ ...base, eventId: `reconcile:${botId}:recording`, status: "recording", reason: null });
+          if (outcome === "applied") applied += 1;
+        }
+        if (snapshot.status !== "recording") {
+          const outcome = await this.handleProviderEvent({
+            ...base,
+            eventId: `reconcile:${botId}:${snapshot.status}`,
+            status: snapshot.status,
+            reason: snapshot.reason,
+          });
+          if (outcome === "applied") applied += 1;
+        }
+      } catch (error) {
+        this.logger.warn(`Could not reconcile bot ${botId} for ${session.id}: ${message(error)}`);
+      }
+    }
+    // Forget sessions that are no longer candidates so the map stays small.
+    const live = new Set(quiet.map((item) => item.id));
+    for (const id of this.lastBotCheck.keys()) if (!live.has(id)) this.lastBotCheck.delete(id);
+    if (applied > 0) this.logger.log(`Reconciled ${applied} bot state change(s) from the provider`);
+    return applied;
   }
 
   // --- Bot dispatch ------------------------------------------------------
@@ -617,6 +700,9 @@ export class MeetingRecordingService {
     if (!provider) return "disabled";
     const outcome = await this.applyProviderEvent(provider, event);
     const fresh = await this.store.recordProviderEvent(provider.name, event.eventId, event);
+    if (fresh && outcome !== "applied") {
+      this.logger.log(`Provider event ${event.eventId} (bot ${event.botId}, ${event.status}) not applied: ${outcome}`);
+    }
     return fresh ? outcome : "duplicate";
   }
 
@@ -966,6 +1052,7 @@ export class MeetingRecordingService {
       processingJobId: null,
       processingError: null,
       deliveryState: "pending" as const,
+      mediaPurgedAt: null,
       createdAt: now,
       deletedAt: null,
     };
@@ -1062,7 +1149,7 @@ export class MeetingRecordingService {
       video: session.video,
       deviceId: session.deviceId,
       deviceOnline,
-      deliverToDeviceId: session.deliverTo,
+      deliverToDeviceId: this.currentDeliveryTarget(session),
       capture: {
         state: session.captureState,
         error: session.captureError,
@@ -1074,6 +1161,18 @@ export class MeetingRecordingService {
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
     };
+  }
+
+  /**
+   * The intended device gets a head start; after the grace period a finished
+   * recording nobody saved goes to any of the user's devices, so one device
+   * that is closed or stuck can't hold a meeting back from all the others.
+   */
+  private currentDeliveryTarget(session: RecordingSession): string | null {
+    if (!session.deliverTo) return null;
+    const waiting = session.deliveryState === "pending" && session.processingState === "complete";
+    if (waiting && this.now().getTime() - Date.parse(session.updatedAt) >= this.config.deliveryGraceMs) return null;
+    return session.deliverTo;
   }
 
   private async safely(what: string, work: () => Promise<unknown> | undefined): Promise<void> {

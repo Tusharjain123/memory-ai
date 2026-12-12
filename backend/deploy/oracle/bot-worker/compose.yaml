@@ -3,25 +3,43 @@
 # app and the backend stay on the Oracle ARM server and are reached over the private
 # network (10.0.0.157), where they accept only this server (10.0.0.108).
 # Secrets: ./attendee.env is the same file as on the ARM server; never commit it.
+x-worker: &worker
+  image: reweave-attendee:amd64
+  env_file: ./attendee.env
+  environment: &worker-env
+    DJANGO_SETTINGS_MODULE: attendee.settings.production
+    POSTGRES_HOST: postgres
+    REDIS_URL: redis://redis:6379/5
+    # A bot task runs for the whole meeting and is acked only when it ends. Redis
+    # re-delivers unacked tasks after visibility_timeout (default 1h), which started
+    # a second copy of the bot mid-meeting and starved the worker. 12h > any meeting.
+    CELERY_BROKER_TRANSPORT_OPTIONS: '{"visibility_timeout": 43200}'
+    # Webhooks go to their own queue and worker so running bots can't block them
+    # (a lost "ended" webhook left a recording unprocessed). Same on the ARM server.
+    DELIVER_WEBHOOK_CELERY_QUEUE: webhooks
+  # Same hostnames the services have on the ARM server, mapped to its private IP,
+  # so presigned recording URLs (http://seaweedfs:8333/...) stay valid.
+  extra_hosts:
+    - "postgres:10.0.0.157"
+    - "redis:10.0.0.157"
+    - "seaweedfs:10.0.0.157"
+    - "backend:10.0.0.157"
+  restart: always
+
 services:
+  # Runs the bots (one Chrome each) from the default queue only.
   attendee-worker:
-    image: reweave-attendee:amd64
-    env_file: ./attendee.env
-    command: ["celery", "-A", "attendee", "worker", "-l", "INFO", "--concurrency", "2"]
+    <<: *worker
+    command: ["celery", "-A", "attendee", "worker", "-l", "INFO", "-Q", "celery", "--concurrency", "2"]
     environment:
-      DJANGO_SETTINGS_MODULE: attendee.settings.production
-      POSTGRES_HOST: postgres
-      REDIS_URL: redis://redis:6379/5
+      <<: *worker-env
       ENABLE_CHROME_SANDBOX: "false"
       # Meet sometimes serves a variant without <audio> elements; rapid retries get
       # the bot blocked. We record the mixed call audio, so join anyway.
       VERIFY_EXPECTED_AUDIO_CONFIGURATION_FOR_GOOGLE_MEET_BOT: "false"
-    # Same hostnames the services have on the ARM server, mapped to its private IP,
-    # so presigned recording URLs (http://seaweedfs:8333/...) stay valid.
-    extra_hosts:
-      - "postgres:10.0.0.157"
-      - "redis:10.0.0.157"
-      - "seaweedfs:10.0.0.157"
-      - "backend:10.0.0.157"
     shm_size: "2gb"
-    restart: always
+
+  # Delivers webhooks to the backend; short tasks, never shares slots with bots.
+  attendee-webhooks:
+    <<: *worker
+    command: ["celery", "-A", "attendee", "worker", "-l", "INFO", "-Q", "webhooks", "--concurrency", "2", "-n", "webhooks@%h"]

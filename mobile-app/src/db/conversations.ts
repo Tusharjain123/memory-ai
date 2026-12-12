@@ -6,12 +6,12 @@ import type {
   ProcessedConversation,
 } from "../contracts";
 import * as FileSystem from "expo-file-system/legacy";
-import { randomUUID } from "expo-crypto";
+import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from "expo-crypto";
 import { getDatabase } from "./database";
 import { removeConversationFromFolders } from "./folders";
 import { deleteKnowledgeForConversation, refreshKnowledge, refreshKnowledgeForRow } from "./knowledge";
 import { resolvePersonByName } from "./people";
-import { storedEntityId } from "./storageIds";
+import { memoryIdFromDigest, memoryIdSeed, storedEntityId } from "./storageIds";
 import { displayNameSql } from "./personName";
 
 /** Calendar event a conversation belongs to (Google Meet import or a linked recording). */
@@ -216,7 +216,14 @@ export async function saveConversation(
     );
     if (existing) return existing.id;
   }
-  const id = randomUUID();
+  // Imports get one id on every device (see memoryIdFromDigest) so the cloud merges them.
+  const id = meta.externalId
+    ? memoryIdFromDigest(await digestStringAsync(CryptoDigestAlgorithm.SHA256, memoryIdSeed(meta.externalId)))
+    : randomUUID();
+  if (meta.externalId && (await database.getFirstAsync<{ id: string }>("SELECT id FROM conversations WHERE id=?", id))) {
+    // Already here from another device's copy (its import id may have been cleared on a clash).
+    return id;
+  }
   const now = new Date().toISOString();
   const commitments = normalizeCommitments(result);
   const decisions = normalizeDecisions(result);

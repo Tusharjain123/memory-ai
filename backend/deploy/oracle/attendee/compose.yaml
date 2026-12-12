@@ -14,6 +14,9 @@ x-attendee: &attendee
     DJANGO_SETTINGS_MODULE: attendee.settings.production
     POSTGRES_HOST: postgres
     REDIS_URL: redis://redis:6379/5
+    # Must match the bot worker (../bot-worker/compose.yaml); see the notes there.
+    CELERY_BROKER_TRANSPORT_OPTIONS: '{"visibility_timeout": 43200}'
+    DELIVER_WEBHOOK_CELERY_QUEUE: webhooks
   restart: always
   networks: [reweave]
   depends_on: [postgres, redis, seaweedfs]
@@ -36,6 +39,8 @@ services:
       DJANGO_SETTINGS_MODULE: attendee.settings.production
       POSTGRES_HOST: postgres
       REDIS_URL: redis://redis:6379/5
+      CELERY_BROKER_TRANSPORT_OPTIONS: '{"visibility_timeout": 43200}'
+      DELIVER_WEBHOOK_CELERY_QUEUE: webhooks
       ENABLE_CHROME_SANDBOX: "false"
       # Chromium 156 blocks the meeting page from reaching the bot on localhost
       # (Local Network Access); without this the bot can't see who's in the call,

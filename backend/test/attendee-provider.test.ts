@@ -252,6 +252,33 @@ describe("Attendee API calls", () => {
     });
   });
 
+  it("reads a bot's state directly, remembering it recorded even after it ended", async () => {
+    let bot: Record<string, unknown> = { id: "bot_1", state: "joined_not_recording", events: [{ type: "join_requested" }] };
+    const { impl } = fakeFetch({ "GET /api/v1/bots/bot_1": () => json(bot) });
+    const provider = new AttendeeBotProvider(config, impl);
+    await expect(provider.getBotStatus("bot_1")).resolves.toEqual({ status: "joining", recorded: false, reason: null });
+
+    // The case that stranded a session: only "joining" was delivered, the bot then recorded and ended.
+    bot = {
+      id: "bot_1",
+      state: "ended",
+      recording_state: "complete",
+      events: [
+        { type: "join_requested" },
+        { type: "joined_meeting" },
+        { type: "recording_permission_granted" },
+        { type: "leave_requested", sub_type: "auto_leave_only_participant_in_meeting" },
+        { type: "left_meeting" },
+        { type: "post_processing_completed" },
+      ],
+    };
+    await expect(provider.getBotStatus("bot_1")).resolves.toMatchObject({ status: "ended", recorded: true });
+
+    bot = { id: "bot_1", state: "fatal_error", events: [{ type: "fatal_error", sub_type: "bot_crashed" }] };
+    await expect(provider.getBotStatus("bot_1")).resolves.toEqual({ status: "failed", recorded: false, reason: "bot_crashed" });
+    await expect(provider.getBotStatus("bot_missing")).resolves.toBeNull();
+  });
+
   it("adds caption speaker turns relative to the recording start, best effort", async () => {
     const { impl } = fakeFetch({
       "GET /api/v1/bots/bot_1": () => json({ id: "bot_1", state: "ended", recording_state: "complete" }),

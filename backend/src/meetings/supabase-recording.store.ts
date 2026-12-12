@@ -32,6 +32,7 @@ const SESSION_COLUMNS: Record<keyof RecordingSession, string> = {
   processingJobId: "processing_job_id",
   processingError: "processing_error",
   deliveryState: "delivery_state",
+  mediaPurgedAt: "media_purged_at",
   version: "version",
   createdAt: "created_at",
   updatedAt: "updated_at",
@@ -39,13 +40,16 @@ const SESSION_COLUMNS: Record<keyof RecordingSession, string> = {
 };
 
 const TIMESTAMP_FIELDS = new Set<keyof RecordingSession>([
-  "startAt", "endAt", "dispatchAt", "leaseUntil", "createdAt", "updatedAt", "deletedAt",
+  "startAt", "endAt", "dispatchAt", "leaseUntil", "createdAt", "updatedAt", "deletedAt", "mediaPurgedAt",
 ]);
 
 export function sessionToRow(session: Partial<RecordingSession>): Record<string, unknown> {
   const row: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(session)) {
     const column = SESSION_COLUMNS[key as keyof RecordingSession];
+    // A null purge marker is the column default; leaving it out keeps inserts
+    // working on a database that hasn't had meeting_recordings_retention.sql yet.
+    if (key === "mediaPurgedAt" && value === null) continue;
     if (column && value !== undefined) row[column] = value;
   }
   return row;
@@ -219,6 +223,18 @@ export class SupabaseRecordingStore implements RecordingStore {
     return this.sessions(
       // "processing" too: a session whose job finished (or died) while nobody viewed it must still settle.
       `deleted_at=is.null&capture_state=eq.captured&processing_state=in.(queued,processing)&updated_at=lt.${encodeURIComponent(before.toISOString())}&limit=${limit}`,
+    );
+  }
+
+  async listBotsInFlight(before: Date, limit: number) {
+    return this.sessions(
+      `method=eq.bot&deleted_at=is.null&bot_id=not.is.null&capture_state=in.(connecting,waiting_admission,recording,stopping)&updated_at=lt.${encodeURIComponent(before.toISOString())}&order=updated_at.asc&limit=${limit}`,
+    );
+  }
+
+  async listRetentionExpired(before: Date, limit: number) {
+    return this.sessions(
+      `delivery_state=eq.acknowledged&media_purged_at=is.null&updated_at=lt.${encodeURIComponent(before.toISOString())}&order=updated_at.asc&limit=${limit}`,
     );
   }
 

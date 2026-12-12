@@ -33,6 +33,10 @@ export interface RecordingStore {
   listProcessingStuck(before: Date, limit: number): Promise<RecordingSession[]>;
   /** Desktop sessions that should have started or that are mid-capture. */
   listDesktopInFlight(limit: number): Promise<RecordingSession[]>;
+  /** Bot sessions mid-capture with no update since `before`: a provider callback may have been lost. */
+  listBotsInFlight(before: Date, limit: number): Promise<RecordingSession[]>;
+  /** Acknowledged sessions whose retained result/media should now be deleted. */
+  listRetentionExpired(before: Date, limit: number): Promise<RecordingSession[]>;
 
   /** Durably records a provider callback; false when it was already seen. */
   recordProviderEvent(provider: string, eventId: string, payload: unknown): Promise<boolean>;
@@ -150,6 +154,29 @@ export class InMemoryRecordingStore implements RecordingStore {
           (item.processingState === "queued" || item.processingState === "processing") &&
           item.updatedAt < iso,
       )
+      .slice(0, limit)
+      .map((item) => structuredClone(item));
+  }
+
+  async listBotsInFlight(before: Date, limit: number) {
+    const iso = before.toISOString();
+    return [...this.sessions.values()]
+      .filter(
+        (item) =>
+          item.method === "bot" &&
+          !item.deletedAt &&
+          Boolean(item.botId) &&
+          ["connecting", "waiting_admission", "recording", "stopping"].includes(item.captureState) &&
+          item.updatedAt < iso,
+      )
+      .slice(0, limit)
+      .map((item) => structuredClone(item));
+  }
+
+  async listRetentionExpired(before: Date, limit: number) {
+    const iso = before.toISOString();
+    return [...this.sessions.values()]
+      .filter((item) => item.deliveryState === "acknowledged" && !item.mediaPurgedAt && item.updatedAt < iso)
       .slice(0, limit)
       .map((item) => structuredClone(item));
   }

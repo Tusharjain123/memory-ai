@@ -29,8 +29,10 @@ export class RecordingSchedulerService implements OnModuleInit, OnModuleDestroy 
     try {
       const config = recordingConfig();
       if (config.botEnabled) await this.recordings.dispatchDue();
+      if (config.botEnabled) await this.recordings.reconcileBots();
       await this.recordings.recoverProcessing();
       if (config.desktopEnabled) await this.recordings.superviseDesktop();
+      await this.recordings.purgeAcknowledged();
     } catch (error) {
       this.logger.warn(`Recording scheduler pass failed: ${error instanceof Error ? error.message : error}`);
     } finally {

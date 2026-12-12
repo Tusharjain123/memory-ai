@@ -3,15 +3,16 @@ import { useAuthStore } from "../store/useAuthStore";
 import { getSupabase } from "./supabase";
 
 /** Server truth for the opt-in; never trust only the cached flag before uploading. */
-export async function fetchCloudSyncEnabled(): Promise<boolean> {
+export async function fetchCloudSyncEnabled(signal?: AbortSignal): Promise<boolean> {
   const supabase = getSupabase();
   const userId = useAuthStore.getState().userId;
   if (!supabase || !userId) return false;
-  const { data, error } = await supabase
+  let query = supabase
     .from("users")
     .select("cloud_sync_enabled")
-    .eq("id", userId)
-    .maybeSingle();
+    .eq("id", userId);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query.maybeSingle();
   if (error) throw new Error(error.message);
   const enabled = Boolean(data?.cloud_sync_enabled);
   useAuthStore.getState().patch({ cloudSyncEnabled: enabled });
