@@ -5,7 +5,7 @@
 
 const latest = "https://github.com/Tusharjain123/memory-ai/releases/latest/download";
 
-export const desktopVersion = "0.1.4";
+export const desktopVersion = "0.1.5";
 
 export const macDownload = {
   url: `${latest}/Reweave-mac-universal.dmg`,
