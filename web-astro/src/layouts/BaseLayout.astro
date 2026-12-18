@@ -1,0 +1,51 @@
+---
+/* Shared shell for every page: head tags from the page's metadata, the theme
+   script, structured data, the site header and footer. Only the header (menu,
+   theme toggle) and the cursor glow load JavaScript here; pages add their own
+   islands. */
+import "@/styles/globals.css";
+import { CursorGlow } from "@/components/cursor-glow";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { metaTags, resolveMeta, type Meta } from "@/lib/metadata";
+
+interface Props {
+  meta: Meta;
+  jsonLd?: object;
+  header?: { onHome?: boolean; current?: "blog" | "use-cases" };
+}
+
+const { meta, jsonLd, header = {} } = Astro.props;
+const resolved = resolveMeta(meta);
+const tags = metaTags(resolved);
+
+/* Runs before first paint so the page never flashes the wrong theme:
+   the site is dark by default and only a saved "light" choice changes it. */
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.dataset.theme="light"}catch(e){}})()`;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{resolved.title}</title>
+    {tags.map((tag) => (tag.kind === "meta" ? <meta {...tag.attrs} /> : <link {...tag.attrs} />))}
+    <meta name="theme-color" content="#1c1a17" />
+    <script is:inline set:html={themeScript} />
+    {/* Self-hosted, same-origin. crossorigin is required even here: without
+        it the preload is discarded and the font is fetched twice. */}
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/ibm-plex-mono-latin-400-normal.woff2" crossorigin="anonymous" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/ibm-plex-mono-latin-600-normal.woff2" crossorigin="anonymous" />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />}
+  </head>
+  <body>
+    <CursorGlow client:idle />
+    <SiteHeader client:load {...header} />
+    <slot />
+    <SiteFooter />
+    <script>
+      import { initReveal } from "@/lib/reveal";
+      initReveal();
+    </script>
+  </body>
+</html>

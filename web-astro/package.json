@@ -1,0 +1,46 @@
+{
+  "name": "reweave-web",
+  "type": "module",
+  "version": "0.2.0",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "typecheck": "astro check",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "deploy": "astro build && cf deploy",
+    "astro": "astro",
+    "generate-types": "cf workers types"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@astrojs/react": "^7.1.10",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.5.2",
+    "cf": "^1.1.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.31.0",
+    "radix-ui": "^1.6.7",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "tailwind-merge": "^3.6.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.2.1",
+    "@types/node": "^22.20.8",
+    "tailwindcss": "^4.2.1",
+    "typescript": "^5.9.3"
+  },
+  "private": true,
+  "overrides": {
+    "vite": "8.4.4"
+  }
+}

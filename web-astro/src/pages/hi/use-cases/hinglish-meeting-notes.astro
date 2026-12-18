@@ -1,0 +1,22 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { HinglishHindiPage, metadata } from "@/views/hinglish-hindi";
+import { EarlyAccess } from "@/components/early-access";
+import { TranscriptVisual } from "@/components/use-case-visuals/capture";
+import { jsonLdForHindiPage } from "@/lib/seo";
+import { hinglishHindi as page } from "@/lib/use-cases-hi";
+---
+
+<BaseLayout meta={metadata} jsonLd={jsonLdForHindiPage(page)} header={{ current: "use-cases" }}>
+  <HinglishHindiPage>
+    <EarlyAccess slot="heroCta" client:load className="mx-0" />
+    <TranscriptVisual
+      slot="visual"
+      client:visible
+      labels={page.labels}
+      text={page.visualText}
+      caption={`सवाल: “${page.question}” जवाब: ${page.answer}`}
+    />
+    <EarlyAccess slot="closingCta" client:visible instance="closing" withUpdates className="mx-0" />
+  </HinglishHindiPage>
+</BaseLayout>

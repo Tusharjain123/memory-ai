@@ -1,0 +1,27 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { UseCasePage, useCaseMetadata } from "@/views/use-case-page";
+import { EarlyAccess } from "@/components/early-access";
+import { UseCaseVisual } from "@/components/use-case-visuals";
+import { jsonLdForUseCase } from "@/lib/seo";
+import { audienceInSentence, listUseCases, type UseCase } from "@/lib/use-cases";
+
+export function getStaticPaths() {
+  return listUseCases().map((useCase) => ({ params: { slug: useCase.slug }, props: { useCase } }));
+}
+
+const { useCase } = Astro.props as { useCase: UseCase };
+---
+
+<BaseLayout meta={useCaseMetadata(useCase)} jsonLd={jsonLdForUseCase(useCase)} header={{ current: "use-cases" }}>
+  <UseCasePage useCase={useCase}>
+    <EarlyAccess slot="heroCta" client:load className="mx-0" />
+    <UseCaseVisual
+      slot="visual"
+      client:visible
+      kind={useCase.visual}
+      caption={`An example week for ${audienceInSentence(useCase)}. Asked “${useCase.question}”, Reweave answers: ${useCase.answer}`}
+    />
+    <EarlyAccess slot="closingCta" client:visible instance="closing" withUpdates className="mx-0" />
+  </UseCasePage>
+</BaseLayout>

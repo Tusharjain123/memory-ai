@@ -1,0 +1,13 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { UseCasesIndex, metadata } from "@/views/use-cases-index";
+import { EarlyAccess } from "@/components/early-access";
+import { jsonLdForUseCaseIndex } from "@/lib/seo";
+import { listUseCases } from "@/lib/use-cases";
+---
+
+<BaseLayout meta={metadata} jsonLd={jsonLdForUseCaseIndex(listUseCases())} header={{ current: "use-cases" }}>
+  <UseCasesIndex>
+    <EarlyAccess slot="closingCta" client:visible withUpdates className="mx-0" />
+  </UseCasesIndex>
+</BaseLayout>

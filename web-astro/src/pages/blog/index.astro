@@ -1,0 +1,10 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { BlogIndex, metadata } from "@/views/blog-index";
+import { blogIndexJsonLd } from "@/lib/seo";
+import { listPosts } from "@/lib/blog";
+---
+
+<BaseLayout meta={metadata} jsonLd={blogIndexJsonLd(listPosts())} header={{ current: "blog" }}>
+  <BlogIndex />
+</BaseLayout>

@@ -1,0 +1,28 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { Landing } from "@/components/landing";
+import { EarlyAccess } from "@/components/early-access";
+import { HeroGather } from "@/components/hero-gather";
+import { DesktopDownload } from "@/components/desktop-download";
+import { HowItWorks } from "@/components/how-it-works";
+import { SectionHead } from "@/components/section-head";
+import { homeJsonLd } from "@/lib/seo";
+---
+
+<BaseLayout meta={{ alternates: { canonical: "/" } }} jsonLd={homeJsonLd()} header={{ onHome: true }}>
+  <Landing>
+    <EarlyAccess slot="heroCta" client:load align="responsive" className="lg:mx-0" />
+    <HeroGather slot="heroVisual" client:load />
+    <DesktopDownload slot="devicesDownload" client:visible variant="primary" />
+    <HowItWorks slot="howItWorks" client:visible>
+      <SectionHead
+        slot="head"
+        align="start"
+        label="How it works"
+        title="Capture the conversation. Follow the thread."
+        body="No note-taking and no tagging. Reweave captures the conversation, picks out what matters, and lets you follow it later."
+      />
+    </HowItWorks>
+    <EarlyAccess slot="closingCta" client:visible instance="closing" withUpdates className="mx-0" />
+  </Landing>
+</BaseLayout>

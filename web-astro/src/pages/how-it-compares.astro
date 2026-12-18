@@ -1,0 +1,12 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { HowItCompares, metadata, FAQS, title, description } from "@/views/how-it-compares";
+import { EarlyAccess } from "@/components/early-access";
+import { jsonLdForComparePage } from "@/lib/seo";
+---
+
+<BaseLayout meta={metadata} jsonLd={jsonLdForComparePage({ title, description, faqs: FAQS })}>
+  <HowItCompares>
+    <EarlyAccess slot="closingCta" client:visible withUpdates className="mx-0" />
+  </HowItCompares>
+</BaseLayout>

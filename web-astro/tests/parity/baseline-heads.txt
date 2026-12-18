@@ -1,0 +1,445 @@
+=== /
+<title>Reweave: AI memory for your meetings and conversations</title>
+<meta name="description" content="Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="Reweave: AI memory for your meetings and conversations"/>
+<meta property="og:description" content="Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from."/>
+<meta property="og:url" content="https://tryreweave.app"/>
+<meta property="og:site_name" content="Reweave"/>
+<meta property="og:type" content="website"/>
+<meta property="og:locale" content="en_US"/>
+<meta property="og:image" content="https://tryreweave.app/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Reweave: the stories woven through your conversations"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Reweave: AI memory for your meetings and conversations"/>
+<meta name="twitter:description" content="Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app"/>
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}},{"@type":"WebSite","@id":"https://tryreweave.app/#website","url":"https://tryreweave.app","name":"Reweave","alternateName":["tryreweave","tryreweave.app","Reweave AI"],"description":"Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from.","publisher":{"@id":"https://tryreweave.app/#organization"},"inLanguage":"en"},{"@type":"SoftwareApplication","@id":"https://tryreweave.app/#app","name":"Reweave","url":"https://tryreweave.app","description":"Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from.","applicationCategory":"ProductivityApplication","operatingSystem":"Android, macOS, Linux","publisher":{"@id":"https://tryreweave.app/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free to start with 5,000 free tokens and prepaid top-ups. Reweave Pro adds cloud sync, the Google Meet bot, MCP connections and unlimited folders."}},{"@type":"FAQPage","@id":"https://tryreweave.app/#faq","mainEntity":[{"@type":"Question","name":"Does a bot join my meeting?","acceptedAnswer":{"@type":"Answer","text":"Not unless you choose one. In person, Reweave records from your phone. On a computer, it records your microphone and the computer’s audio, so nothing joins the call. For Google Meet you can also import the meeting’s transcript afterwards, or, on Reweave Pro, send a bot that joins as a visible participant."}},{"@type":"Question","name":"Which online meetings does it work with?","acceptedAnswer":{"@type":"Answer","text":"Google Meet, for now. Meet saves transcripts on Google Workspace plans with transcription turned on, and a transcript can be imported for 30 days after the meeting."}},{"@type":"Question","name":"Where do my conversations live?","acceptedAnswer":{"@type":"Answer","text":"On your device. Audio and imported transcripts go to cloud services for transcription and AI, and are deleted from our servers as soon as processing finishes. Recordings made on your phone keep their audio on your phone. If you turn on cloud sync (part of Reweave Pro), transcripts and summaries (never audio) are stored on our servers so they appear on your other devices."}},{"@type":"Question","name":"How much does it cost?","acceptedAnswer":{"@type":"Answer","text":"Reweave is free to start. Every account gets 5,000 free tokens for transcription and AI. An hour-long meeting uses about 400 tokens, so that covers about 12 hours of conversation, and you can top up with a prepaid pack. Reweave Pro is an optional subscription that adds cloud sync across your devices, the Google Meet bot, MCP connections for AI agents and unlimited folders (Free has 3). You can try Pro free for 7 days without a card, then pick a plan or stay on Free. Recording is never limited, and tokens work the same on both plans. Cancel Pro anytime, and see the refund policy for when you can get your money back."}}]}]}
+=== /use-cases
+<title>Reweave use cases: who it’s for</title>
+<meta name="description" content="How founders, consultants, sales teams, managers and Hinglish speakers use Reweave to remember what was promised and decided, online and in person."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="Reweave use cases: who it’s for"/>
+<meta property="og:description" content="How founders, consultants, sales teams, managers and Hinglish speakers use Reweave to remember what was promised and decided, online and in person."/>
+<meta property="og:url" content="https://tryreweave.app/use-cases"/>
+<meta property="og:type" content="website"/>
+<meta property="og:image" content="https://tryreweave.app/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Reweave: the stories woven through your conversations"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Reweave use cases: who it’s for"/>
+<meta name="twitter:description" content="How founders, consultants, sales teams, managers and Hinglish speakers use Reweave to remember what was promised and decided, online and in person."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/use-cases"/>
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://tryreweave.app/use-cases#page","url":"https://tryreweave.app/use-cases","name":"Reweave use cases","description":"Who Reweave is for, and how it fits the conversations they have every week.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"inLanguage":"en","mainEntity":{"@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Customer discovery","url":"https://tryreweave.app/use-cases/founder-customer-discovery"},{"@type":"ListItem","position":2,"name":"Client meetings","url":"https://tryreweave.app/use-cases/client-meetings-consultants"},{"@type":"ListItem","position":3,"name":"Sales meetings","url":"https://tryreweave.app/use-cases/sales-field-meetings"},{"@type":"ListItem","position":4,"name":"Hinglish conversations","url":"https://tryreweave.app/use-cases/hinglish-meeting-notes"},{"@type":"ListItem","position":5,"name":"Bot-free notes on Mac & Linux","url":"https://tryreweave.app/use-cases/bot-free-meeting-notes-mac-linux"},{"@type":"ListItem","position":6,"name":"Meetings you can't attend","url":"https://tryreweave.app/use-cases/send-notetaker-to-meetings"},{"@type":"ListItem","position":7,"name":"1:1 meetings","url":"https://tryreweave.app/use-cases/one-on-one-meetings"},{"@type":"ListItem","position":8,"name":"Networking & in-person meetings","url":"https://tryreweave.app/use-cases/networking-in-person-meetings"},{"@type":"ListItem","position":9,"name":"Voice notes & ideas","url":"https://tryreweave.app/use-cases/voice-notes-ideas"}]}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"}]}]}
+=== /how-it-compares
+<title>AI Notetaker vs AI Memory: How Reweave Compares</title>
+<meta name="description" content="Meeting notetakers summarise one online call at a time. Reweave records in person and online, then answers across every conversation. Here&#x27;s the difference."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="AI notetaker vs. AI memory: how Reweave compares"/>
+<meta property="og:description" content="Meeting notetakers summarise one online call at a time. Reweave records in person and online, then answers across every conversation. Here&#x27;s the difference."/>
+<meta property="og:url" content="https://tryreweave.app/how-it-compares"/>
+<meta property="og:type" content="website"/>
+<meta property="og:image" content="https://tryreweave.app/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Reweave: the stories woven through your conversations"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="AI notetaker vs. AI memory: how Reweave compares"/>
+<meta name="twitter:description" content="Meeting notetakers summarise one online call at a time. Reweave records in person and online, then answers across every conversation. Here&#x27;s the difference."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/how-it-compares"/>
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/how-it-compares#page","url":"https://tryreweave.app/how-it-compares","name":"AI notetaker vs. AI memory: how Reweave compares","description":"Meeting notetakers summarise one online call at a time. Reweave records in person and online, then answers across every conversation. Here's the difference.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"How it compares","item":"https://tryreweave.app/how-it-compares"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/how-it-compares#faq","mainEntity":[{"@type":"Question","name":"What's the difference between an AI notetaker and an AI memory?","acceptedAnswer":{"@type":"Answer","text":"A notetaker produces a summary of one meeting. An AI memory connects many conversations, online and in person, so you can ask what was promised, decided or changed across all of them, and see where the answer came from."}},{"@type":"Question","name":"Can Reweave record in-person conversations?","acceptedAnswer":{"@type":"Answer","text":"Yes. The Android app records conversations in the room, and the Mac and Linux app records calls from your computer. Always tell people when you're recording."}},{"@type":"Question","name":"Does Reweave need a bot in my meetings?","acceptedAnswer":{"@type":"Answer","text":"No. Recording from your phone or computer adds nothing to the call. If you can’t attend a Google Meet, Reweave Pro lets you send a visible bot called Reweave Notes."}},{"@type":"Question","name":"When is a classic meeting notetaker a better fit?","acceptedAnswer":{"@type":"Answer","text":"If your whole team needs shared notes in one workspace, or every meeting you have is online and one summary each is all you ever read, a team notetaker will do the job. Reweave is for when the important things are said across many conversations, online and in person, and you need to come back and ask what was promised, decided or said."}}]}]}
+=== /use-cases/founder-customer-discovery
+<title>Customer Discovery Interview Notes for Founders | Reweave</title>
+<meta name="description" content="Record user interviews in person or online, keep the exact quotes, and ask what people said about pricing across every interview at once.">
+<meta name="keywords" content="customer discovery interview notes,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Customer Discovery Interview Notes for Founders | Reweave">
+<meta property="og:description" content="Record user interviews in person or online, keep the exact quotes, and ask what people said about pricing across every interview at once.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/founder-customer-discovery">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/founder-customer-discovery.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Customer discovery: Ask what twenty interviews said about pricing, not just one.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Customer Discovery Interview Notes for Founders | Reweave">
+<meta name="twitter:description" content="Record user interviews in person or online, keep the exact quotes, and ask what people said about pricing across every interview at once.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/founder-customer-discovery.png">
+<link data-vinext-streamed-icon="/use-cases/founder-customer-discovery:1uthg39:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/founder-customer-discovery:1uthg39:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/founder-customer-discovery:1uthg39:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/founder-customer-discovery:1uthg39:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/founder-customer-discovery">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/founder-customer-discovery#page","url":"https://tryreweave.app/use-cases/founder-customer-discovery","name":"Customer discovery interview notes that connect every conversation","description":"Record user interviews in person or online, keep the exact quotes, and ask what people said about pricing across every interview at once.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"Founders"},"keywords":"customer discovery interview notes","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/founder-customer-discovery.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Customer discovery","item":"https://tryreweave.app/use-cases/founder-customer-discovery"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/founder-customer-discovery#faq","mainEntity":[{"@type":"Question","name":"Can I record interviews that happen in person?","acceptedAnswer":{"@type":"Answer","text":"Yes. Reweave records from your phone, so a conversation at a café or someone's office is captured the same way as a call. Always tell people you're recording."}},{"@type":"Question","name":"Does a bot join my interview calls?","acceptedAnswer":{"@type":"Answer","text":"Not unless you choose one. On a Mac or Linux computer, Reweave records your microphone and the computer's audio. For Google Meet you can also import the transcript afterwards, or send a bot that joins as a visible participant."}},{"@type":"Question","name":"Can I search across all my interviews?","acceptedAnswer":{"@type":"Answer","text":"Yes. Ask a question in plain words and Reweave answers from every relevant conversation, showing which ones the answer came from."}},{"@type":"Question","name":"What happens to the audio?","acceptedAnswer":{"@type":"Answer","text":"Recordings made on your phone keep their audio on your phone. Audio sent for transcription is deleted from our servers once processing finishes."}}]}]}
+=== /use-cases/client-meetings-consultants
+<title>Client Meeting Notes App for Consultants &amp; Agencies | Reweave</title>
+<meta name="description" content="Keep track of what you promised each client and what they promised you, across calls and in-person meetings. Get a brief before the next one.">
+<meta name="keywords" content="client meeting notes app,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Client Meeting Notes App for Consultants &amp; Agencies | Reweave">
+<meta property="og:description" content="Keep track of what you promised each client and what they promised you, across calls and in-person meetings. Get a brief before the next one.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/client-meetings-consultants">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/client-meetings-consultants.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Client meetings: Walk into every client meeting knowing what you owe them.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Client Meeting Notes App for Consultants &amp; Agencies | Reweave">
+<meta name="twitter:description" content="Keep track of what you promised each client and what they promised you, across calls and in-person meetings. Get a brief before the next one.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/client-meetings-consultants.png">
+<link data-vinext-streamed-icon="/use-cases/client-meetings-consultants:ma3t6a:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/client-meetings-consultants:ma3t6a:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/client-meetings-consultants:ma3t6a:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/client-meetings-consultants:ma3t6a:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/client-meetings-consultants">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/client-meetings-consultants#page","url":"https://tryreweave.app/use-cases/client-meetings-consultants","name":"Client meeting notes that remember who promised what","description":"Keep track of what you promised each client and what they promised you, across calls and in-person meetings. Get a brief before the next one.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"Consultants, freelancers and agencies"},"keywords":"client meeting notes app","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/client-meetings-consultants.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Client meetings","item":"https://tryreweave.app/use-cases/client-meetings-consultants"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/client-meetings-consultants#faq","mainEntity":[{"@type":"Question","name":"Will my client see a bot in our meeting?","acceptedAnswer":{"@type":"Answer","text":"No, unless you choose to send one to a Google Meet call. In person, Reweave records from your phone; on a Mac or Linux computer it records your mic and the computer's audio."}},{"@type":"Question","name":"Where are client conversations stored?","acceptedAnswer":{"@type":"Answer","text":"On your device. Cloud sync (a Reweave Pro feature) is off until you turn it on, and even then only transcripts and summaries sync, never audio."}},{"@type":"Question","name":"Can I keep each client separate?","acceptedAnswer":{"@type":"Answer","text":"Yes. Put a client's conversations in a folder, and open the client's person page for a brief before you meet."}},{"@type":"Question","name":"Do I need consent to record clients?","acceptedAnswer":{"@type":"Answer","text":"Recording laws differ by country and state. Tell people you're recording and follow the rules where you work."}}]}]}
+=== /use-cases/sales-field-meetings
+<title>Sales Meeting Notes Without a Bot | Field &amp; B2B Sales | Reweave</title>
+<meta name="description" content="Capture client visits and sales calls without a bot joining. Reweave keeps commitments, objections and next steps across every conversation.">
+<meta name="keywords" content="sales meeting notes without bot,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Sales Meeting Notes Without a Bot | Field &amp; B2B Sales | Reweave">
+<meta property="og:description" content="Capture client visits and sales calls without a bot joining. Reweave keeps commitments, objections and next steps across every conversation.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/sales-field-meetings">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/sales-field-meetings.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sales meetings: Client visits, site meetings and calls, in one memory, with no bot.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sales Meeting Notes Without a Bot | Field &amp; B2B Sales | Reweave">
+<meta name="twitter:description" content="Capture client visits and sales calls without a bot joining. Reweave keeps commitments, objections and next steps across every conversation.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/sales-field-meetings.png">
+<link data-vinext-streamed-icon="/use-cases/sales-field-meetings:19legul:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/sales-field-meetings:19legul:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/sales-field-meetings:19legul:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/sales-field-meetings:19legul:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/sales-field-meetings">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/sales-field-meetings#page","url":"https://tryreweave.app/use-cases/sales-field-meetings","name":"Sales meeting notes without a bot in the room","description":"Capture client visits and sales calls without a bot joining. Reweave keeps commitments, objections and next steps across every conversation.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"Field and B2B sales"},"keywords":"sales meeting notes without bot","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/sales-field-meetings.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Sales meetings","item":"https://tryreweave.app/use-cases/sales-field-meetings"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/sales-field-meetings#faq","mainEntity":[{"@type":"Question","name":"Does it work for in-person client visits?","acceptedAnswer":{"@type":"Answer","text":"Yes. That's what the phone app is built for: record the visit, and Reweave transcribes it and picks out what matters."}},{"@type":"Question","name":"Does it update my CRM?","acceptedAnswer":{"@type":"Answer","text":"Not yet. Reweave is your memory of the conversations; you can copy or export what you need."}},{"@type":"Question","name":"Which platforms does it run on?","acceptedAnswer":{"@type":"Answer","text":"Android phones, and Mac and Linux computers."}},{"@type":"Question","name":"Can it handle Hinglish?","acceptedAnswer":{"@type":"Answer","text":"Yes. Conversations that mix Hindi and English are transcribed in the language they were spoken."}}]}]}
+=== /use-cases/hinglish-meeting-notes
+<title>Hinglish Transcription &amp; Hindi-English Meeting Notes | Reweave</title>
+<meta name="description" content="Transcribe conversations that switch between Hindi and English mid-sentence, then ask what was decided or promised. Works in person and on calls.">
+<meta name="keywords" content="Hinglish transcription,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Hinglish Transcription &amp; Hindi-English Meeting Notes | Reweave">
+<meta property="og:description" content="Transcribe conversations that switch between Hindi and English mid-sentence, then ask what was decided or promised. Works in person and on calls.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/hinglish-meeting-notes">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/hinglish-meeting-notes.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hinglish conversations: For conversations that switch languages mid-sentence.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hinglish Transcription &amp; Hindi-English Meeting Notes | Reweave">
+<meta name="twitter:description" content="Transcribe conversations that switch between Hindi and English mid-sentence, then ask what was decided or promised. Works in person and on calls.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/hinglish-meeting-notes.png">
+<link data-vinext-streamed-icon="/use-cases/hinglish-meeting-notes:1jzh6ak:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/hinglish-meeting-notes:1jzh6ak:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/hinglish-meeting-notes:1jzh6ak:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/hinglish-meeting-notes:1jzh6ak:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/hinglish-meeting-notes">
+<link rel="alternate" href="https://tryreweave.app/use-cases/hinglish-meeting-notes" hreflang="en">
+<link rel="alternate" href="https://tryreweave.app/hi/use-cases/hinglish-meeting-notes" hreflang="hi">
+<link rel="alternate" href="https://tryreweave.app/use-cases/hinglish-meeting-notes" hreflang="x-default">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/hinglish-meeting-notes#page","url":"https://tryreweave.app/use-cases/hinglish-meeting-notes","name":"Hinglish meeting notes that keep the conversation as it was spoken","description":"Transcribe conversations that switch between Hindi and English mid-sentence, then ask what was decided or promised. Works in person and on calls.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"Teams that speak Hindi and English"},"keywords":"Hinglish transcription","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/hinglish-meeting-notes.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Hinglish conversations","item":"https://tryreweave.app/use-cases/hinglish-meeting-notes"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/hinglish-meeting-notes#faq","mainEntity":[{"@type":"Question","name":"Does Reweave support Hinglish?","acceptedAnswer":{"@type":"Answer","text":"Yes. Conversations that switch between Hindi and English mid-sentence are transcribed as they were spoken."}},{"@type":"Question","name":"Can I record in person?","acceptedAnswer":{"@type":"Answer","text":"Yes, on your Android phone. On a Mac or Linux computer, Reweave records your microphone and the computer's audio for calls."}},{"@type":"Question","name":"Which languages can I ask questions in?","acceptedAnswer":{"@type":"Answer","text":"Ask in plain English; Reweave answers from conversations in Hindi, English or a mix of both."}},{"@type":"Question","name":"Is my audio kept on your servers?","acceptedAnswer":{"@type":"Answer","text":"No. Audio sent for transcription is deleted from our servers as soon as processing finishes."}}]}]}
+=== /use-cases/bot-free-meeting-notes-mac-linux
+<title>AI Meeting Notes Without a Bot, for Mac and Linux | Reweave</title>
+<meta name="description" content="Reweave's desktop app records your mic and your computer's audio, so no bot joins the call. Runs on Mac and Linux, and syncs with your phone.">
+<meta name="keywords" content="AI note taker without bot,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="AI Meeting Notes Without a Bot, for Mac and Linux | Reweave">
+<meta property="og:description" content="Reweave's desktop app records your mic and your computer's audio, so no bot joins the call. Runs on Mac and Linux, and syncs with your phone.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/bot-free-meeting-notes-mac-linux">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/bot-free-meeting-notes-mac-linux.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bot-free notes on Mac &amp; Linux: No bot in the call. Runs on Mac and Linux. Syncs to your phone.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI Meeting Notes Without a Bot, for Mac and Linux | Reweave">
+<meta name="twitter:description" content="Reweave's desktop app records your mic and your computer's audio, so no bot joins the call. Runs on Mac and Linux, and syncs with your phone.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/bot-free-meeting-notes-mac-linux.png">
+<link data-vinext-streamed-icon="/use-cases/bot-free-meeting-notes-mac-linux:1h1v8p5:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/bot-free-meeting-notes-mac-linux:1h1v8p5:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/bot-free-meeting-notes-mac-linux:1h1v8p5:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/bot-free-meeting-notes-mac-linux:1h1v8p5:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/bot-free-meeting-notes-mac-linux">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/bot-free-meeting-notes-mac-linux#page","url":"https://tryreweave.app/use-cases/bot-free-meeting-notes-mac-linux","name":"Bot-free meeting notes for Mac and Linux","description":"Reweave's desktop app records your mic and your computer's audio, so no bot joins the call. Runs on Mac and Linux, and syncs with your phone.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"Remote workers and engineers"},"keywords":"AI note taker without bot","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/bot-free-meeting-notes-mac-linux.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Bot-free notes on Mac & Linux","item":"https://tryreweave.app/use-cases/bot-free-meeting-notes-mac-linux"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/bot-free-meeting-notes-mac-linux#faq","mainEntity":[{"@type":"Question","name":"How does Reweave record without a bot?","acceptedAnswer":{"@type":"Answer","text":"The desktop app captures your microphone and the audio your computer plays during the meeting. Nothing is added to the call."}},{"@type":"Question","name":"Does it work on Linux?","acceptedAnswer":{"@type":"Answer","text":"Yes. Reweave's desktop recorder runs on Mac (macOS 13 or later) and Linux."}},{"@type":"Question","name":"Does it work with Zoom or Teams?","acceptedAnswer":{"@type":"Answer","text":"The desktop recorder captures your computer's audio, so it doesn't depend on the call app. Calendar scheduling and transcript import are built around Google Meet today."}},{"@type":"Question","name":"What syncs to my phone?","acceptedAnswer":{"@type":"Answer","text":"Cloud sync is part of Reweave Pro. With it on, transcripts and summaries sync between devices. Audio never does. On Free, everything stays on the device that recorded it."}}]}]}
+=== /use-cases/send-notetaker-to-meetings
+<title>Send an AI Notetaker to Meetings You Can't Attend | Reweave</title>
+<meta name="description" content="Double-booked? Send Reweave to a Google Meet in your place. It records the whole call and tells you what was decided and what's expected of you.">
+<meta name="keywords" content="AI notetaker that attends meetings for you,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Send an AI Notetaker to Meetings You Can't Attend | Reweave">
+<meta property="og:description" content="Double-booked? Send Reweave to a Google Meet in your place. It records the whole call and tells you what was decided and what's expected of you.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/send-notetaker-to-meetings">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/send-notetaker-to-meetings.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Meetings you can't attend: Double-booked? Send Reweave and catch up in two minutes.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Send an AI Notetaker to Meetings You Can't Attend | Reweave">
+<meta name="twitter:description" content="Double-booked? Send Reweave to a Google Meet in your place. It records the whole call and tells you what was decided and what's expected of you.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/send-notetaker-to-meetings.png">
+<link data-vinext-streamed-icon="/use-cases/send-notetaker-to-meetings:9a872k:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/send-notetaker-to-meetings:9a872k:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/send-notetaker-to-meetings:9a872k:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/send-notetaker-to-meetings:9a872k:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/send-notetaker-to-meetings">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/send-notetaker-to-meetings#page","url":"https://tryreweave.app/use-cases/send-notetaker-to-meetings","name":"Send Reweave to the meetings you can't attend","description":"Double-booked? Send Reweave to a Google Meet in your place. It records the whole call and tells you what was decided and what's expected of you.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"People with more meetings than hours"},"keywords":"AI notetaker that attends meetings for you","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/send-notetaker-to-meetings.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Meetings you can't attend","item":"https://tryreweave.app/use-cases/send-notetaker-to-meetings"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/send-notetaker-to-meetings#faq","mainEntity":[{"@type":"Question","name":"Do I need to be in the meeting?","acceptedAnswer":{"@type":"Answer","text":"No. Send Reweave Notes to the Google Meet and it records the meeting without you. The memory appears in your app after the call."}},{"@type":"Question","name":"Will people see the bot?","acceptedAnswer":{"@type":"Answer","text":"Yes. It joins as a visible participant named “Reweave Notes”, and someone in the meeting has to admit it. Tell people it's there to take notes."}},{"@type":"Question","name":"Which meeting apps does the bot join?","acceptedAnswer":{"@type":"Answer","text":"Google Meet, for now. For other call apps, record from your Mac or Linux computer instead; nothing joins the call that way."}},{"@type":"Question","name":"Is the bot included on the free plan?","acceptedAnswer":{"@type":"Answer","text":"Sending the bot is a Pro feature. Recording on your phone or computer stays free to start, with 5,000 free tokens."}},{"@type":"Question","name":"Can it join my calendar meetings automatically?","acceptedAnswer":{"@type":"Answer","text":"You choose per meeting, and you can set a default. It never joins a meeting unless you've picked it."}}]}]}
+=== /use-cases/one-on-one-meetings
+<title>1:1 Meeting Notes for Managers That Carry Over | Reweave</title>
+<meta name="description" content="Keep each report's goals, concerns and open promises across 1:1s, hallway chats and calls. Get a brief before your next one-on-one.">
+<meta name="keywords" content="1:1 meeting notes,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="1:1 Meeting Notes for Managers That Carry Over | Reweave">
+<meta property="og:description" content="Keep each report's goals, concerns and open promises across 1:1s, hallway chats and calls. Get a brief before your next one-on-one.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/one-on-one-meetings">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/one-on-one-meetings.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="1:1 meetings: Start every 1:1 with what you both promised last time.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="1:1 Meeting Notes for Managers That Carry Over | Reweave">
+<meta name="twitter:description" content="Keep each report's goals, concerns and open promises across 1:1s, hallway chats and calls. Get a brief before your next one-on-one.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/one-on-one-meetings.png">
+<link data-vinext-streamed-icon="/use-cases/one-on-one-meetings:xm37r9:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/one-on-one-meetings:xm37r9:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/one-on-one-meetings:xm37r9:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/one-on-one-meetings:xm37r9:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/one-on-one-meetings">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/one-on-one-meetings#page","url":"https://tryreweave.app/use-cases/one-on-one-meetings","name":"1:1 meeting notes that carry over to the next one","description":"Keep each report's goals, concerns and open promises across 1:1s, hallway chats and calls. Get a brief before your next one-on-one.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"Managers and team leads"},"keywords":"1:1 meeting notes","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/one-on-one-meetings.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"1:1 meetings","item":"https://tryreweave.app/use-cases/one-on-one-meetings"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/one-on-one-meetings#faq","mainEntity":[{"@type":"Question","name":"Can I prepare for a 1:1 with Reweave?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open the person's page for a brief with open promises, recent decisions and what's changed since you last spoke."}},{"@type":"Question","name":"Is it okay to record 1:1s?","acceptedAnswer":{"@type":"Answer","text":"Only with the other person's agreement. Tell them you're recording and why; many managers record only the parts they agree on."}},{"@type":"Question","name":"Where are these conversations stored?","acceptedAnswer":{"@type":"Answer","text":"On your device. If you turn on cloud sync (Reweave Pro), transcripts and summaries (never audio) sync to your other devices."}},{"@type":"Question","name":"Do I have to tag or file anything?","acceptedAnswer":{"@type":"Answer","text":"No. Reweave works out who was in the conversation and what matters; you just approve what it keeps."}}]}]}
+=== /use-cases/networking-in-person-meetings
+<title>Remember What People Told You | In-Person Conversations | Reweave</title>
+<meta name="description" content="Record in-person conversations on your phone, remember who said what, and get a brief before you meet someone again. No bot, no typing.">
+<meta name="keywords" content="remember what people told you,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Remember What People Told You | In-Person Conversations | Reweave">
+<meta property="og:description" content="Record in-person conversations on your phone, remember who said what, and get a brief before you meet someone again. No bot, no typing.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/networking-in-person-meetings">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/networking-in-person-meetings.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Networking &amp; in-person meetings: Meet someone twice and pick up exactly where you left off.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Remember What People Told You | In-Person Conversations | Reweave">
+<meta name="twitter:description" content="Record in-person conversations on your phone, remember who said what, and get a brief before you meet someone again. No bot, no typing.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/networking-in-person-meetings.png">
+<link data-vinext-streamed-icon="/use-cases/networking-in-person-meetings:16di793:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/networking-in-person-meetings:16di793:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/networking-in-person-meetings:16di793:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/networking-in-person-meetings:16di793:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/networking-in-person-meetings">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/networking-in-person-meetings#page","url":"https://tryreweave.app/use-cases/networking-in-person-meetings","name":"Remember what people told you, long after the coffee","description":"Record in-person conversations on your phone, remember who said what, and get a brief before you meet someone again. No bot, no typing.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"People who meet a lot of people"},"keywords":"remember what people told you","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/networking-in-person-meetings.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Networking & in-person meetings","item":"https://tryreweave.app/use-cases/networking-in-person-meetings"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/networking-in-person-meetings#faq","mainEntity":[{"@type":"Question","name":"Is it legal to record conversations in person?","acceptedAnswer":{"@type":"Answer","text":"It depends on where you are. Many places require everyone's consent. Tell people you're recording, and don't record where it isn't allowed."}},{"@type":"Question","name":"Do I need to take notes too?","acceptedAnswer":{"@type":"Answer","text":"No. Reweave picks out promises, dates and follow-ups for you; you review and approve what it keeps."}},{"@type":"Question","name":"Where are my recordings stored?","acceptedAnswer":{"@type":"Answer","text":"Recordings made on your phone keep their audio on your phone. Transcripts stay on your device unless you turn on cloud sync."}},{"@type":"Question","name":"Is there an iPhone app?","acceptedAnswer":{"@type":"Answer","text":"Not yet. Reweave runs on Android phones and on Mac and Linux computers."}}]}]}
+=== /use-cases/voice-notes-ideas
+<title>Voice Notes to Organised Ideas &amp; Follow-ups | Reweave</title>
+<meta name="description" content="Record ideas while walking or driving. Reweave turns voice notes into follow-ups and connects them to your meetings, so nothing stays buried.">
+<meta name="keywords" content="voice notes to organized ideas,Reweave,AI memory,meeting notes">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Voice Notes to Organised Ideas &amp; Follow-ups | Reweave">
+<meta property="og:description" content="Record ideas while walking or driving. Reweave turns voice notes into follow-ups and connects them to your meetings, so nothing stays buried.">
+<meta property="og:url" content="https://tryreweave.app/use-cases/voice-notes-ideas">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/voice-notes-ideas.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Voice notes &amp; ideas: Say it on the walk home. Find it when it matters.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Voice Notes to Organised Ideas &amp; Follow-ups | Reweave">
+<meta name="twitter:description" content="Record ideas while walking or driving. Reweave turns voice notes into follow-ups and connects them to your meetings, so nothing stays buried.">
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/voice-notes-ideas.png">
+<link data-vinext-streamed-icon="/use-cases/voice-notes-ideas:1hhlip5:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/use-cases/voice-notes-ideas:1hhlip5:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/use-cases/voice-notes-ideas:1hhlip5:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/use-cases/voice-notes-ideas:1hhlip5:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/use-cases/voice-notes-ideas">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/use-cases/voice-notes-ideas#page","url":"https://tryreweave.app/use-cases/voice-notes-ideas","name":"Voice notes that turn into organised ideas and follow-ups","description":"Record ideas while walking or driving. Reweave turns voice notes into follow-ups and connects them to your meetings, so nothing stays buried.","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"audience":{"@type":"Audience","audienceType":"Anyone who thinks on the move"},"keywords":"voice notes to organized ideas","primaryImageOfPage":{"@type":"ImageObject","url":"https://tryreweave.app/og/use-cases/voice-notes-ideas.png","width":1200,"height":630},"inLanguage":"en","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"Voice notes & ideas","item":"https://tryreweave.app/use-cases/voice-notes-ideas"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/use-cases/voice-notes-ideas#faq","mainEntity":[{"@type":"Question","name":"How is this different from my phone's voice recorder?","acceptedAnswer":{"@type":"Answer","text":"A recorder saves audio. Reweave transcribes it, finds the ideas and follow-ups, and connects them to your other conversations so you can ask about them later."}},{"@type":"Question","name":"Can I record while driving or walking?","acceptedAnswer":{"@type":"Answer","text":"Yes, tap record on your phone. Please keep your eyes on the road and use it hands-free where required."}},{"@type":"Question","name":"Do voice notes stay private?","acceptedAnswer":{"@type":"Answer","text":"Yes. They're stored on your device, and the audio stays on your phone."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"Recording and your ideas are free to start, with 5,000 free tokens and prepaid top-ups after that. Reweave Pro adds sync between your phone and computer, and unlimited folders."}}]}]}
+=== /hi/use-cases/hinglish-meeting-notes
+<title>हिंग्लिश ट्रांसक्रिप्शन और हिंदी-इंग्लिश मीटिंग नोट्स | Reweave</title>
+<meta name="description" content="हिंदी और इंग्लिश में एक साथ होने वाली बातचीत को वैसे ही लिखें जैसे बोली गई, फिर पूछें कि क्या तय हुआ और किसने क्या वादा किया।"/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="हिंग्लिश ट्रांसक्रिप्शन और हिंदी-इंग्लिश मीटिंग नोट्स"/>
+<meta property="og:description" content="हिंदी और इंग्लिश में एक साथ होने वाली बातचीत को वैसे ही लिखें जैसे बोली गई, फिर पूछें कि क्या तय हुआ और किसने क्या वादा किया।"/>
+<meta property="og:url" content="https://tryreweave.app/hi/use-cases/hinglish-meeting-notes"/>
+<meta property="og:type" content="website"/>
+<meta property="og:locale" content="hi_IN"/>
+<meta property="og:image" content="https://tryreweave.app/og/use-cases/hinglish-meeting-notes.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Hinglish conversations: For conversations that switch languages mid-sentence."/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="हिंग्लिश ट्रांसक्रिप्शन और हिंदी-इंग्लिश मीटिंग नोट्स"/>
+<meta name="twitter:description" content="हिंदी और इंग्लिश में एक साथ होने वाली बातचीत को वैसे ही लिखें जैसे बोली गई, फिर पूछें कि क्या तय हुआ और किसने क्या वादा किया।"/>
+<meta name="twitter:image" content="https://tryreweave.app/og/use-cases/hinglish-meeting-notes.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/hi/use-cases/hinglish-meeting-notes"/>
+<link rel="alternate" hrefLang="en" href="https://tryreweave.app/use-cases/hinglish-meeting-notes"/>
+<link rel="alternate" hrefLang="hi" href="https://tryreweave.app/hi/use-cases/hinglish-meeting-notes"/>
+<link rel="alternate" hrefLang="x-default" href="https://tryreweave.app/use-cases/hinglish-meeting-notes"/>
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tryreweave.app/hi/use-cases/hinglish-meeting-notes#page","url":"https://tryreweave.app/hi/use-cases/hinglish-meeting-notes","name":"हिंग्लिश मीटिंग नोट्स, जो बातचीत को वैसा ही रखें जैसी बोली गई","description":"हिंदी और इंग्लिश में एक साथ होने वाली बातचीत को वैसे ही लिखें जैसे बोली गई, फिर पूछें कि क्या तय हुआ और किसने क्या वादा किया।","inLanguage":"hi","isPartOf":{"@id":"https://tryreweave.app/#website"},"about":{"@id":"https://tryreweave.app/#app"},"workTranslation":{"@id":"https://tryreweave.app/use-cases/hinglish-meeting-notes#page"},"publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"होम","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Use cases","item":"https://tryreweave.app/use-cases"},{"@type":"ListItem","position":3,"name":"हिंग्लिश बातचीत","item":"https://tryreweave.app/hi/use-cases/hinglish-meeting-notes"}]},{"@type":"FAQPage","@id":"https://tryreweave.app/hi/use-cases/hinglish-meeting-notes#faq","inLanguage":"hi","mainEntity":[{"@type":"Question","name":"क्या Reweave हिंग्लिश समझता है?","acceptedAnswer":{"@type":"Answer","text":"हाँ। जो बातचीत एक ही वाक्य में हिंदी और इंग्लिश के बीच बदलती है, वह वैसे ही लिखी जाती है जैसे बोली गई।"}},{"@type":"Question","name":"क्या मैं आमने-सामने की बातचीत रिकॉर्ड कर सकता हूँ?","acceptedAnswer":{"@type":"Answer","text":"हाँ, अपने Android फ़ोन पर। Mac या Linux कंप्यूटर पर Reweave कॉल के लिए आपका माइक्रोफ़ोन और कंप्यूटर की आवाज़ रिकॉर्ड करता है। रिकॉर्ड करने से पहले लोगों को बता दें।"}},{"@type":"Question","name":"क्या मेरी मीटिंग में कोई बॉट जुड़ता है?","acceptedAnswer":{"@type":"Answer","text":"नहीं, जब तक आप ख़ुद न चुनें। फ़ोन या कंप्यूटर से रिकॉर्ड करने पर कॉल में कुछ नहीं जुड़ता। Reweave Pro में, Google Meet के लिए आप चाहें तो एक दिखने वाला बॉट भेज सकते हैं।"}},{"@type":"Question","name":"क्या मेरी ऑडियो आपके सर्वर पर रहती है?","acceptedAnswer":{"@type":"Answer","text":"नहीं। ट्रांसक्रिप्शन के लिए भेजी गई ऑडियो प्रोसेसिंग पूरी होते ही हमारे सर्वर से हटा दी जाती है। फ़ोन पर रिकॉर्ड की गई ऑडियो आपके फ़ोन पर ही रहती है।"}}]}]}
+=== /blog
+<title>Blog | Reweave</title>
+<meta name="description" content="Essays on memory, conversations and context, from the team building Reweave."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="Reweave Blog"/>
+<meta property="og:description" content="Essays on memory, conversations and context, from the team building Reweave."/>
+<meta property="og:url" content="https://tryreweave.app/blog"/>
+<meta property="og:type" content="website"/>
+<meta property="og:image" content="https://tryreweave.app/og-image.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Reweave: the stories woven through your conversations"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Reweave Blog"/>
+<meta name="twitter:description" content="Essays on memory, conversations and context, from the team building Reweave."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/blog"/>
+JSONLD {"@context":"https://schema.org","@type":"Blog","@id":"https://tryreweave.app/blog#blog","url":"https://tryreweave.app/blog","name":"Reweave Blog","publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}},"blogPost":[{"@type":"BlogPosting","headline":"Your Brain Was Never Meant to Be a Search Engine","url":"https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine","datePublished":"2026-11-05"}]}
+=== /blog/your-brain-was-never-meant-to-be-a-search-engine
+<title>Your Brain Was Never Meant to Be a Search Engine | Reweave</title>
+<meta name="description" content="We meet people online and offline, have hundreds of conversations, and collect ideas along the way. But what happens when the context of those conversations gets lost?">
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:title" content="Your Brain Was Never Meant to Be a Search Engine">
+<meta property="og:description" content="We meet people online and offline, have hundreds of conversations, and collect ideas along the way. But what happens when the context of those conversations gets lost?">
+<meta property="og:url" content="https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine/cover.webp">
+<meta property="og:image:width" content="1536">
+<meta property="og:image:height" content="864">
+<meta property="og:image:alt" content="Illustration of a person thinking, surrounded by a video call, a voice note, a note, a coffee cup, a calendar and a phone, all connected to one point of memory.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Your Brain Was Never Meant to Be a Search Engine">
+<meta name="twitter:description" content="We meet people online and offline, have hundreds of conversations, and collect ideas along the way. But what happens when the context of those conversations gets lost?">
+<meta name="twitter:image" content="https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine/cover.webp">
+<link data-vinext-streamed-icon="/blog/your-brain-was-never-meant-to-be-a-search-engine:19gse4j:1" rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link data-vinext-streamed-icon="/blog/your-brain-was-never-meant-to-be-a-search-engine:19gse4j:2" rel="icon" href="/icon-48.png" type="image/png" sizes="48x48">
+<link data-vinext-streamed-icon="/blog/your-brain-was-never-meant-to-be-a-search-engine:19gse4j:3" rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link data-vinext-streamed-icon="/blog/your-brain-was-never-meant-to-be-a-search-engine:19gse4j:4" rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="canonical" href="https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine">
+JSONLD {"@context":"https://schema.org","@graph":[{"@type":"BlogPosting","@id":"https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine#post","headline":"Your Brain Was Never Meant to Be a Search Engine","description":"We meet people online and offline, have hundreds of conversations, and collect ideas along the way. But what happens when the context of those conversations gets lost?","url":"https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine","mainEntityOfPage":"https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine","image":"https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine/cover.webp","datePublished":"2026-11-05","dateModified":"2026-11-05","author":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]},"publisher":{"@type":"Organization","@id":"https://tryreweave.app/#organization","name":"Reweave","alternateName":["Reweave AI","Reweave app","tryreweave","Memory AI"],"url":"https://tryreweave.app","logo":{"@type":"ImageObject","url":"https://tryreweave.app/icon-512.png","width":512,"height":512},"founder":{"@type":"Person","@id":"https://tryreweave.app/#founder","name":"Tushar Jain","url":"https://tryreweave.app/blog","sameAs":["https://x.com/tushar_jain_4","https://medium.com/@tushar_jain_","https://github.com/Tusharjain123"]}},"inLanguage":"en"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tryreweave.app"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://tryreweave.app/blog"},{"@type":"ListItem","position":3,"name":"Your Brain Was Never Meant to Be a Search Engine","item":"https://tryreweave.app/blog/your-brain-was-never-meant-to-be-a-search-engine"}]}]}
+=== /privacy
+<title>Privacy Policy | Reweave</title>
+<meta name="description" content="How Reweave handles your recordings, memories and account data."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="Reweave Privacy Policy"/>
+<meta property="og:description" content="How Reweave handles your recordings, memories and account data."/>
+<meta property="og:url" content="https://tryreweave.app/privacy"/>
+<meta property="og:type" content="website"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Reweave: AI memory for your meetings and conversations"/>
+<meta name="twitter:description" content="Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/privacy"/>
+=== /terms
+<title>Terms of Service | Reweave</title>
+<meta name="description" content="The terms for using Reweave, including plans, payments and acceptable use."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="Reweave Terms of Service"/>
+<meta property="og:description" content="The terms for using Reweave, including plans, payments and acceptable use."/>
+<meta property="og:url" content="https://tryreweave.app/terms"/>
+<meta property="og:type" content="website"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Reweave: AI memory for your meetings and conversations"/>
+<meta name="twitter:description" content="Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/terms"/>
+=== /refund-policy
+<title>Refund &amp; Cancellation Policy | Reweave</title>
+<meta name="description" content="How to cancel Reweave Pro and when you can get a refund for Pro or token packs."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1"/>
+<meta property="og:title" content="Reweave Refund &amp; Cancellation Policy"/>
+<meta property="og:description" content="How to cancel Reweave Pro and when you can get a refund for Pro or token packs."/>
+<meta property="og:url" content="https://tryreweave.app/refund-policy"/>
+<meta property="og:type" content="website"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Reweave: AI memory for your meetings and conversations"/>
+<meta name="twitter:description" content="Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/refund-policy"/>
+=== /delete-account
+<title>Delete your account | Reweave</title>
+<meta name="description" content="How to delete your Reweave account and data."/>
+<meta name="keywords" content="AI meeting notes,conversation memory,meeting recorder,in-person conversation notes,Google Meet transcript,meeting decisions and action items"/>
+<meta name="robots" content="noindex, follow"/>
+<meta property="og:title" content="Delete your Reweave account"/>
+<meta property="og:description" content="How to delete your Reweave account and data."/>
+<meta property="og:url" content="https://tryreweave.app/delete-account"/>
+<meta property="og:type" content="website"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Reweave: AI memory for your meetings and conversations"/>
+<meta name="twitter:description" content="Record meetings and in-person conversations, then ask what was decided, promised or changed. Reweave finds the answer and shows where it came from."/>
+<meta name="twitter:image" content="https://tryreweave.app/og-image.png"/>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32"/>
+<link rel="icon" href="/icon-48.png" type="image/png" sizes="48x48"/>
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<link rel="canonical" href="https://tryreweave.app/delete-account"/>

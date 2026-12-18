@@ -1,0 +1,16 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { BlogPostPage, postMetadata } from "@/views/blog-post";
+import { blogPostJsonLd } from "@/lib/seo";
+import { posts, type BlogPost } from "@/lib/blog";
+
+export function getStaticPaths() {
+  return posts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props as { post: BlogPost };
+---
+
+<BaseLayout meta={postMetadata(post)} jsonLd={blogPostJsonLd(post)} header={{ current: "blog" }}>
+  <BlogPostPage post={post} />
+</BaseLayout>
