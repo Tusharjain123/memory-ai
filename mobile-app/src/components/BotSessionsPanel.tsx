@@ -7,7 +7,7 @@ import {
   isBotPaused,
   listBotSessions,
   makeBotLeave,
-  meetCode,
+  meetingChip,
   setBotPaused,
   type BotPhase,
   type BotSession,
@@ -97,17 +97,17 @@ export function BotSessionsPanel() {
             <View style={[styles.dot, { backgroundColor: tone }, phase === "recording" && styles.dotLive]} />
             <View style={styles.copy}>
               <Text numberOfLines={1} style={[styles.title, { color: colors.ink }]}>
-                {session.title || "Google Meet"}
+                {session.title || "Meeting"}
               </Text>
-              {meetCode(session.meetingUrl) ? (
+              {meetingChip(session.meetingUrl) ? (
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel={`Open meeting ${meetCode(session.meetingUrl)}`}
+                  accessibilityLabel={`Open meeting ${meetingChip(session.meetingUrl)}`}
                   onPress={() => { if (session.meetingUrl) void openExternal(session.meetingUrl).catch(() => undefined); }}
                   style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.code, { backgroundColor: colors.surfaceMuted }, hovered && { opacity: 0.8 }]}
                 >
                   <Ionicons name="videocam-outline" size={11} color={colors.muted} />
-                  <Text style={[styles.codeText, { color: colors.muted }]}>{meetCode(session.meetingUrl)}</Text>
+                  <Text style={[styles.codeText, { color: colors.muted }]}>{meetingChip(session.meetingUrl)}</Text>
                 </Pressable>
               ) : null}
               <Text numberOfLines={2} style={[styles.status, { color: phase === "failed" ? colors.danger : colors.muted }]}>

@@ -12,7 +12,8 @@ import { maxUploadBytes } from "../processing/audio-limits.js";
 import type { MeetingResolver, ResolvedMeeting } from "./meeting-recording.service.js";
 import { RecordingException, recordingErrors } from "./recording-errors.js";
 import { randomUUID } from "node:crypto";
-import { adhocOccurrenceKey, calendarOccurrenceKey, manualOccurrenceKey, parseMeetUrl } from "./recording-session.js";
+import { adhocOccurrenceKey, calendarOccurrenceKey, manualOccurrenceKey } from "./recording-session.js";
+import { parseMeetingUrl } from "./meeting-link.js";
 
 const TITLE_MAX = 200;
 
@@ -21,17 +22,17 @@ export function resolveManualMeeting(
   ref: Extract<RecordingMeetingRef, { kind: "manual" }>,
   now = new Date(),
 ): ResolvedMeeting {
-  const meet = parseMeetUrl(ref.meetingUrl);
-  if (!meet) throw recordingErrors.unsupportedMeeting();
+  const link = parseMeetingUrl(ref.meetingUrl);
+  if (!link) throw recordingErrors.unsupportedMeeting();
   const startAt = ref.startAt ? new Date(ref.startAt) : now;
   const endAt = ref.endAt ? new Date(ref.endAt) : null;
   if (Number.isNaN(startAt.getTime()) || (endAt && (Number.isNaN(endAt.getTime()) || endAt <= startAt))) {
     throw new RecordingException(HttpStatus.BAD_REQUEST, "invalid_meeting_time", "startAt/endAt must be ISO dates with startAt before endAt");
   }
   return {
-    occurrenceKey: manualOccurrenceKey(meet.meetCode, startAt.toISOString()),
-    title: ref.title?.trim().slice(0, TITLE_MAX) || "Google Meet",
-    meetingUrl: meet.url,
+    occurrenceKey: manualOccurrenceKey(link.platform === "teams" ? `teams:${link.id}` : link.id, startAt.toISOString()),
+    title: ref.title?.trim().slice(0, TITLE_MAX) || (link.platform === "teams" ? "Teams meeting" : "Google Meet"),
+    meetingUrl: link.url,
     startAt: startAt.toISOString(),
     endAt: endAt?.toISOString() ?? null,
   };
@@ -68,7 +69,7 @@ export class CalendarMeetingResolver implements MeetingResolver {
     return {
       occurrenceKey: calendarOccurrenceKey(event.eventId),
       title: event.title.slice(0, TITLE_MAX),
-      meetingUrl: event.meetCode ? `https://meet.google.com/${event.meetCode}` : null,
+      meetingUrl: event.meetingUrl,
       startAt: new Date(event.start).toISOString(),
       endAt: event.end ? new Date(event.end).toISOString() : null,
     };

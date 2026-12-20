@@ -16,7 +16,7 @@ export const recordingErrors = {
   recordNowOnly: () =>
     new RecordingException(HttpStatus.BAD_REQUEST, "record_now_only", "A recording without a meeting can only be started now, on this computer"),
   unsupportedMeeting: () =>
-    new RecordingException(HttpStatus.BAD_REQUEST, "unsupported_meeting", "Only Google Meet links can be recorded for now"),
+    new RecordingException(HttpStatus.BAD_REQUEST, "unsupported_meeting", "Only Google Meet and Microsoft Teams links can be recorded for now"),
   meetingEnded: () =>
     new RecordingException(HttpStatus.CONFLICT, "meeting_ended", "This meeting has already ended"),
   inProgress: (method: string) =>

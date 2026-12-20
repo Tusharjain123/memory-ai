@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./apiFetch", () => ({ authorizedFetch: vi.fn(), readApiError: vi.fn() }));
-const { botPhase, meetCode, visibleBotSessions } = await import("./botSessions");
+const { botPhase, meetCode, meetingChip, visibleBotSessions } = await import("./botSessions");
 
 const session = (capture: string, processing = "not_started", patch: Record<string, unknown> = {}) => ({
   id: "s1",
@@ -45,5 +45,13 @@ describe("meetCode", () => {
     expect(meetCode("https://meet.google.com/rsn-bujh-bsh?authuser=0")).toBe("rsn-bujh-bsh");
     expect(meetCode("https://zoom.us/j/123")).toBeNull();
     expect(meetCode(null)).toBeNull();
+  });
+});
+
+describe("meetingChip", () => {
+  it("shows the Meet code, or Teams for a Teams link", () => {
+    expect(meetingChip("https://meet.google.com/rsn-bujh-bsh")).toBe("rsn-bujh-bsh");
+    expect(meetingChip("https://teams.live.com/meet/9876543210123?p=xyz")).toBe("Teams");
+    expect(meetingChip(null)).toBeNull();
   });
 });

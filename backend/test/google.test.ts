@@ -301,7 +301,7 @@ describe("transcript jobs", () => {
 });
 
 describe("pickNextEvent", () => {
-  const event = (id: string, start: string, end: string) => ({ eventId: id, title: id, start, end, meetCode: null, htmlLink: null, description: null, location: null, organizer: null, attendees: [] });
+  const event = (id: string, start: string, end: string) => ({ eventId: id, title: id, start, end, meetCode: null, meetingUrl: null, meetingPlatform: null, htmlLink: null, description: null, location: null, organizer: null, attendees: [] });
   const now = Date.parse("2026-10-11T10:00:00Z");
   it("prefers in-progress, then soonest upcoming, never ended", () => {
     const ended = event("ended", "2026-10-11T08:00:00Z", "2026-10-11T09:00:00Z");

@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./Text";
 import type { GoogleMeeting } from "../contracts";
 import { useMeetingImports } from "../store/useMeetingImports";
+import { meetingCallLabel } from "../utils/meetLink";
 import { AvatarStack } from "./AvatarStack";
 import { radii, spacing, typeScale, useAppTheme } from "../theme";
 
@@ -59,6 +60,7 @@ export function MeetingRow({ meeting, onPress }: { meeting: GoogleMeeting; onPre
   const start = shortTime(meeting.start);
   const minutes = Math.round((Date.parse(meeting.end) - Date.parse(meeting.start)) / 60_000);
   const duration = minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`;
+  const call = meetingCallLabel(meeting);
   const ended = Date.parse(meeting.end) <= Date.now();
   return (
     <Pressable
@@ -71,13 +73,13 @@ export function MeetingRow({ meeting, onPress }: { meeting: GoogleMeeting; onPre
         <Text style={[styles.time, { color: ended ? colors.muted : colors.ink }]}>{start.time}</Text>
         <Text style={[styles.period, { color: colors.faint }]}>{start.period || duration}</Text>
       </View>
-      <View style={[styles.bar, { backgroundColor: meeting.meetCode ? colors.accent : colors.faint }]} />
+      <View style={[styles.bar, { backgroundColor: call ? colors.accent : colors.faint }]} />
       <View style={styles.copy}>
         <Text numberOfLines={2} style={[styles.title, { color: ended ? colors.muted : colors.ink }]}>{meeting.title}</Text>
         <View style={styles.metaRow}>
-          <Ionicons name={meeting.meetCode ? "videocam-outline" : "time-outline"} size={12} color={meeting.meetCode ? colors.accent : colors.muted} />
+          <Ionicons name={call ? "videocam-outline" : "time-outline"} size={12} color={call ? colors.accent : colors.muted} />
           <Text numberOfLines={1} style={[styles.meta, { color: colors.muted }]}>
-            {meeting.meetCode ? "Google Meet" : "Event"} · {duration}
+            {call ?? "Event"} · {duration}
           </Text>
         </View>
       </View>

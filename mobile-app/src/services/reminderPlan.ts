@@ -38,7 +38,7 @@ export function planReminders(reminders: ReminderRecord[], now: number) {
   return { schedule, show, skip };
 }
 
-export type UpcomingMeeting = { eventId: string; title: string; start: string; meetCode?: string | null };
+export type UpcomingMeeting = { eventId: string; title: string; start: string; meetCode?: string | null; meetingUrl?: string | null };
 
 /** Meetings in the next day whose alert time (start minus lead) hasn't passed. */
 export function planMeetingAlerts(meetings: UpcomingMeeting[], leadMin: number, now: number) {
@@ -51,7 +51,7 @@ export function planMeetingAlerts(meetings: UpcomingMeeting[], leadMin: number, 
 export function meetingContent(meeting: UpcomingMeeting, leadMin: number) {
   return {
     title: `${meeting.title} starts in ${leadMin} min`,
-    body: meeting.meetCode ? "Tap to join, send the bot or record" : "Tap to open and record",
+    body: meeting.meetCode || meeting.meetingUrl ? "Tap to join, send the bot or record" : "Tap to open and record",
     channel: "meetings" as const,
     route: `/meeting/${encodeURIComponent(meeting.eventId)}`,
   };

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { GoogleAttendeeResponse, GoogleMeetingAttendee } from "../contracts";
 import { GoogleOAuthService } from "./google-oauth.service.js";
+import { findMeetingLinkInText, parseMeetingUrl, type MeetingLink, type MeetingPlatform } from "../meetings/meeting-link.js";
 
 const CALENDAR_BASE = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
@@ -36,7 +37,11 @@ export type CalendarMeeting = {
   title: string;
   start: string;
   end: string;
+  /** Google Meet code, when the event is a Meet call. */
   meetCode: string | null;
+  /** Canonical join link (Meet or Teams), the only link a bot is sent to. */
+  meetingUrl: string | null;
+  meetingPlatform: MeetingPlatform | null;
   htmlLink: string | null;
   description: string | null;
   location: string | null;
@@ -88,6 +93,22 @@ export function parseMeetCode(event: CalendarEvent): string | null {
   return null;
 }
 
+/**
+ * The event's video call: Meet first (Google's own fields), then a Teams link
+ * from the Teams add-on's entry points, the location, or the raw description.
+ * The description is read before HTML is stripped, because Teams invites hide
+ * the link behind a "Join the meeting now" anchor.
+ */
+export function findMeetingLink(event: CalendarEvent): MeetingLink | null {
+  const meetCode = parseMeetCode(event);
+  if (meetCode) return { platform: "google_meet", id: meetCode, url: `https://meet.google.com/${meetCode}` };
+  for (const entry of event.conferenceData?.entryPoints ?? []) {
+    const link = entry.entryPointType === "video" && entry.uri ? parseMeetingUrl(entry.uri) : null;
+    if (link) return link;
+  }
+  return findMeetingLinkInText(event.location) ?? findMeetingLinkInText(event.description);
+}
+
 /** Timed, non-cancelled events only; all-day events are not meetings. */
 export function mapCalendarEvent(event: CalendarEvent): CalendarMeeting | null {
   const start = event.start?.dateTime;
@@ -98,7 +119,14 @@ export function mapCalendarEvent(event: CalendarEvent): CalendarMeeting | null {
     title: event.summary?.trim() || "Untitled meeting",
     start: new Date(start).toISOString(),
     end: new Date(end).toISOString(),
-    meetCode: parseMeetCode(event),
+    ...(() => {
+      const link = findMeetingLink(event);
+      return {
+        meetCode: link?.platform === "google_meet" ? link.id : null,
+        meetingUrl: link?.url ?? null,
+        meetingPlatform: link?.platform ?? null,
+      };
+    })(),
     htmlLink: event.htmlLink ?? null,
     description: plainDescription(event.description),
     location: event.location?.trim() || null,

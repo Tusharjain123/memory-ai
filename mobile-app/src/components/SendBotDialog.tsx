@@ -9,7 +9,7 @@ import { BOT_NAME } from "../services/recordingBot";
 import { sendBotFromThisDevice } from "../services/sendBot";
 import { useAuthStore } from "../store/useAuthStore";
 import { radii, spacing, useAppTheme } from "../theme";
-import { parseMeetLink } from "../utils/meetLink";
+import { parseMeetingLink } from "../utils/meetLink";
 import { BottomSheet } from "./BottomSheet";
 import { useDesktopUi } from "./desktop/desktopUi";
 import { DesktopIcon } from "./desktop/icons";
@@ -20,7 +20,7 @@ type Result = { kind: "bot" | "computer"; url: string } | null;
 
 /**
  * Quick action: send the Reweave bot to a meeting that isn't in your calendar,
- * from its Google Meet link, or record it on this device instead.
+ * from its Google Meet or Teams link, or record it on this device instead.
  * Desktop: sidebar, ⌘⇧B, search; the recorder sends the bot. Phone: Today,
  * meeting details and Settings; the backend is called directly.
  * Open it anywhere with useDesktopUi.getState().setBot(true) (the store is shared).
@@ -65,8 +65,8 @@ function Body({ onClose, done, setDone }: { onClose: () => void; done: Result; s
   const upgrade = () => { onClose(); useUpgrade.getState().open("bot"); };
 
 
-  const parsed = parseMeetLink(link);
-  const problem = link.trim() && !parsed ? "That isn’t a Google Meet link. It looks like meet.google.com/abc-defg-hij" : null;
+  const parsed = parseMeetingLink(link);
+  const problem = link.trim() && !parsed ? "That isn’t a Google Meet or Teams link. Copy the join link from the invite." : null;
   const canSend = Boolean(parsed) && !busy && signedIn;
   // The computer records the pasted meeting; the phone just opens its recorder.
   const canRecord = (!isDesktop() || Boolean(parsed)) && !busy;
@@ -126,7 +126,7 @@ function Body({ onClose, done, setDone }: { onClose: () => void; done: Result; s
   return (
     <View style={styles.body}>
       <Text style={[styles.text, { color: colors.muted }]}>
-        For a meeting that isn’t in your calendar. Paste its Google Meet link and “{botName}” joins to take notes.
+        For a meeting that isn’t in your calendar. Paste its Google Meet or Microsoft Teams link and “{botName}” joins to take notes.
       </Text>
       {free ? (
         <View style={[styles.proNote, { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}>
@@ -150,10 +150,10 @@ function Body({ onClose, done, setDone }: { onClose: () => void; done: Result; s
       >
         <DesktopIcon name="link" size={16} color={parsed ? colors.sage : colors.faint} />
         <TextInput
-          accessibilityLabel="Google Meet link"
+          accessibilityLabel="Google Meet or Teams link"
           value={link}
           onChangeText={(value) => { setLink(value); setError(null); }}
-          placeholder="meet.google.com/abc-defg-hij"
+          placeholder="Google Meet or Teams link"
           placeholderTextColor={colors.faint}
           autoFocus
           autoCapitalize="none"
@@ -165,10 +165,10 @@ function Body({ onClose, done, setDone }: { onClose: () => void; done: Result; s
           onSubmitEditing={() => { if (free) upgrade(); else if (signedIn) void send("bot"); }}
           style={[styles.input, { color: colors.ink }]}
         />
-        {parsed ? <Text style={[styles.ok, { color: colors.sage }]}>✓ {parsed.code}</Text> : null}
+        {parsed ? <Text style={[styles.ok, { color: colors.sage }]}>✓ {parsed.platform === "teams" ? "Teams" : parsed.url.slice("https://meet.google.com/".length)}</Text> : null}
       </View>
       <Text style={[styles.hint, { color: problem || error || !signedIn ? colors.danger : colors.faint }]}>
-        {problem ?? error ?? (!signedIn ? `Sign in to send the bot. Recording on this ${device} works without it.` : "Paste the full link or just the code.")}
+        {problem ?? error ?? (!signedIn ? `Sign in to send the bot. Recording on this ${device} works without it.` : "Paste the full join link, or just a Meet code.")}
       </Text>
 
       <View style={[styles.footer, { borderTopColor: colors.line }]}>

@@ -145,7 +145,7 @@ export async function listGoogleMeetings(range?: { from: Date; to: Date }): Prom
   // "Starting soon" alerts come from whatever covers today; a past or future-only range must not clear them.
   const now = Date.now();
   if (!range || (range.from.getTime() <= now && range.to.getTime() > now)) {
-    void scheduleMeetingAlerts(meetings.map((meeting) => ({ eventId: meeting.eventId, title: meeting.title, start: meeting.start, meetCode: meeting.meetCode })))
+    void scheduleMeetingAlerts(meetings.map((meeting) => ({ eventId: meeting.eventId, title: meeting.title, start: meeting.start, meetCode: meeting.meetCode, meetingUrl: meeting.meetingUrl ?? null })))
       .catch(() => undefined);
   }
   return meetings;

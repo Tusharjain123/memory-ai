@@ -204,6 +204,9 @@ export type GoogleMeeting = {
   start: string;
   end: string;
   meetCode: string | null;
+  /** Join link for the event's Google Meet or Teams call. Optional: older servers don't send it. */
+  meetingUrl?: string | null;
+  meetingPlatform?: "google_meet" | "teams" | null;
   htmlLink: string | null;
   /** Plain-text event description (HTML stripped, trimmed). */
   description: string | null;

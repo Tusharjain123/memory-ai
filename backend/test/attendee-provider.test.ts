@@ -132,6 +132,10 @@ describe("Attendee webhook parsing", () => {
       event({ new_state: "fatal_error", event_type: "could_not_join", event_sub_type: "meeting_not_found" }),
     );
     expect(failed).toMatchObject({ status: "failed", reason: "meeting_not_found" });
+    const [guests] = provider.parseWebhook(
+      event({ new_state: "fatal_error", event_type: "could_not_join", event_sub_type: "login_required" }),
+    );
+    expect(guests?.reason).toBe("guests_not_allowed");
     const [denied] = provider.parseWebhook(
       event({ new_state: "ended", event_type: "could_not_join", event_sub_type: "request_to_join_denied" }),
     );
@@ -179,6 +183,14 @@ describe("Attendee API calls", () => {
     const plain = fakeFetch({ "POST /api/v1/bots": () => json({ id: "bot_2" }, 201) });
     await new AttendeeBotProvider(config, plain.impl).createBot(input);
     expect((plain.calls[0]?.body as { google_meet_settings?: unknown }).google_meet_settings).toBeUndefined();
+  });
+
+  it("sends Teams bots as guests even when the Google bot login is on", async () => {
+    const { impl, calls } = fakeFetch({ "POST /api/v1/bots": () => json({ id: "bot_3" }, 201) });
+    const teams = "https://teams.live.com/meet/9876543210123?p=AbCdEf123";
+    await new AttendeeBotProvider({ ...config, googleLogin: true }, impl).createBot({ ...input, meetingUrl: teams });
+    expect(calls[0]?.body).toMatchObject({ meeting_url: teams });
+    expect((calls[0]?.body as { google_meet_settings?: unknown }).google_meet_settings).toBeUndefined();
   });
 
   it("caps how long a bot may stay, from RECORDING_BOT_MAX_HOURS", () => {

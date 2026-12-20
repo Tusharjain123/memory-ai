@@ -12,6 +12,7 @@ import {
   type CreateBotInput,
 } from "./bot-provider.js";
 import type { SpeakerTurn } from "../processing/speaker-timeline.js";
+import { meetingPlatformOf } from "./meeting-link.js";
 
 /**
  * Adapter for a self-hosted Attendee (https://github.com/attendee-labs/attendee).
@@ -156,6 +157,8 @@ function mapReason(state: string, eventType: unknown, subType: unknown): string 
   const sub = typeof subType === "string" ? subType.toLowerCase() : "";
   const type = typeof eventType === "string" ? eventType.toLowerCase() : "";
   if (state === "joined_recording_permission_denied") return "recording_permission_denied";
+  // Teams raises this when the organiser's tenant doesn't let anonymous guests join.
+  if (sub === "login_required") return "guests_not_allowed";
   if (sub.includes("denied") || sub.includes("rejected")) return "admission_denied";
   if (sub.includes("waiting_room_timeout") || sub.includes("lobby")) return "lobby_timeout";
   if (type.includes("removed") || sub.includes("removed")) return "removed_by_host";
@@ -251,7 +254,8 @@ export class AttendeeBotProvider implements BotProvider {
         recording_settings: { format: input.video ? "mp4" : "mp3" },
         webhooks: [{ url: this.config.webhookUrl, triggers: ["bot.state_change"] }],
         automatic_leave_settings: botLeaveRules(this.config.maxUptimeSeconds ?? botMaxUptimeSeconds({})),
-        ...(this.config.googleLogin ? { google_meet_settings: { use_login: true, login_mode: "always" } } : {}),
+        // The Workspace login is Google's; Teams bots always join as guests.
+        ...(this.config.googleLogin && meetingPlatformOf(input.meetingUrl) === "google_meet" ? { google_meet_settings: { use_login: true, login_mode: "always" } } : {}),
         ...(this.config.botImage ? { bot_image: this.config.botImage } : {}),
       });
     } catch (error) {

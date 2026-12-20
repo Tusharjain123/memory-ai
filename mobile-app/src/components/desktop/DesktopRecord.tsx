@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { APP_NAME } from "../../config/brand";
 import { desktopInvoke } from "../../platform/desktop";
+import { meetingJoinUrl, parseMeetingLink } from "../../utils/meetLink";
 import { BOT_NAME } from "../../services/recordingBot";
 import { useAuthStore } from "../../store/useAuthStore";
 import { radii, spacing, useAppTheme } from "../../theme";
@@ -26,7 +27,7 @@ type Status = {
   permissions: { microphone: boolean; systemAudio: boolean };
   agent: { recording: Recording | null; online: boolean; lastError: string | null; pendingUploads: number } | null;
 };
-type Meeting = { eventId: string; title: string; start: string; end: string; meetCode: string | null };
+type Meeting = { eventId: string; title: string; start: string; end: string; meetCode: string | null; meetingUrl?: string | null };
 type Session = {
   title: string;
   method: string;
@@ -35,7 +36,14 @@ type Session = {
   delivery?: { state: string } | null;
 };
 
-const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}(\?.*)?$/i;
+/** Plain words for the reasons a bot most often fails; anything else is shown as the code. */
+const FAILURE_TEXT: Record<string, string> = {
+  guests_not_allowed: "this Teams meeting doesn’t let guests join",
+  admission_denied: "nobody let the bot in",
+  lobby_timeout: "nobody let the bot in before it gave up",
+  removed_by_host: "the host removed the bot",
+  meeting_not_found: "the meeting link didn’t open a meeting",
+};
 
 function clock(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -57,7 +65,7 @@ function when(meeting: Meeting): string {
 }
 
 function describe(s: Session, botName: string): string {
-  if (s.capture.state === "failed") return `Recording failed${s.capture.error ? `: ${s.capture.error}` : ""}.`;
+  if (s.capture.state === "failed") return `Recording failed${s.capture.error ? `: ${FAILURE_TEXT[s.capture.error] ?? s.capture.error}` : ""}.`;
   if (s.capture.state === "cancelled") return "Cancelled.";
   if (s.method === "bot") {
     const bot: Record<string, string> = {
@@ -178,7 +186,8 @@ export function DesktopRecordScreen() {
   }
 
   const rec = status?.agent?.recording ?? null;
-  const linkValid = MEET_LINK.test(link.trim());
+  const parsedLink = parseMeetingLink(link);
+  const linkValid = Boolean(parsedLink);
 
   const body = (() => {
     if (!status) return <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.xl }} />;
@@ -307,11 +316,11 @@ export function DesktopRecordScreen() {
                 <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.ink }]}>{meeting.title}</Text>
                 <Text style={[styles.rowMeta, { color: colors.muted }]}>{when(meeting)}</Text>
               </View>
-              {meeting.meetCode ? (
+              {meetingJoinUrl(meeting) ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Send a bot to ${meeting.title}`}
-                  onPress={() => allowPro("bot") && void run(`bot:${meeting.eventId}`, () => desktopInvoke("send_bot", { meetingUrl: `https://meet.google.com/${meeting.meetCode}` }))}
+                  onPress={() => allowPro("bot") && void run(`bot:${meeting.eventId}`, () => desktopInvoke("send_bot", { meetingUrl: meetingJoinUrl(meeting)! }))}
                   style={({ pressed }) => [styles.secondary, { borderColor: colors.line }, pressed && { backgroundColor: colors.surfaceMuted }]}
                 >
                   <Text style={[styles.secondaryText, { color: colors.ink }]}>{busy === `bot:${meeting.eventId}` ? "Sending…" : "Send a bot"}</Text>
@@ -339,7 +348,7 @@ export function DesktopRecordScreen() {
           <TextInput
             value={link}
             onChangeText={setLink}
-            placeholder="https://meet.google.com/abc-defg-hij"
+            placeholder="Google Meet or Teams link"
             placeholderTextColor={colors.faint}
             autoCapitalize="none"
             autoCorrect={false}
@@ -348,7 +357,7 @@ export function DesktopRecordScreen() {
           <Pressable
             accessibilityRole="button"
             disabled={!linkValid}
-            onPress={() => allowPro("bot") && void run("link-bot", async () => { await desktopInvoke("send_bot", { meetingUrl: link.trim() }); setLink(""); })}
+            onPress={() => allowPro("bot") && void run("link-bot", async () => { if (!parsedLink) return; await desktopInvoke("send_bot", { meetingUrl: parsedLink.url }); setLink(""); })}
             style={({ pressed }) => [styles.secondary, { borderColor: colors.line, opacity: linkValid ? 1 : 0.5 }, pressed && { backgroundColor: colors.surfaceMuted }]}
           >
             <Text style={[styles.secondaryText, { color: colors.ink }]}>Send a bot</Text>
@@ -356,7 +365,7 @@ export function DesktopRecordScreen() {
           <Pressable
             accessibilityRole="button"
             disabled={!linkValid}
-            onPress={() => void run("link-rec", async () => { await desktopInvoke("record_link", { meetingUrl: link.trim() }); setLink(""); })}
+            onPress={() => void run("link-rec", async () => { if (!parsedLink) return; await desktopInvoke("record_link", { meetingUrl: parsedLink.url }); setLink(""); })}
             style={({ pressed }) => [styles.small, { backgroundColor: pressed ? colors.accentPressed : colors.accent, opacity: linkValid ? 1 : 0.5 }]}
           >
             <Text style={[styles.secondaryText, { color: colors.onAccent }]}>Record</Text>

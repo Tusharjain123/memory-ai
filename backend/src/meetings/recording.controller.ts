@@ -32,7 +32,7 @@ const meeting = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("calendar"), eventId: id }),
   z.object({
     kind: z.literal("manual"),
-    meetingUrl: z.string().trim().max(500),
+    meetingUrl: z.string().trim().max(4000),
     title: z.string().max(200).optional(),
     startAt: z.string().max(40).optional(),
     endAt: z.string().max(40).optional(),

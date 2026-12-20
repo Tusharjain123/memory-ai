@@ -1,4 +1,5 @@
 import { LimitReachedError, ProRequiredError } from "../../src/services/apiFetch";
+import { meetingCallLabel, meetingJoinUrl } from "../../src/utils/meetLink";
 import { allowPro, useUpgrade } from "../../src/services/plan";
 import { openExternal } from "../../src/utils/openExternal";
 import { Ionicons } from "@expo/vector-icons";
@@ -134,8 +135,9 @@ export function MeetingDetail({ eventId }: { eventId: string }) {
   const date = new Date(meeting.start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const soon = relativeStart(meeting);
   const ended = Date.parse(meeting.end) <= Date.now();
-  const joinable = Boolean(meeting.meetCode) && !ended;
-  const meetUrl = meeting.meetCode ? `https://meet.google.com/${meeting.meetCode}` : null;
+  const meetUrl = meetingJoinUrl(meeting);
+  const callLabel = meetingCallLabel(meeting) ?? "Video call";
+  const joinable = Boolean(meetUrl) && !ended;
   const guests = [...meeting.attendees].sort((a, b) => Number(b.self) - Number(a.self));
 
   // One clear next step for the transcript.
@@ -180,7 +182,9 @@ export function MeetingDetail({ eventId }: { eventId: string }) {
       title: "No transcript",
       body: meeting.meetCode
         ? "Meet didn't save a transcript for this call. Transcripts need a Workspace plan with transcription turned on."
-        : "This event had no Google Meet call.",
+        : meetUrl
+          ? `${callLabel} transcripts can't be imported. Send ${APP_NAME}'s bot or record the next one.`
+          : "This event had no video call.",
     };
   }
 
@@ -241,7 +245,7 @@ export function MeetingDetail({ eventId }: { eventId: string }) {
           <Pressable accessibilityRole="button" onPress={() => void openExternal(meetUrl)}
             style={({ pressed }) => [styles.primary, { backgroundColor: colors.accent }, pressed && { opacity: 0.85 }]}>
             <Ionicons name="videocam-outline" size={19} color={colors.background} />
-            <Text style={[styles.primaryText, { color: colors.onAccent }]}>Join Google Meet</Text>
+            <Text style={[styles.primaryText, { color: colors.onAccent }]}>Join {callLabel}</Text>
           </Pressable>
         ) : null}
         {joinable && meetUrl ? <SendBotButton meetUrl={meetUrl} colors={colors} /> : null}
@@ -318,7 +322,13 @@ export function MeetingDetail({ eventId }: { eventId: string }) {
         {organizerName ? <DetailRow icon="person-circle-outline" label="Organizer" value={organizerName} colors={colors} /> : null}
         {meeting.location ? <DetailRow icon="location-outline" label="Location" value={meeting.location} colors={colors} /> : null}
         {meetUrl ? (
-          <DetailRow icon="videocam-outline" label="Google Meet" value={`meet.google.com/${meeting.meetCode}`} colors={colors} onPress={() => void openExternal(meetUrl)} />
+          <DetailRow
+            icon="videocam-outline"
+            label={callLabel}
+            value={meeting.meetCode ? `meet.google.com/${meeting.meetCode}` : "Open meeting link"}
+            colors={colors}
+            onPress={() => void openExternal(meetUrl)}
+          />
         ) : null}
         {meeting.htmlLink ? (
           <DetailRow icon="calendar-outline" label="Google Calendar" value="Open event" colors={colors} onPress={() => void openExternal(meeting.htmlLink!)} />

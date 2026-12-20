@@ -198,12 +198,19 @@ export type GoogleMeetingAttendee = {
   response: GoogleAttendeeResponse;
 };
 
+/** Video call platforms the meeting bot can join. */
+export type MeetingPlatform = "google_meet" | "teams";
+
 export type GoogleMeeting = {
   eventId: string;
   title: string;
   start: string;
   end: string;
+  /** Google Meet code, when the event is a Meet call. */
   meetCode: string | null;
+  /** Join link for the event's video call (Google Meet or Microsoft Teams). */
+  meetingUrl: string | null;
+  meetingPlatform: MeetingPlatform | null;
   htmlLink: string | null;
   /** Plain-text event description (HTML stripped, trimmed). */
   description: string | null;

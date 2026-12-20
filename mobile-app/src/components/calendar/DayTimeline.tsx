@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { meetingJoinUrl } from "../../utils/meetLink";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Text } from "../Text";
@@ -127,7 +128,7 @@ export function DayTimeline({
             {roomy && block.columns === 1 ? (
               <View style={styles.blockFoot}>
                 <AvatarStack names={guests} size={22} />
-                {meeting.meetCode ? <Ionicons name="videocam-outline" size={14} color={ink} style={{ opacity: 0.7 }} /> : null}
+                {meetingJoinUrl(meeting) ? <Ionicons name="videocam-outline" size={14} color={ink} style={{ opacity: 0.7 }} /> : null}
                 <View style={{ flex: 1 }} />
                 <MeetingStatusBadge meeting={meeting} />
               </View>

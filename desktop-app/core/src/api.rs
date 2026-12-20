@@ -78,6 +78,11 @@ pub struct Meeting {
     pub start: String,
     pub end: String,
     pub meet_code: Option<String>,
+    /// Join link for the event's Google Meet or Teams call (missing from older servers).
+    #[serde(default)]
+    pub meeting_url: Option<String>,
+    #[serde(default)]
+    pub meeting_platform: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

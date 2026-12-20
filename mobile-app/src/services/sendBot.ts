@@ -18,7 +18,7 @@ const defaults: BotSessionDeps = {
 };
 
 /**
- * Sends the Reweave bot to a Google Meet link from the phone (the desktop goes
+ * Sends the Reweave bot to a Google Meet or Teams link from the phone (the desktop goes
  * through its recorder instead). Same request as the desktop's start_bot_link:
  * the finished recording is delivered back to this device by
  * syncMeetingRecordings. Throws a readable error (sign-in, low balance, …).

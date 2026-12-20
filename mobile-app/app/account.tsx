@@ -169,7 +169,7 @@ export default function AccountScreen() {
             <SettingsRow
               icon="paper-plane-outline"
               title="Send bot to a meeting"
-              body="Paste a Google Meet link that isn’t in your calendar"
+              body="Paste a Google Meet or Teams link that isn’t in your calendar"
               onPress={() => useDesktopUi.getState().setBot(true)}
             />
           ) : null}

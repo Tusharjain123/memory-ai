@@ -1,4 +1,5 @@
 import { openExternal } from "../../src/utils/openExternal";
+import { meetingJoinUrl } from "../../src/utils/meetLink";
 import { appAlert } from "../../src/components/ConfirmDialog";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -342,10 +343,10 @@ export default function CalendarScreen() {
                 </View>
                 <Text numberOfLines={2} style={[styles.nowTitle, { color: live.text }]}>{liveNow.title}</Text>
                 <View style={styles.nowActions}>
-                  {liveNow.meetCode ? (
+                  {meetingJoinUrl(liveNow) ? (
                     <Pressable
                       accessibilityRole="button"
-                      onPress={() => void openExternal(`https://meet.google.com/${liveNow.meetCode}`)}
+                      onPress={() => void openExternal(meetingJoinUrl(liveNow)!)}
                       style={({ pressed }) => [styles.nowButton, { backgroundColor: colors.accent }, pressed && { opacity: 0.8 }]}
                     >
                       <Ionicons name="videocam-outline" size={16} color={colors.onAccent} />

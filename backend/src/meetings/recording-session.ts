@@ -5,6 +5,7 @@ import type {
   RecordingMethod,
   RecordingProcessingState,
 } from "../contracts";
+import { parseMeetingUrl } from "./meeting-link.js";
 
 export type CaptureMethod = Exclude<RecordingMethod, "skip">;
 
@@ -124,13 +125,10 @@ export function canAdvance(from: RecordingCaptureState, to: RecordingCaptureStat
   return RANK[to] > RANK[from];
 }
 
-const MEET_URL = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/i;
-
-/** First milestone records Google Meet only; anything else is rejected up front. */
+/** Google Meet links only; parseMeetingUrl covers every supported platform. */
 export function parseMeetUrl(raw: string): { meetCode: string; url: string } | null {
-  const match = raw.trim().match(MEET_URL);
-  const code = match?.[1]?.toLowerCase();
-  return code ? { meetCode: code, url: `https://meet.google.com/${code}` } : null;
+  const link = parseMeetingUrl(raw);
+  return link?.platform === "google_meet" ? { meetCode: link.id, url: link.url } : null;
 }
 
 export function calendarOccurrenceKey(eventId: string): string {
@@ -143,9 +141,10 @@ export function adhocOccurrenceKey(id: string): string {
   return `adhoc:${id}`;
 }
 
-export function manualOccurrenceKey(meetCode: string, startAt: string): string {
+/** `meetingId` is the Meet code (unchanged keys for existing sessions) or "teams:<hash>". */
+export function manualOccurrenceKey(meetingId: string, startAt: string): string {
   const minute = new Date(startAt).toISOString().slice(0, 16);
-  return `manual:${meetCode}:${minute}`;
+  return `manual:${meetingId}:${minute}`;
 }
 
 /**

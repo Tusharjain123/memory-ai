@@ -1,4 +1,5 @@
 import { authorizedFetch, readApiError } from "./apiFetch";
+import { meetingPlatformOf } from "../utils/meetLink";
 
 /** The parts of a backend recording session the bot panel needs. */
 export type BotSession = {
@@ -59,6 +60,11 @@ export async function setBotPaused(sessionId: string, paused: boolean): Promise<
 export async function makeBotLeave(sessionId: string): Promise<void> {
   const response = await authorizedFetch(`/v1/recording/sessions/${encodeURIComponent(sessionId)}/stop`, { method: "POST" });
   if (!response.ok) throw await readApiError(response, "Couldn't make the bot leave");
+}
+
+/** Short label for a session's call: the Meet code, "Teams", or null. */
+export function meetingChip(meetingUrl: string | null): string | null {
+  return meetCode(meetingUrl) ?? (meetingPlatformOf(meetingUrl) === "teams" ? "Teams" : null);
 }
 
 /** "rsn-bujh-bsh" from a Google Meet link, or null. */

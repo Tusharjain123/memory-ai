@@ -18,7 +18,7 @@ function features(plan: PlanSummary | undefined): Array<{ id: ProFeature; icon: 
   const pro = proFolderLimitOnSale(plan);
   return [
     { id: "sync", icon: "cloud-outline", title: "Cloud sync", body: "Your memories and folders on every device, backed up." },
-    { id: "bot", icon: "people-outline", title: "Meeting bot", body: "Send Reweave to a Google Meet to record it for you." },
+    { id: "bot", icon: "people-outline", title: "Meeting bot", body: "Send Reweave to a Google Meet or Teams call to record it for you." },
     { id: "agents", icon: "git-network-outline", title: "MCP connections", body: "Let Claude, ChatGPT and other AI agents read the meetings you share." },
     {
       id: "folders",
